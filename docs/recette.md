@@ -4,12 +4,14 @@ Périmètre local, décembre 2026. « Testé » désigne le comportement couvert
 
 ## Exécutions
 
-- 60 tests Django, dont 17 de supervision indépendante, sur PostgreSQL/PostGIS et Redis, tous réussis. Vérification de la concurrence par deux connexions et du flux par deux sessions sur le consommateur ASGI.
-- 26 tests Flutter réussis. Les tests responsive_test.dart utilisent une API injectée et une police de test. Largeurs 360 avec texte doublé, 390, 768, 1024, 1440 et 844 en paysage. widget_test.dart contrôle l’ordre des paquets et le format XOF.
+- 81 tests Django, dont 25 de supervision indépendante, sur PostgreSQL/PostGIS et Redis, tous réussis. Vérification de la concurrence par deux connexions et du flux par deux sessions sur le consommateur ASGI.
+- 34 tests Flutter réussis. Les tests responsive_test.dart utilisent une API injectée et une police de test. Largeurs 360 avec texte doublé, 390, 768, 1024, 1440 et 844 en paysage. widget_test.dart contrôle l’ordre des paquets et le format XOF.
 - flutter analyze sans anomalie. dart format et Black exécutés. flutter build web réussi. Intégration app_test.dart avec Chromium et serveur de développement réussie sur une base isolée jusqu’à la [demande en attente](demande.png), objectif saisi au clavier, total de 5 000 F CFA et relecture après enregistrement. Captures tests/web.py en six dimensions.
 - Non exécutés sur cette machine Linux, compilation Android faute de SDK et iOS faute de macOS/Xcode. Lecteur d’écran, vérification clavier complète, tests physiques GPS, charge simultanée pendant 30 minutes et revue juridique non exécutés.
 
 Voir [la supervision de la troisième itération](supervision3.md) et [les mesures de charge](charge.md). Le scénario de réservation Web a été vérifié à la deuxième itération.
+
+La [quatrième supervision](supervision4.md) vérifie les droits, la modération et les indicateurs. Le parcours parent dans Chromium a permis de sélectionner le [CHU de Cocody à 390 px](reperes-mobile.png). La commande refresh_education a obtenu les deux séries depuis les API de la Banque mondiale. Le test Chromium tests/admin_web.py a affiché les données CIV à 360 puis 1 440 px. Les tests test_public_places.py couvrent la géométrie, le refus de devis et les combinaisons de champs invalides. Les repères ne sont pas vérifiés sur le terrain.
 
 ## Fonctions du pilote
 
@@ -21,7 +23,7 @@ Voir [la supervision de la troisième itération](supervision3.md) et [les mesur
 | F04 | Partiel | consents, account.dart, gps. Accords et retraits datés, texte juridique à versionner |
 | F05 | Partiel | household/learners, explorer.dart, private. Historique filtrable dans Séances |
 | F06 | Partiel | addresses, lessons.py, R06_R08_R10. Favori archivé et copie distincte, commune unique |
-| F07 | Partiel | addresses, account.dart. Quartier sans GPS, repères fictifs contrôlés, GPS ou saisie manuelle, épingle mobile à ajouter |
+| F07 | Partiel | addresses, account.dart. Quartier sans GPS, trois repères publics de recherche et repères fictifs contrôlés, GPS ou saisie manuelle, épingle mobile à ajouter |
 | F08 | Partiel | tutors/applications, application. Sauvegarde serveur, reprise hors réseau absente |
 | F09 | Partiel | documents, private et application. PDF chiffré, analyse et conservation à définir |
 | F10 | Partiel | geo.py, explorer.dart, app_test.dart. Profil de l’offre sélectionnée |
@@ -51,11 +53,11 @@ Voir [la supervision de la troisième itération](supervision3.md) et [les mesur
 | F34 | Partiel | GET bookings, booking.dart. Filtres et état vide dans booking_test.dart. Vérifier les longues listes sur appareil |
 | F35 | Partiel | cancel, R06_R08_R10. Auteur, motif et annulation gratuite, chronologie à enrichir |
 | F36 | Partiel | absence, lessons.py. Délai et dossier, réponse adverse à structurer |
-| F37 | Partiel | review, R11_R12. Note unique et compteur, file de modération à ajouter |
+| F37 | Testé local | review, R11_R12 et test_supervision4.py. Note entière unique, compteur limité aux avis publiés et file de modération |
 | F38 | Partiel | admin/tickets, counter_chat. Clôture par agent attribué et libération des créneaux sans reprise de contact dans test_resolution.py |
 | F39 | Partiel | admin/applications, application. Attribution automatique et motif, contrôles détaillés à ajouter |
 | F40 | Testé local | operations.py et operations.dart. Désactivation versionnée, nouvelles offres bloquées, engagements conservés |
-| F41 | Partiel | Block, Message.hidden, counter_chat. Décision sur le contenu et appel à réaliser |
+| F41 | Partiel | Avis signalés retirés, décision motivée, recours unique, quarantaine et réattribution. Extension du réexamen aux messages à réaliser |
 | F42 | Testé local | Journal pseudonymisé par jour, agent et opération. 100 entrées par réponse, conservation à définir |
 | F43 | Partiel | privacy.py et privacy.dart. Sessions révocables, demande par code simulé et réponse de l’assistance. Export effectif et suppression à réaliser |
 | F44 | Partiel | infra/check.sh, feed.dart, tasks.py. Supervision externe et alertes de rupture à brancher |

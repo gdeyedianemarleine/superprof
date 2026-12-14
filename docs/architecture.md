@@ -71,3 +71,9 @@ Sur une copie locale de test avec les comptes fictifs, exécuter `docker compose
 ## Ressources visuelles
 
 Polices Manrope sous OFL dans apps/flutter/assets. Portraits d’illustration téléchargés depuis images.unsplash.com, identifiants photo-1531123897727-8f129e1688ce et photo-1531384441138-2736e62e0919. Remplacer les portraits de démonstration avant toute communication commerciale. Carte schématique dessinée en Flutter.
+
+## Repères, modération et indicateurs nationaux
+
+- GET `me` retourne `public_places` pour le parent. POST `addresses` accepte par exemple `{"near":"chu-cocody","area":"Cocody","label":"Près du CHU","confirmed":false}`. Le serveur résout le repère localement, contrôle la distance dans PostGIS et refuse toute combinaison avec des coordonnées ou une confirmation. Les requêtes des familles restent sur MINPROF. [Sources des repères](reperes.md).
+- POST `reviews/{id}/report` utilise l’identifiant de séance et sa version. POST `reviews/{id}/appeal` utilise l’identifiant et la version du dossier. GET `admin/reviews` et POST `admin/reviews/{id}` sont réservés à l’assistance affectée. Les versions périmées entraînent un refus 409. Le journal administratif ne reproduit aucun commentaire ni motif.
+- GET `admin/education` requiert le rôle admin. La lecture utilise Redis ou le fichier embarqué. La commande explicite `refresh_education` télécharge les deux archives publiques HTTPS et remplace le cache après validation des deux séries. Aucune donnée d’utilisateur ne figure dans les requêtes. [Données et conditions](donnees-education.md).

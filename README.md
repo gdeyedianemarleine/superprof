@@ -4,6 +4,14 @@ Version de développement locale en français. Les données d’exemple, les com
 
 ![Recherche à Cocody](docs/explorer.png)
 
+## Quatrième itération
+
+- **Aminata → Administration → Éducation** donne accès aux [indicateurs nationaux](docs/education-web.png) de l’ISU via l’API de la Banque mondiale. [Sur mobile](docs/education-mobile.png) · [Sources, licence et actualisation](docs/donnees-education.md).
+- **Mariam → Compte → Ajouter un lieu** permet une recherche sans GPS autour de [trois repères publics](docs/reperes.md). Le lieu du cours reste à confirmer.
+- **Compte → Mes avis** permet de signaler un avis ou d’en demander le réexamen selon le rôle. L’assistance traite les dossiers dans **Modération des avis**. [Contrôles et réserves](docs/supervision4.md).
+
+Les données éducatives nationales et les trois repères sont publics et sourcés. Les comptes, cours, paiements déclarés et exemples de position demeurent fictifs.
+
 ## Troisième itération
 
 Le profil de démonstration **Aminata N. · Administration** donne accès au [catalogue](docs/catalogue.png) et au [journal filtrable](docs/journal.png). Les comptes créés par téléphone peuvent changer de numéro avec deux codes de simulation. Voir [les contrôles indépendants](docs/supervision3.md) et [le banc de charge](docs/charge.md).

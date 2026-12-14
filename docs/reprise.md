@@ -16,6 +16,10 @@ La commande de développement `MINPROF_ENV=test python manage.py benchmark` a ef
 
 Le contrat comprend maintenant 40 chemins. Pour mettre à jour une base de démonstration existante, exécuter `python manage.py demo` depuis services/api pour ajouter le compte d’administration. Aucune nouvelle migration. Voir [le rapport de contrôle](supervision3.md) et [les mesures sous charge](charge.md). Les 520 requêtes du banc concurrent ont un périmètre différent des 30 recherches séquentielles de l’itération précédente. Les mesures ne sont pas directement comparables.
 
+## Quatrième itération
+
+Appliquer les migrations 0005 puis 0006 avec `python manage.py migrate` dans services/api et redémarrer le serveur et les workers avec une seule instance Beat. Une base neuve et la base pilote précédemment en 0004 ont reçu les deux migrations. Le traitement périodique reprend les dossiers en quarantaine. Les [45 chemins API](openapi.json) incluent la modération et la vue nationale. L’import externe est explicite et se fait par `python manage.py refresh_education`. Consulter [les conditions d’utilisation et limites](donnees-education.md).
+
 ## Prochain chantier
 
 1. Isoler l’accès de démonstration dans une distribution distincte. Remplacer le code affiché par un adaptateur SMS sous contrat. Prévoir une procédure en cas de perte de la ligne, puis ajouter un second facteur pour le personnel, rotation et renouvellement de session, CSRF standard, contrôle des pièces et politique de rétention. Désactiver le simulateur avant toute expérimentation hors environnement fictif. Ne pas lever le verrou de production durant ces travaux.

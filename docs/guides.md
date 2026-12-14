@@ -37,3 +37,17 @@ Dans Journal, filtrer les interventions par date à Abidjan, agent et opération
 ### Opérateur local
 
 Redémarrer le simulateur après retrait pour rétablir la scène initiale si aucune séance ne bloque l’agenda. Le job Celery inspecte les échéances toutes les 30 secondes. Utiliser une seule instance Beat. Exécuter `bash infra/check.sh` depuis la racine pour vérifier le worker et les retards. Pour suspendre un compte fictif, utiliser `docker compose exec api python manage.py suspend UUID`. L’action révoque ses sessions et déclenche une revue. Aucun écran général de suivi GPS n’est fourni.
+
+### Repères publics de Cocody
+
+Dans la session de Mariam, ouvrir **Compte → Ajouter un lieu → Cocody → Repère public**. Sélectionner par exemple le CHU de Cocody. Enregistrer la zone pour lancer la recherche autour du repère sans GPS. Le serveur ne livre au parent que le nom, la source et l’identifiant des repères. Il bloque le devis tant que le lieu de cours n’est pas confirmé séparément. Les repères ne sont pas des établissements partenaires. N’utiliser que des adresses de test.
+
+### Modération des avis
+
+Après une séance terminée, le parent peut laisser une note et un texte. Le répétiteur concerné ouvre **Compte → Mes avis** et motive le signalement. L’avis disparaît alors des résultats publics et du compteur. Se connecter avec Inès, puis ouvrir **Compte → Modération des avis**. Seul l’agent attribué peut statuer sur le dossier. Le parent consulte la décision dans **Mes avis** et peut demander un réexamen unique après masquage. L’assistance peut confirmer ce masquage ou rétablir l’avis. Les motifs de signalement et de recours restent privés.
+
+Si l’assistance est indisponible, le contenu reste retiré. Le traitement périodique recherche un agent disponible toutes les 30 secondes. L’opérateur peut aussi lancer `docker compose exec api python manage.py assign_reviews` pour reprendre les dossiers en attente.
+
+### Données éducatives nationales
+
+Dans la session d’Aminata, sélectionner **Administration → Éducation**. Toucher le primaire ou le premier cycle secondaire pour comparer leurs historiques successifs. Vérifier les années affichées et consulter les liens sources. La vue présente les données nationales de l’ISU via la Banque mondiale. Elle ne compare pas les familles, les élèves, les établissements ou les répétiteurs.
