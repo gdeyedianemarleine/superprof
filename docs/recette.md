@@ -4,10 +4,12 @@ Périmètre local, décembre 2026. « Testé » désigne le comportement couvert
 
 ## Exécutions
 
-- 48 tests Django, dont 11 de supervision indépendante, sur PostgreSQL/PostGIS et Redis, tous réussis. Vérification de la concurrence par deux connexions et du flux par deux sessions sur le consommateur ASGI.
-- 22 tests Flutter réussis. Les tests responsive_test.dart utilisent une API injectée et une police de test. Largeurs 360 avec texte doublé, 390, 768, 1024, 1440 et 844 en paysage. widget_test.dart contrôle l’ordre des paquets et le format XOF.
+- 60 tests Django, dont 17 de supervision indépendante, sur PostgreSQL/PostGIS et Redis, tous réussis. Vérification de la concurrence par deux connexions et du flux par deux sessions sur le consommateur ASGI.
+- 26 tests Flutter réussis. Les tests responsive_test.dart utilisent une API injectée et une police de test. Largeurs 360 avec texte doublé, 390, 768, 1024, 1440 et 844 en paysage. widget_test.dart contrôle l’ordre des paquets et le format XOF.
 - flutter analyze sans anomalie. dart format et Black exécutés. flutter build web réussi. Intégration app_test.dart avec Chromium et serveur de développement réussie sur une base isolée jusqu’à la [demande en attente](demande.png), objectif saisi au clavier, total de 5 000 F CFA et relecture après enregistrement. Captures tests/web.py en six dimensions.
 - Non exécutés sur cette machine Linux, compilation Android faute de SDK et iOS faute de macOS/Xcode. Lecteur d’écran, vérification clavier complète, tests physiques GPS, charge simultanée pendant 30 minutes et revue juridique non exécutés.
+
+Voir [la supervision de la troisième itération](supervision3.md) et [les mesures de charge](charge.md). Le scénario de réservation Web a été vérifié à la deuxième itération.
 
 ## Fonctions du pilote
 
@@ -15,7 +17,7 @@ Périmètre local, décembre 2026. « Testé » désigne le comportement couvert
 |---|---|---|
 | F01 | Partiel | main.dart, account.dart, auth/demo et auth/role. Démo parent automatique, choix du rôle après déconnexion. R19 |
 | F02 | Testé local | urls.py, auth/challenges et verify, otp. SMS simulé |
-| F03 | Non exécuté | Récupération renforcée et changement du numéro à réaliser |
+| F03 | Partiel | recovery.py et recovery.dart. Deux codes locaux, révocation des autres sessions et avis simulé. Perte de ligne à traiter |
 | F04 | Partiel | consents, account.dart, gps. Accords et retraits datés, texte juridique à versionner |
 | F05 | Partiel | household/learners, explorer.dart, private. Historique filtrable dans Séances |
 | F06 | Partiel | addresses, lessons.py, R06_R08_R10. Favori archivé et copie distincte, commune unique |
@@ -52,9 +54,9 @@ Périmètre local, décembre 2026. « Testé » désigne le comportement couvert
 | F37 | Partiel | review, R11_R12. Note unique et compteur, file de modération à ajouter |
 | F38 | Partiel | admin/tickets, counter_chat. Clôture par agent attribué et libération des créneaux sans reprise de contact dans test_resolution.py |
 | F39 | Partiel | admin/applications, application. Attribution automatique et motif, contrôles détaillés à ajouter |
-| F40 | Partiel | Subject.active, geo.py. Filtrage implémenté, administration catalogue absente |
+| F40 | Testé local | operations.py et operations.dart. Désactivation versionnée, nouvelles offres bloquées, engagements conservés |
 | F41 | Partiel | Block, Message.hidden, counter_chat. Décision sur le contenu et appel à réaliser |
-| F42 | Partiel | Event, alerts. Journal transactionnel, filtres opérateur et politique de conservation à ajouter |
+| F42 | Testé local | Journal pseudonymisé par jour, agent et opération. 100 entrées par réponse, conservation à définir |
 | F43 | Partiel | privacy.py et privacy.dart. Sessions révocables, demande par code simulé et réponse de l’assistance. Export effectif et suppression à réaliser |
 | F44 | Partiel | infra/check.sh, feed.dart, tasks.py. Supervision externe et alertes de rupture à brancher |
 

@@ -24,6 +24,16 @@ Consulter les demandes dans Séances. Laisser le signal actif jusqu’à accepta
 
 Sélectionner Yao pour les dossiers attribués, consulter les PDF de test et motiver la validation ou la révocation. Le contrôle antivirus est absent. Ne jamais ouvrir de pièce inconnue. Choisir Inès pour les dossiers issus de Contester ou Bloquer et signaler. Actualiser, consulter la chronologie expurgée, indiquer l’état et la décision. Le numéro et l’état sont visibles dans la séance concernée. Fatou représente le second foyer, sans accès aux séances de Mariam.
 
+### Changement de numéro en simulation
+
+Se déconnecter, créer un compte parent ou répétiteur avec un numéro fictif et ouvrir **Compte → Changer de numéro**. Les profils de démonstration prédéfinis conservent leur numéro. Saisir une autre ligne fictive disponible et reporter les deux codes affichés, valides cinq minutes. Le numéro change sans déplacer les dossiers. Les autres connexions sont révoquées. L’avis à l’ancien numéro reste dans un cache local pendant dix minutes. Aucun SMS n’est envoyé. Si l’accès à l’ancienne ligne est perdu, ce parcours ne suffit pas.
+
+### Administration
+
+Choisir **Aminata N. · Administration**. Dans Catalogue, sélectionner une matière, lire la confirmation, annuler ou désactiver. Le changement concerne tous les utilisateurs de la démo. Réactiver la matière après l’essai. Les réservations déjà envoyées sont conservées. Les nouvelles offres et les réservations à partir d’un devis non envoyé sont bloquées pendant la désactivation.
+
+Dans Journal, filtrer les interventions par date à Abidjan, agent et opération. Les libellés des agents sont pseudonymisés. Au-delà de 100 entrées, affiner les critères. Utiliser **Réinitialiser** pour retrouver les opérations récentes.
+
 ### Opérateur local
 
 Redémarrer le simulateur après retrait pour rétablir la scène initiale si aucune séance ne bloque l’agenda. Le job Celery inspecte les échéances toutes les 30 secondes. Utiliser une seule instance Beat. Exécuter `bash infra/check.sh` depuis la racine pour vérifier le worker et les retards. Pour suspendre un compte fictif, utiliser `docker compose exec api python manage.py suspend UUID`. L’action révoque ses sessions et déclenche une revue. Aucun écran général de suivi GPS n’est fourni.

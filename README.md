@@ -4,6 +4,10 @@ Version de développement locale en français. Les données d’exemple, les com
 
 ![Recherche à Cocody](docs/explorer.png)
 
+## Troisième itération
+
+Le profil de démonstration **Aminata N. · Administration** donne accès au [catalogue](docs/catalogue.png) et au [journal filtrable](docs/journal.png). Les comptes créés par téléphone peuvent changer de numéro avec deux codes de simulation. Voir [les contrôles indépendants](docs/supervision3.md) et [le banc de charge](docs/charge.md).
+
 ## Suivi du pilote
 
 [Guide de démonstration](docs/guides.md) · [Contrôles indépendants par module](docs/supervision.md) · [Recette fonctionnelle](docs/recette.md) · [Reprise technique](docs/reprise.md)
@@ -70,6 +74,7 @@ flutter build web -t integration_test/app_test.dart --no-web-resources-cdn --no-
 cd ../..
 .venv/bin/python tests/integration_web.py
 .venv/bin/python tests/web.py
+.venv/bin/python tests/admin_web.py
 ```
 
 Le test ci-dessus s’arrête au devis. Pour vérifier aussi l’envoi, préparer une instance locale isolée avec les migrations, les données de démonstration et le simulateur actifs. Ajouter `--dart-define=BOOK_TEST=true` à la compilation du test et exécuter `MINPROF_TEST_ORIGIN=http://127.0.0.1:3102 .venv/bin/python tests/integration_web.py` en adaptant le port à cette instance. Ce parcours crée une demande fictive et vérifie sa présence dans Mes séances.
