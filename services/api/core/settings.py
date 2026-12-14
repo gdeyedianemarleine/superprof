@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+from .territories import select
 
 ENV = os.getenv("MINPROF_ENV", "local")
 if ENV not in ("local", "test"):
@@ -38,6 +39,8 @@ DATABASES = {
         PASSWORD=os.getenv("DB_PASSWORD", "local"),
     )
 }
+CITY_CODE = os.getenv("MINPROF_CITY", "abidjan")
+CITY = select(CITY_CODE, DATABASES["default"]["NAME"])
 REDIS = os.getenv("REDIS_URL", "redis://127.0.0.1:6379")
 CHANNEL_LAYERS = {
     "default": {
@@ -52,6 +55,9 @@ CACHES = {
         "LOCATION": REDIS + ("/2" if ENV == "test" else "/1"),
     }
 }
+if CITY_CODE != "abidjan":
+    CACHES["default"]["KEY_PREFIX"] = "minprof:" + CITY_CODE
+    CHANNEL_LAYERS["default"]["CONFIG"]["prefix"] = "minprof-" + CITY_CODE
 TIME_ZONE = "Africa/Abidjan"
 USE_TZ = True
 WEB = Path(__file__).resolve().parents[3] / "apps/flutter/build/web"

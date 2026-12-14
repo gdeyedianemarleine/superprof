@@ -26,6 +26,8 @@ from . import (
     admin_dashboard,
     favorites,
     coverage,
+    settlements,
+    packages,
     waitlist,
     materials,
     reconciliation,
@@ -56,6 +58,8 @@ routes = {
     **admin_dashboard.ROUTES,
     **favorites.ROUTES,
     **coverage.ROUTES,
+    **settlements.ROUTES,
+    **packages.ROUTES,
     **waitlist.ROUTES,
     **materials.ROUTES,
     **reconciliation.ROUTES,
@@ -160,6 +164,10 @@ def dispatch(r, p, id, s, d):
         return materials.handle(r, p, id, s, d)
     if p in waitlist.ROUTES:
         return waitlist.handle(r, p, id, s, d)
+    if p in packages.ROUTES:
+        return packages.handle(r, p, id, s, d)
+    if p in settlements.ROUTES:
+        return settlements.handle(r, p, id, s, d)
     if p in coverage.ROUTES:
         return coverage.handle(r, p, id, s, d)
     if p in admin_dashboard.ROUTES:
@@ -190,8 +198,14 @@ def dispatch(r, p, id, s, d):
     if p == "me":
         return dict(
             session_id=str(s.pk),
+            city=settings.CITY.name,
+            areas=list(settings.CITY.centers),
             jeko_methods=list(checkout.jeko.METHODS) if checkout.allowed(s) else [],
-            public_places=public_places.options() if s.role == "parent" else [],
+            public_places=(
+                public_places.options()
+                if s.role == "parent" and settings.CITY_CODE == "abidjan"
+                else []
+            ),
             name=a.name,
             role=s.role,
             roles=a.roles,
@@ -259,7 +273,7 @@ def dispatch(r, p, id, s, d):
         limit("home" + str(a.pk), 10, 3600)
         confirmed = d.get("confirmed") is True
         area = clean(d["area"])
-        center = {"Cocody": (-3.99, 5.35), "Angré": (-3.98, 5.401)}
+        center = settings.CITY.centers
         require(area in center)
         landmark = d.get("landmark")
         instructions = d.get("instructions", "")

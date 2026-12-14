@@ -419,6 +419,9 @@ def command(s, b, d):
         allowed(parent and b.state == CHECK)
         b.reminder_set.all().delete()
         b.state = DONE
+        from . import packages
+
+        packages.consume(b)
         b.closed = t
         pedagogy.schedule_followup(b, d)
     elif x == "followup":

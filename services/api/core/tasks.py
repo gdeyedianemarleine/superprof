@@ -9,6 +9,11 @@ from celery import Celery
 from .lessons import *
 
 app = Celery("minprof", broker=settings.REDIS)
+if settings.CITY_CODE != "abidjan":
+    app.conf.task_default_queue = "minprof-" + settings.CITY_CODE
+    app.conf.broker_transport_options = {
+        "global_keyprefix": "minprof-" + settings.CITY_CODE + ":"
+    }
 app.conf.beat_schedule = {"cleanup": {"task": "core.tasks.cleanup", "schedule": 30.0}}
 from django.db import transaction
 

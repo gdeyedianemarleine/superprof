@@ -315,3 +315,5 @@ from .material_models import Material
 
 
 from .waitlist_models import WaitEntry
+from .settlement_models import Refund, Settlement
+from .package_models import LessonPackage, PackageUse

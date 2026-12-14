@@ -1,6 +1,7 @@
 """Contrat OpenAPI des devis et du cycle de vie des séances."""
 
 from .pedagogy import LEVELS
+from .profiles import AREAS
 
 TEXT = {"type": "string"}
 UUID = dict(TEXT, format="uuid")
@@ -137,7 +138,7 @@ NUMBER = {"type": "integer", "minimum": 0}
 OFFER = dict(
     subject=TEXT,
     grade=TEXT,
-    area=dict(TEXT, enum=["Cocody", "Angré"]),
+    area=dict(TEXT, enum=list(AREAS)),
     hourly=VERSION,
     travel=NUMBER,
     durations=many({"type": "integer", "enum": [60, 90, 120]}),
@@ -161,6 +162,7 @@ COVERAGE_METRICS = dict(
     searches=NUMBER, empty=NUMBER, matched=NUMBER, coverage=dict(NUMBER, maximum=100)
 )
 ADMIN_FILTERS = {
+    "admin/refunds": dict(page=VERSION),
     "admin/coverage": dict(
         start=dict(TEXT, format="date"),
         end=dict(TEXT, format="date"),
@@ -229,6 +231,47 @@ GRADE = obj(
         comment=dict(TEXT, minLength=1, maxLength=400),
         delta={"type": "number", "nullable": True},
     )
+)
+
+
+PACKAGE_FIELDS = dict(
+    child=UUID,
+    subject=TEXT,
+    start=dict(TEXT, format="date"),
+    end=dict(TEXT, format="date"),
+    quota=dict(VERSION, maximum=100),
+)
+PACKAGE = obj(
+    dict(
+        **PACKAGE_FIELDS,
+        id=UUID,
+        nickname=TEXT,
+        used=NUMBER,
+        restored=NUMBER,
+        remaining=NUMBER,
+        status=dict(TEXT, enum=["upcoming", "active", "exhausted", "expired", "closed"])
+    )
+)
+REFUND_FIELDS = dict(
+    id=UUID,
+    amount=VERSION,
+    created=STAMP,
+    state=dict(TEXT, enum=["pending", "declined", "confirmed"]),
+    reason=TEXT,
+    decision=TEXT,
+)
+REFUND_VIEW = obj(
+    dict(
+        version=VERSION,
+        amount=VERSION,
+        available=NUMBER,
+        items=many(obj(REFUND_FIELDS)),
+    )
+)
+MOTIVE = dict(TEXT, minLength=10, maxLength=300)
+FILE_FORMAT = dict(TEXT, enum=["pdf", "jpg", "png"])
+BINARY_FIELDS = dict(
+    format=FILE_FORMAT, base64=dict(TEXT, format="byte", maxLength=1398104)
 )
 
 
@@ -593,6 +636,15 @@ def schemas():
             )
         ),
         "WaitRequest": obj(dict(search=UUID)),
+        "PackageRequest": obj(PACKAGE_FIELDS),
+        "RefundRequest": obj(dict(version=VERSION, amount=VERSION, reason=MOTIVE)),
+        "RefundDecision": obj(dict(version=VERSION, decision=MOTIVE)),
+        "MaterialUpload": {
+            "oneOf": [
+                ref("MaterialText"),
+                obj(dict(title=dict(TEXT, minLength=1, maxLength=80), **BINARY_FIELDS)),
+            ]
+        },
         "MaterialText": obj(
             dict(
                 title=dict(TEXT, minLength=1, maxLength=80),
@@ -652,6 +704,65 @@ OPERATIONS = {
             )
         ),
     ),
+    ("me/packages", "get"): (
+        "Lister les forfaits de suivi du foyer",
+        None,
+        obj(dict(items=many(PACKAGE), subjects=many(TEXT))),
+    ),
+    ("me/packages", "post"): (
+        "Créer un forfait sans prépaiement",
+        "PackageRequest",
+        PACKAGE,
+    ),
+    ("me/packages/{id}/close", "post"): (
+        "Arrêter le suivi sans annuler les séances",
+        None,
+        PACKAGE,
+    ),
+    ("payments/{id}/refunds", "get"): (
+        "Suivre les demandes de remboursement de cette séance",
+        None,
+        REFUND_VIEW,
+    ),
+    ("payments/{id}/refunds", "post"): (
+        "Demander un remboursement sans déclencher de transfert",
+        "RefundRequest",
+        REFUND_VIEW,
+    ),
+    ("admin/refunds", "get"): (
+        "Lister les demandes en attente",
+        None,
+        obj(
+            dict(
+                page=VERSION,
+                pages=VERSION,
+                total=NUMBER,
+                items=many(obj(dict(**REFUND_FIELDS, reference=TEXT, version=VERSION))),
+            )
+        ),
+    ),
+    ("admin/refunds/{id}/decline", "post"): (
+        "Motiver un refus de remboursement",
+        "RefundDecision",
+        obj(dict(state=dict(TEXT, enum=["declined"]))),
+    ),
+    ("me/earnings", "get"): (
+        "Synthèse des règlements vérifiés de l’enseignant",
+        None,
+        obj(
+            dict(
+                gross=NUMBER,
+                disputed=NUMBER,
+                confirmed=NUMBER,
+                pending=NUMBER,
+                refunded=NUMBER,
+                commission=NUMBER,
+                paid=NUMBER,
+                remaining=NUMBER,
+                currency=dict(TEXT, enum=["XOF"]),
+            )
+        ),
+    ),
     ("admin/reconciliation", "post"): (
         "Comparer un relevé de règlements Jèko réussis en XOF sur 31 jours maximum",
         "StatementInput",
@@ -687,7 +798,20 @@ OPERATIONS = {
         None,
         obj(
             dict(
-                items=many(obj(dict(id=UUID, title=TEXT, created=STAMP, size=NUMBER))),
+                items=many(
+                    obj(
+                        dict(
+                            id=UUID,
+                            title=TEXT,
+                            created=STAMP,
+                            size=NUMBER,
+                            format=FILE_FORMAT,
+                        ),
+                        optional=("format",),
+                    )
+                ),
+                binary_enabled=BOOL,
+                max_binary_bytes=VERSION,
                 can_upload=BOOL,
                 limit=VERSION,
                 max_bytes=VERSION,
@@ -695,8 +819,8 @@ OPERATIONS = {
         ),
     ),
     ("materials/{id}", "post"): (
-        "Partager une fiche texte de 32 Kio au maximum",
-        "MaterialText",
+        "Partager une fiche texte ou un document analysé",
+        "MaterialUpload",
         obj(dict(id=UUID)),
     ),
     ("materials/{id}/access", "post"): (
@@ -705,9 +829,14 @@ OPERATIONS = {
         obj(dict(access_token=TEXT, expires=STAMP)),
     ),
     ("materials/{id}/download", "post"): (
-        "Lire le texte de la fiche avec une autorisation à usage unique",
+        "Lire une fiche avec une autorisation à usage unique",
         "MaterialAccess",
-        obj(dict(filename=TEXT, text=TEXT)),
+        {
+            "oneOf": [
+                obj(dict(filename=TEXT, text=TEXT)),
+                obj(dict(filename=TEXT, **BINARY_FIELDS)),
+            ]
+        },
     ),
     ("materials/{id}/remove", "delete"): (
         "Retirer la fiche de la séance",

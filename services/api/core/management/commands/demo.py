@@ -46,8 +46,8 @@ class Command(BaseCommand):
                 Home.objects.create(
                     owner=u,
                     label="Maison",
-                    area="Cocody",
-                    point=Point(-3.99, 5.35, srid=4326),
+                    area=settings.CITY.first,
+                    point=Point(*settings.CITY.centers[settings.CITY.first], srid=4326),
                     instructions=seal("Portail bleu fictif, près du marché"),
                     confirmed=True,
                 )
@@ -67,7 +67,7 @@ class Command(BaseCommand):
                         tutor=u,
                         subject=Subject.objects.get_or_create(title=title)[0],
                         grade="3e",
-                        area="Cocody",
+                        area=settings.CITY.first,
                         hourly=(3000 if i == 1 else 3500)
                         + (500 if title == "Mathématiques" else 0),
                         travel=500,

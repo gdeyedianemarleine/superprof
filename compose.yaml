@@ -4,6 +4,8 @@ x-common: &common
     dockerfile: services/api/Dockerfile
   environment: &base
     DB_HOST: db
+    DB_NAME: ${MINPROF_DATABASE:-minprof}
+    MINPROF_CITY: ${MINPROF_CITY:-abidjan}
     DB_PASSWORD: ${DB_PASSWORD:-local}
     MINPROF_ENV: ${MINPROF_ENV:-local}
     DJANGO_SECRET: ${DJANGO_SECRET:-local-only}
@@ -12,6 +14,11 @@ x-common: &common
     db: {condition: service_healthy}
     redis: {condition: service_healthy}
 services:
+  clamav:
+    profiles: ["scan"]
+    image: clamav/clamav:stable
+    volumes: [signatures:/var/lib/clamav]
+    networks: [analysis]
   mailpit:
     image: axllent/mailpit:v1.27.8@sha256:6abc8e633df15eaf785cfcf38bae48e66f64beecdc03121e249d0f9ec15f0707
     ports: ["127.0.0.1:${MAILPIT_PORT:-8025}:8025"]
@@ -21,11 +28,11 @@ services:
   db:
     image: postgis/postgis:17-3.5
     environment:
-      POSTGRES_DB: minprof
+      POSTGRES_DB: ${MINPROF_DATABASE:-minprof}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-local}
     volumes: [pg:/var/lib/postgresql/data]
     healthcheck:
-      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "minprof"]
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "${MINPROF_DATABASE:-minprof}"]
       interval: 3s
       retries: 25
   redis:
@@ -36,8 +43,11 @@ services:
       retries: 25
   api:
     <<: *common
+    networks: [default, analysis]
     environment:
       <<: *base
+      MINPROF_CLAMAV_HOST: "${MINPROF_CLAMAV_HOST:-}"
+      MINPROF_CLAMAV_PORT: "${MINPROF_CLAMAV_PORT:-3310}"
       MINPROF_SMTP_HOST: "${MINPROF_SMTP_HOST:-mailpit}"
       MINPROF_SMTP_SECURITY: "${MINPROF_SMTP_SECURITY:-local}"
       MINPROF_SMTP_PORT: "${MINPROF_SMTP_PORT:-1025}"
@@ -80,5 +90,8 @@ services:
     depends_on:
       api: {condition: service_healthy}
     command: python manage.py simulate
+networks:
+  analysis:
 volumes:
+  signatures:
   pg:

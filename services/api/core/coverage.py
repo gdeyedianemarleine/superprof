@@ -13,7 +13,9 @@ from .models import Subject
 ROUTES = {"admin/coverage": "GET"}
 THRESHOLD = 5
 # Le secteur de recherche Angré appartient à la commune de Cocody.
-COMMUNES = {"Angré": "Cocody", "Cocody": "Cocody"}
+from django.conf import settings
+
+COMMUNES = settings.CITY.communes
 
 
 @transaction.atomic

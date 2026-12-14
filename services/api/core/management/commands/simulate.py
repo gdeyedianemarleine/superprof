@@ -31,7 +31,8 @@ def tick(first):
             p = Presence(tutor=u, session=session)
         with connection.cursor() as c:
             c.execute(
-                "SELECT ST_AsText(ST_Project('POINT(-3.99 5.35)'::geography,%s,0))", [m]
+                "SELECT ST_AsText(ST_Project(ST_SetSRID(ST_Point(%s,%s),4326)::geography,%s,0))",
+                [*settings.CITY.centers[settings.CITY.first], m],
             )
             p.point = GEOSGeometry(c.fetchone()[0])
         p.seq += 1

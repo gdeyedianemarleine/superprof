@@ -8,7 +8,9 @@ from .models import Block, Offer, Subject
 from .public_text import clean_public, display_public, has_contact
 
 ROUTES = {"searches/<uuid:id>/profile": "GET", "me/offers/preview": "POST"}
-AREAS = ("Cocody", "Angré")
+from django.conf import settings
+
+AREAS = tuple(settings.CITY.centers)
 BADGES = (
     dict(
         label="Identité vérifiée",
@@ -57,7 +59,7 @@ def validated_offer(owner, data, *, write):
         "Vérifiez les champs de l’offre.",
     )
     area = clean(data["area"])
-    require(area in AREAS, "Secteur indisponible. Choisissez Cocody ou Angré.")
+    require(area in AREAS, "Secteur indisponible dans cette ville.")
     grade = clean_public(data["grade"], 20)
     durations = data["durations"]
     version = data.get("version", 1)
