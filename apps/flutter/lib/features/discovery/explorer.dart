@@ -242,10 +242,16 @@ extension Discovery on AppState {
     radius: 16,
   );
   Widget explorer(bool desktop) {
+    final favorites = TextButton.icon(
+      onPressed: savedTutors,
+      icon: const Icon(Icons.favorite_border_rounded),
+      label: const Text('Favoris'),
+    );
     if (me?['subjects']?.isEmpty == true) {
       return page('Catalogue indisponible', [
         txt('Aucune matière ouverte pour le moment.'),
         button('Actualiser', () => run(load)),
+        favorites,
       ]);
     }
     if (home == null || child == null)
@@ -257,6 +263,7 @@ extension Discovery on AppState {
           child == null ? 'Ajouter un enfant' : 'Ajouter un lieu',
           () => run(child == null ? newChild : newAddress),
         ),
+        favorites,
       ]);
     final filtered =
         budget != 1000000 ||
@@ -290,6 +297,8 @@ extension Discovery on AppState {
                 ],
               ),
             ),
+            favorites,
+            gap,
             modes(),
           ],
         ),
@@ -313,7 +322,16 @@ extension Discovery on AppState {
           padding: 12,
         ),
       ] else ...[
-        bold('Trouver un répétiteur', 24),
+        Row(
+          children: [
+            Expanded(child: bold('Trouver un répétiteur', 24)),
+            IconButton(
+              onPressed: savedTutors,
+              tooltip: 'Favoris',
+              icon: const Icon(Icons.favorite_border_rounded, color: green),
+            ),
+          ],
+        ),
         gap,
         modes(),
         gap,
@@ -427,6 +445,12 @@ extension Discovery on AppState {
                           : '${list.length} répétiteur${list.length == 1 ? '' : 's'}',
                       20,
                     ),
+                    if (list.length > 1 && !feed.loading)
+                      TextButton.icon(
+                        onPressed: compareTutors,
+                        icon: const Icon(Icons.compare_arrows_rounded),
+                        label: const Text('Comparer'),
+                      ),
                     if (zones.isNotEmpty)
                       PopupMenuButton<String>(
                         tooltip: 'Choisir une zone',
@@ -865,6 +889,10 @@ extension Discovery on AppState {
         },
       ),
     );
+    if (selected == 'expired' && mounted) {
+      await run(() async => throw SessionExpired());
+      return;
+    }
     if (selected is DateTime) {
       if (!mounted ||
           searchId != feed.id ||
@@ -1278,6 +1306,13 @@ class _PublicTutorState extends State<_PublicTutor> {
                   ],
                 ),
               ),
+
+              if (snapshot.hasData)
+                _SaveFavorite(
+                  api: widget.api,
+                  profile: p,
+                  searchId: widget.searchId,
+                ),
             ],
           ),
           gap,
@@ -1293,68 +1328,7 @@ class _PublicTutorState extends State<_PublicTutor> {
               semanticsLabel: 'Chargement du profil',
             )
           else ...[
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final b in p['badges'])
-                  badge(b['label'], icon: Icons.verified_outlined),
-              ],
-            ),
-            ExpansionTile(
-              tilePadding: EdgeInsets.zero,
-              title: bold('Matières et tarifs', 16, green),
-              expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final o in p['offers']) ...[
-                  panel(
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (o['id'] == item['id']) ...[
-                          badge('Votre sélection', icon: Icons.check),
-                          gap,
-                        ],
-                        bold("${o['subject']} · ${o['grade']}"),
-                        txt("${o['area']} · ${money(o['hourly'])}/h", 14),
-                        txt(
-                          "Déplacement inclus dans les totaux · ${money(o['travel'])}",
-                          13,
-                          muted,
-                        ),
-                        gap,
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: [
-                            for (final price in o['prices'])
-                              badge(
-                                "${price['duration']} min · ${money(price['total'])}",
-                                bg: Colors.white,
-                                fg: ink,
-                              ),
-                          ],
-                        ),
-                      ],
-                    ),
-                    color: o['id'] == item['id'] ? mint : paper,
-                    padding: 12,
-                  ),
-                  gap,
-                ],
-                txt(
-                  'Pour choisir une autre offre, modifiez votre recherche. Le devis concerne votre sélection.',
-                  13,
-                  muted,
-                ),
-                space,
-                for (final b in p['badges']) ...[
-                  bold(b['label'], 14, green),
-                  txt(b['scope'], 13, muted),
-                  gap,
-                ],
-              ],
-            ),
+            _catalogue(p, selected: item['id']),
           ],
         ],
       );

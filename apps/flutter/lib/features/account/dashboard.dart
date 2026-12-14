@@ -133,7 +133,41 @@ extension _Dashboard on _OperationsPanelState {
 
   List<Widget> overview(Data data) {
     final stats = data['overview'] as Data;
+    const labels = {
+      'worker':
+          'Aucune purge confirmée depuis deux minutes. Vérifiez le planificateur et le traitement des tâches.',
+      'stream':
+          'Interruption du flux de recherche détectée ces cinq dernières minutes.',
+      'cache': 'Suivi des services indisponible. Vérifiez le cache.',
+      'bookings': 'Des demandes arrivées à échéance restent ouvertes.',
+      'reminders': 'Des rappels ont plus de deux minutes de retard.',
+      'expiry':
+          'Des présences ou recherches expirées attendent leur suppression.',
+    };
+    final alerts = data['alerts'] as List? ?? const [];
     return [
+      if (alerts.isNotEmpty) ...[
+        Semantics(
+          liveRegion: true,
+          child: panel(
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                bold('Alertes techniques', 18),
+                for (final key in alerts) ...[
+                  gap,
+                  txt(
+                    labels[key] ?? 'Un incident nécessite une vérification.',
+                    14,
+                  ),
+                ],
+              ],
+            ),
+            color: warm,
+          ),
+        ),
+        space,
+      ],
       bold('Activité des séances', 21),
       gap,
       txt(

@@ -45,6 +45,7 @@ extension PrivacyPanel on AppState {
 
   Future<void> privacyPanel() async {
     final info = await api.call('me/privacy');
+    String? exportId;
     final action = await sheet<String>(
       'Mes données',
       (ctx) => Column(
@@ -53,7 +54,7 @@ extension PrivacyPanel on AppState {
           txt(info['retention']),
           space,
           txt(
-            'Démonstration avec données fictives. Les demandes restent locales. Aucun fichier ne sera envoyé et aucun compte ne sera supprimé.',
+            'Quand l’assistance a répondu à votre demande d’export, ouvrez le dossier ici et confirmez votre identité avec un nouveau code. Aucun fichier ne sera envoyé par e-mail.',
             14,
             muted,
           ),
@@ -71,6 +72,13 @@ extension PrivacyPanel on AppState {
                   txt("${dateStr(r['created'])} · ${r['state']}", 14, green),
                   SelectableText(r['id']),
                   if (r['decision'] != '') txt(r['decision']),
+                  if (canOpenExport(r)) ...[
+                    gap,
+                    button('Accéder à mes données', () {
+                      exportId = r['id'];
+                      Navigator.pop(ctx, 'open');
+                    }),
+                  ],
                 ],
               ),
             ),
@@ -93,6 +101,14 @@ extension PrivacyPanel on AppState {
       ),
     );
     if (action == null) return;
+    if (action == 'open') {
+      final result = await sheet<String>(
+        'Mon export privé',
+        (_) => PrivacyExport(api: api, requestId: exportId!),
+      );
+      if (result == 'expired') throw SessionExpired();
+      return;
+    }
     final verification = await api.call('me/privacy/challenge', {
       'kind': action,
     });
@@ -158,7 +174,7 @@ extension PrivacyPanel on AppState {
       'Répondre',
       {'decision': 'Réponse visible par le demandeur'},
       note:
-          'Ne joignez aucune donnée privée ici. Le suivi ne déclenche ni effacement ni export.',
+          'Ne joignez aucune donnée privée ici. Pour un export, « Réponse transmise » permet au demandeur de récupérer ses données après vérification. Aucun effacement automatique.',
     );
     if (data != null) {
       await api.call("admin/privacy/${selected['id']}", {

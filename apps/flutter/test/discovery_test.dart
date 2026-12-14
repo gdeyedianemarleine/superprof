@@ -25,6 +25,7 @@ class _Channel extends Fake implements WebSocketChannel {
 class _Api extends Api {
   final List<Data> searches = [];
   bool grouped = false;
+  Data? saved;
   Data? quote;
   @override
   WebSocketChannel subscribe(String id) => _Channel();
@@ -85,7 +86,8 @@ class _Api extends Api {
                 {
                   'zone': i < 2 ? 'near' : 'far',
                   'id': i == 0 ? 'offer' : 'offer$i',
-                  'tutor': 't',
+                  'tutor': i == 0 ? 't' : 't$i',
+                  'area': 'Cocody',
                   'name': i == 0 ? 'Awa K.' : 'Nom $i',
                   'subject': 'Physique-chimie',
                   'grade': '3e',
@@ -133,6 +135,39 @@ class _Api extends Api {
             },
           ],
         };
+      case 'me/favorites':
+        if (body != null) {
+          saved = body;
+          return {'tutor': 't', 'saved': true};
+        }
+        return {
+          'items': [
+            if (saved != null)
+              {
+                'tutor': 't',
+                'available': true,
+                'name': 'Awa K.',
+                'language': 'Français',
+                'bio': 'Profil sans présence',
+                'badges': [],
+                'offers': [
+                  {
+                    'id': 'offer',
+                    'area': 'Cocody',
+                    'subject': 'Physique-chimie',
+                    'grade': '3e',
+                    'hourly': 3000,
+                    'travel': 500,
+                    'prices': [price],
+                  },
+                ],
+              },
+          ],
+        };
+      case 'me/favorites/t':
+        if (method != 'DELETE') throw StateError('DELETE requis');
+        saved = null;
+        return {'tutor': 't', 'saved': false};
       case 'quotes':
         quote = body;
         return {
@@ -177,6 +212,76 @@ void main() {
     await tester.tap(find.text(label).first);
     await tester.pumpAndSettle();
   }
+
+  testWidgets(
+    'Enregistrement du profil et retrait depuis Favoris après expiration',
+    (tester) async {
+      final api = await setup(tester, const Size(360, 800));
+      await tap(tester, 'Voir le profil');
+      await tester.tap(find.byTooltip('Ajouter aux favoris'));
+      await tester.pumpAndSettle();
+      expect(api.saved, {'search': 's', 'offer': 'offer'});
+      await tester.tap(find.byTooltip('Fermer'));
+      await tester.pumpAndSettle();
+      final feed = tester.state<AppState>(find.byType(Shell)).feed;
+      feed.receive({'id': 's', 'version': 2, 'items': []});
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Favoris'));
+      await tester.pumpAndSettle();
+      expect(find.text('Profil sans présence'), findsOneWidget);
+      expect(find.text('Consulter le devis'), findsNothing);
+      await tap(tester, 'Matières et tarifs');
+      expect(find.text('90 min · 5 000 F'), findsOneWidget);
+      await tap(tester, 'Retirer des favoris');
+      expect(api.saved, isNull);
+      expect(find.text('Aucun favori'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets('Trois offres maximum, même recherche et retrait en direct', (
+    tester,
+  ) async {
+    final api = await setup(tester, const Size(390, 1000));
+    api.grouped = true;
+    await tap(tester, 'Maintenant');
+    await tap(tester, 'Comparer');
+    for (int i = 0; i < 4; i++) {
+      await tester.tap(find.byType(CheckboxListTile).at(i));
+      await tester.pumpAndSettle();
+    }
+    expect(find.textContaining('3/3'), findsOneWidget);
+    expect(
+      tester
+          .widget<CheckboxListTile>(find.byType(CheckboxListTile).last)
+          .onChanged,
+      isNull,
+    );
+    await tap(tester, 'Comparer la sélection');
+    expect(find.text('Maison · Cocody · 90 min'), findsOneWidget);
+    expect(find.text('Cours 4 500 F · Déplacement 500 F'), findsNWidgets(3));
+    expect(find.text('Profil de Nom 3'), findsNothing);
+    final feed = tester.state<AppState>(find.byType(Shell)).feed;
+    feed.receive({
+      'id': 's',
+      'version': 2,
+      'items': [
+        feed.items[0],
+        <String, dynamic>{...feed.items[1], 'area': 'Angré'},
+        <String, dynamic>{
+          ...feed.items[2],
+          'price': <String, dynamic>{...feed.items[2]['price'], 'duration': 60},
+        },
+        feed.items[3],
+      ],
+    });
+    await tester.pumpAndSettle();
+    expect(find.byType(CheckboxListTile), findsNWidgets(2));
+    expect(find.textContaining('1/3'), findsOneWidget);
+    expect(find.textContaining('a été retirée'), findsOneWidget);
+    expect(api.quote, isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets(
     'Carte et liste partagent la zone sans modifier le classement ni le budget',

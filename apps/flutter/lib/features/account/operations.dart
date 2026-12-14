@@ -4,6 +4,7 @@ import '../../ui.dart';
 import 'education.dart';
 
 part 'dashboard.dart';
+part 'coverage.dart';
 part 'access.dart';
 
 class OperationsPanel extends StatefulWidget {
@@ -17,6 +18,7 @@ class OperationsPanel extends StatefulWidget {
 enum _Section {
   overview('Synthèse'),
   finance('Finances'),
+  coverage('Couverture'),
   users('Utilisateurs'),
   subjects('Catalogue'),
   journal('Journal'),
@@ -31,6 +33,7 @@ class _OperationsPanelState extends State<OperationsPanel> {
   Data? snapshot;
   int page = 1;
   String? status, role, financialStatus;
+  String? coverageArea, coverageSubject;
   String query = '';
   DateTimeRange? range;
   final prefix = TextEditingController();
@@ -129,6 +132,7 @@ class _OperationsPanelState extends State<OperationsPanel> {
       final response = await widget.api.call(switch (section) {
         _Section.overview || _Section.finance => financeUrl,
         _Section.users => accountsUrl,
+        _Section.coverage => coverageUrl,
         _Section.journal => auditUrl,
         _Section.subjects => 'admin/subjects',
         _Section.education => 'admin/education',
@@ -139,6 +143,7 @@ class _OperationsPanelState extends State<OperationsPanel> {
       } else if ([
         _Section.overview,
         _Section.finance,
+        _Section.coverage,
         _Section.users,
       ].contains(section)) {
         snapshot = response as Data;
@@ -323,6 +328,9 @@ class _OperationsPanelState extends State<OperationsPanel> {
   );
   @override
   Widget build(BuildContext context) {
+    final compact =
+        MediaQuery.sizeOf(context).width < 520 &&
+        MediaQuery.textScalerOf(context).scale(16) >= 24;
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 1050),
@@ -332,7 +340,7 @@ class _OperationsPanelState extends State<OperationsPanel> {
           children: [
             Row(
               children: [
-                Expanded(child: bold('Administration', 24)),
+                Expanded(child: bold(compact ? 'Admin' : 'Administration', 24)),
                 IconButton(
                   tooltip: 'Actualiser',
                   onPressed: working ? null : () => refresh(),
@@ -344,7 +352,7 @@ class _OperationsPanelState extends State<OperationsPanel> {
             panel(
               Wrap(
                 spacing: 2,
-                runSpacing: 4,
+                runSpacing: compact ? 0 : 4,
                 alignment: WrapAlignment.spaceEvenly,
                 children: [
                   for (final item in _Section.values)
@@ -392,6 +400,7 @@ class _OperationsPanelState extends State<OperationsPanel> {
             if (journal) ...[filters(), space],
             if (section == _Section.users) ...[userFilters(), space],
             if (section == _Section.finance ||
+                section == _Section.coverage ||
                 section == _Section.overview) ...[
               periodFilters(),
               space,
@@ -405,6 +414,8 @@ class _OperationsPanelState extends State<OperationsPanel> {
               ),
               gap,
               button('Réessayer', () => refresh()),
+              if (section == _Section.coverage && coverageFiltered)
+                clearCoverageButton(),
               if (section == _Section.overview && rows.isNotEmpty) ...[
                 space,
                 bold('Matières disponibles'),
@@ -416,6 +427,8 @@ class _OperationsPanelState extends State<OperationsPanel> {
                 ...userList(snapshot!)
               else if (section == _Section.overview)
                 ...overview(snapshot!)
+              else if (section == _Section.coverage)
+                ...coverageReport(snapshot!)
               else
                 ...finance(snapshot!),
             ] else if (education != null)

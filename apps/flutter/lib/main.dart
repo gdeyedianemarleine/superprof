@@ -16,6 +16,8 @@ import 'ui.dart';
 import 'features/account/location_picker.dart';
 import 'features/discovery/feed.dart';
 import 'features/discovery/map.dart';
+import 'features/account/privacy_export.dart';
+part 'features/discovery/shortlist.dart';
 part 'features/discovery/explorer.dart';
 part 'features/account/account.dart';
 part 'features/account/verification.dart';

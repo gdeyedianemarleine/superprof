@@ -19,6 +19,7 @@ class _Admin extends Api {
         'page': 1,
         'pages': 1,
         'count': 1,
+        'alerts': ['worker', 'stream'],
         'overview': {'parents': 42, 'completed': 1},
         'totals': {
           for (final state in [
@@ -114,6 +115,13 @@ void main() {
   testWidgets('Synthèse et détail financier à 360 px, texte doublé', (t) async {
     final api = await _open(t, scale: 2);
     expect(api.path, 'admin/finance?page=1');
+    await t.scrollUntilVisible(
+      find.text('Alertes techniques'),
+      180,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.textContaining('Aucune purge'), findsOneWidget);
+    expect(find.textContaining('Interruption du flux'), findsOneWidget);
     await tap(t, 'Finances');
     expect(find.text('Règlements des séances terminées'), findsOneWidget);
     await t.scrollUntilVisible(
