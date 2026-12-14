@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:geolocator/geolocator.dart';
 import 'network.dart';
+import 'features/account/operations.dart';
 import 'ui.dart';
 import 'features/account/location_picker.dart';
 import 'features/discovery/feed.dart';
@@ -12,6 +13,7 @@ import 'features/discovery/map.dart';
 part 'features/discovery/explorer.dart';
 part 'features/account/account.dart';
 part 'features/account/privacy.dart';
+part 'features/account/recovery.dart';
 part 'features/booking/booking.dart';
 
 final transport = Provider((ref) => Api());
@@ -172,6 +174,8 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
         'support',
         'parent',
         'teacher',
+        'teacher',
+        'admin',
       ][n],
       'account': n,
     });
@@ -184,6 +188,9 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
     if (id != generation) return;
     me = profile;
     if (parent) {
+      final subjects = me!['subjects'] as List;
+      if (subjects.isNotEmpty && !subjects.contains(subject))
+        subject = subjects.first;
       children = await api.call('household/learners');
       homes = await api.call('addresses');
       child =
@@ -197,7 +204,7 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
       offers = await api.call('me/offers');
       live = me!['presence']?['id'];
       if (live != null) until = DateTime.parse(me!['presence']['end']);
-    } else {
+    } else if (role != 'admin') {
       admin = await api.call(
         role == 'support' ? 'admin/tickets' : 'admin/applications',
       );
@@ -321,7 +328,14 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
   }
 
   List<String> get labels => staff
-      ? [role == 'support' ? 'Litiges' : 'Dossiers', 'Compte']
+      ? [
+          role == 'admin'
+              ? 'Administration'
+              : role == 'support'
+              ? 'Litiges'
+              : 'Dossiers',
+          'Compte',
+        ]
       : [
           parent ? 'Explorer' : 'Disponibilité',
           'Séances',
@@ -492,6 +506,13 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
             final rail = !desktop && c.maxWidth >= 600;
             final content = tab == labels.length - 1
                 ? account()
+                : role == 'admin'
+                ? OperationsPanel(
+                    api: api,
+                    onExpired: () => run(() async {
+                      throw SessionExpired();
+                    }),
+                  )
                 : staff
                 ? operations()
                 : tab == 0

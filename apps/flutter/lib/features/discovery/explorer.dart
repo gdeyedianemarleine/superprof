@@ -2,7 +2,8 @@ part of '../../main.dart';
 
 extension Discovery on AppState {
   void search() {
-    if (home == null || child == null) return;
+    if (home == null || child == null || me?['subjects']?.isEmpty == true)
+      return;
     feed.search({
       'home': home!['id'],
       'grade': child!['grade'],
@@ -241,6 +242,12 @@ extension Discovery on AppState {
     radius: 16,
   );
   Widget explorer(bool desktop) {
+    if (me?['subjects']?.isEmpty == true) {
+      return page('Catalogue indisponible', [
+        txt('Aucune matière ouverte pour le moment.'),
+        button('Actualiser', () => run(load)),
+      ]);
+    }
     if (home == null || child == null)
       return page('Préparer mon premier cours', [
         txt(

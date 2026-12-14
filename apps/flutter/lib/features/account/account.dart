@@ -7,6 +7,7 @@ extension AccountView on AppState {
         'teacher': 'Répétiteur',
         'support': 'Assistance',
         'verifier': 'Vérification',
+        'admin': 'Administration',
       }[role] ??
       '';
   Future<void> switcher() async {
@@ -17,6 +18,8 @@ extension AccountView on AppState {
       'Inès B. · Assistance',
       'Fatou T. · Autre foyer',
       'Jean M. · Répétiteur',
+      'Idriss D. · Répétiteur',
+      'Aminata N. · Administration',
     ];
     final v = await choose('Démo locale · Changer de compte', [
       if (me != null) 'Mon compte',
@@ -222,6 +225,8 @@ extension AccountView on AppState {
       ),
     ),
     button('Sessions ouvertes', () => run(sessionsPanel), secondary: true),
+    if (!staff)
+      button('Changer de numéro', () => run(recoverPhone), secondary: true),
     if (!staff) button('Mes données', () => run(privacyPanel), secondary: true),
     if (parent) ...[
       bold('Enfants', 20),
