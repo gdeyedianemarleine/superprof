@@ -241,6 +241,11 @@ extension _Dashboard on _OperationsPanelState {
 
   List<Widget> finance(Data data) {
     final totals = data['totals'] as Data;
+    final days =
+        DateTime.parse(
+          data['end'],
+        ).difference(DateTime.parse(data['start'])).inDays +
+        1;
     return [
       bold('Règlements des séances terminées', 21),
       gap,
@@ -255,6 +260,37 @@ extension _Dashboard on _OperationsPanelState {
         14,
         muted,
       ),
+      gap,
+      if (days > 31)
+        txt(
+          'Pour rapprocher un relevé Jèko, choisissez une période de 31 jours maximum.',
+          14,
+          muted,
+        )
+      else
+        Align(
+          alignment: Alignment.centerLeft,
+          child: button(
+            'Rapprocher un relevé',
+            () async {
+              final expired = await showModalBottomSheet<bool>(
+                context: context,
+                useSafeArea: true,
+                isScrollControlled: true,
+                constraints: const BoxConstraints(maxWidth: 650),
+                builder: (_) => ReconciliationPanel(
+                  api: widget.api,
+                  start: data['start'],
+                  end: data['end'],
+                  fixture: data['fixture'] == true,
+                ),
+              );
+              if (mounted && expired == true) widget.onExpired?.call();
+            },
+            secondary: true,
+            icon: Icons.compare_arrows,
+          ),
+        ),
       space,
       panel(
         Column(

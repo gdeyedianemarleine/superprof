@@ -442,6 +442,7 @@ extension BookingView on AppState {
               ),
             ],
             if (!blocked) ...rescheduleControls(b),
+            if (!blocked) ...materialControls(b),
             if (!blocked && parent && b['can_repeat'] == true) ...[
               gap,
               button(

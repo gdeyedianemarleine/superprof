@@ -25,6 +25,8 @@ part 'features/account/privacy.dart';
 part 'features/account/recovery.dart';
 part 'features/booking/booking.dart';
 part 'features/booking/weekly.dart';
+part 'features/booking/materials.dart';
+part 'features/discovery/waitlist.dart';
 part 'features/booking/reschedule.dart';
 part 'features/booking/assessment.dart';
 part 'features/booking/dashboard.dart';

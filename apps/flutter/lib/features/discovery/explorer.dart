@@ -242,6 +242,11 @@ extension Discovery on AppState {
     radius: 16,
   );
   Widget explorer(bool desktop) {
+    final watchList = IconButton(
+      onPressed: showWaitlist,
+      tooltip: 'Mes alertes de disponibilité',
+      icon: const Icon(Icons.notifications_active_outlined, color: green),
+    );
     final favorites = TextButton.icon(
       onPressed: savedTutors,
       icon: const Icon(Icons.favorite_border_rounded),
@@ -252,6 +257,7 @@ extension Discovery on AppState {
         txt('Aucune matière ouverte pour le moment.'),
         button('Actualiser', () => run(load)),
         favorites,
+        watchList,
       ]);
     }
     if (home == null || child == null)
@@ -264,6 +270,7 @@ extension Discovery on AppState {
           () => run(child == null ? newChild : newAddress),
         ),
         favorites,
+        watchList,
       ]);
     final filtered =
         budget != 1000000 ||
@@ -297,6 +304,7 @@ extension Discovery on AppState {
                 ],
               ),
             ),
+            watchList,
             favorites,
             gap,
             modes(),
@@ -325,6 +333,7 @@ extension Discovery on AppState {
         Row(
           children: [
             Expanded(child: bold('Trouver un répétiteur', 24)),
+            watchList,
             IconButton(
               onPressed: savedTutors,
               tooltip: 'Favoris',
@@ -650,6 +659,14 @@ extension Discovery on AppState {
               15,
               muted,
             ),
+            if (feed.id.isNotEmpty) ...[
+              space,
+              button(
+                'Créer une alerte',
+                createWaitAlert,
+                icon: Icons.add_alert_outlined,
+              ),
+            ],
             if (duration > 60) ...[
               gap,
               txt(
@@ -661,7 +678,7 @@ extension Discovery on AppState {
               button('Rechercher pour $shorter min', () {
                 change(() => duration = shorter);
                 search();
-              }),
+              }, secondary: true),
             ],
             gap,
             button('Modifier les filtres', filters, secondary: duration > 60),

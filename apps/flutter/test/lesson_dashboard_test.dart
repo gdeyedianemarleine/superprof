@@ -169,6 +169,30 @@ void main() {
     expect(find.text('Partager le résultat'), findsNothing);
   });
 
+  testWidgets('Les litiges sont isolés du règlement direct et du net', (
+    t,
+  ) async {
+    final state = AppState()
+      ..me = {'role': 'teacher'}
+      ..bookings = [
+        {...lesson('1', 'En revue', total: 4200), 'settlement': 'disputed'},
+        {
+          ...lesson(
+            '2',
+            'Terminée',
+            total: 5000,
+            payment: 'Réception confirmée',
+          ),
+          'settlement': 'confirmed',
+        },
+      ];
+    await render(t, state);
+    expect(find.text('9 200 F'), findsOneWidget);
+    expect(find.text('4 200 F'), findsOneWidget);
+    expect(find.text('Montants contestés'), findsOneWidget);
+    expect(find.text('Net reversé · Non vérifié'), findsOneWidget);
+  });
+
   testWidgets('Mobile et grands caractères, état vide puis nouvelle séance', (
     t,
   ) async {

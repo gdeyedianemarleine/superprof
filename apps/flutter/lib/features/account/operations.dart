@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../network.dart';
 import '../../ui.dart';
 import 'education.dart';
+import 'reconciliation.dart';
 
 part 'dashboard.dart';
 part 'coverage.dart';

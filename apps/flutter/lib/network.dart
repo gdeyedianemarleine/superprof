@@ -65,7 +65,10 @@ class Api {
     if (route.startsWith("auth/")) pending.clear();
     if (raw.statusCode >= 400)
       throw value['message'] ?? value['error'] ?? 'Vérifiez votre saisie.';
-    if (value is Map && value['token'] != null) token = value['token'];
+    if (const ['auth/verify', 'auth/role', 'auth/demo'].contains(route) &&
+        value is Map &&
+        value['token'] != null)
+      token = value['token'];
     if (route == 'me') sessionId = value['session_id'] ?? '';
     if (route == 'auth/role' || route == 'auth/demo' || route == 'auth/verify')
       sessionId = '';

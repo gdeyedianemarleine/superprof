@@ -327,11 +327,15 @@ class _DashboardState extends State<_Dashboard> {
   Widget finances(List<Data> done) {
     int total(Iterable<Data> rows) =>
         rows.fold<int>(0, (sum, b) => sum + (b['price']['total'] as int));
-    int byPayment(String label) =>
-        total(done.where((b) => b['payment'] == label));
-    final direct = byPayment('Réception confirmée');
-    final online = byPayment('Confirmé par Jèko');
-    final declared = byPayment('Déclaré payé');
+    String category(Data b) =>
+        b['settlement'] ??
+        switch (b['payment']) {
+          'Réception confirmée' => 'confirmed',
+          'Déclaré payé' => 'declared',
+          'Confirmé par Jèko' => 'jeko',
+          _ => 'due',
+        };
+    int subtotal(String kind) => total(done.where((b) => category(b) == kind));
     final gross = total(done);
     Widget lineItem(String label, int amount) => Padding(
       padding: const EdgeInsets.only(top: 10),
@@ -350,13 +354,29 @@ class _DashboardState extends State<_Dashboard> {
             20,
           ),
           gap,
-          txt('Séances terminées · Trajets inclus', 14, muted),
+          txt(
+            'Cours terminés, y compris en litige · Trajets inclus',
+            14,
+            muted,
+          ),
           bold(money(gross), 28, green),
           const Divider(),
-          lineItem('Réception directe confirmée', direct),
-          lineItem('Confirmé par Jèko', online),
-          lineItem('Déclaré par la famille', declared),
-          lineItem('Sans confirmation', gross - direct - online - declared),
+          lineItem('Réception directe confirmée', subtotal('confirmed')),
+          lineItem('Confirmé par Jèko', subtotal('jeko')),
+          lineItem('Déclaré par la famille', subtotal('declared')),
+          lineItem('Sans confirmation', subtotal('due')),
+          if (subtotal('pending') > 0)
+            lineItem('Paiements en cours', subtotal('pending')),
+          if (subtotal('disputed') > 0)
+            lineItem('Montants contestés', subtotal('disputed')),
+          if (subtotal('review') > 0)
+            lineItem('À rapprocher', subtotal('review')),
+          if (!widget.parent) ...[
+            const Divider(height: 24),
+            txt('Commissions · Non renseignées', 14),
+            gap,
+            bold('Net reversé · Non vérifié', 15),
+          ],
           space,
           txt(
             widget.parent
@@ -384,6 +404,9 @@ class _DashboardState extends State<_Dashboard> {
             ).compareTo(DateTime.parse(b['start'])),
           );
     final done = rows.where((b) => b['state'] == 'Terminée').toList();
+    final financialRows = rows
+        .where((b) => b['state'] == 'Terminée' || b['settlement'] != null)
+        .toList();
     final waiting = rows
         .where(
           (b) => [
@@ -506,7 +529,11 @@ class _DashboardState extends State<_Dashboard> {
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [nextSteps(rows), space, finances(done)],
+                        children: [
+                          nextSteps(rows),
+                          space,
+                          finances(financialRows),
+                        ],
                       ),
                     ),
                     space,
@@ -518,7 +545,7 @@ class _DashboardState extends State<_Dashboard> {
                 space,
                 learning(rows),
                 space,
-                finances(done),
+                finances(financialRows),
               ],
               space,
               button(
