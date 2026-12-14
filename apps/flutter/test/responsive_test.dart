@@ -53,6 +53,8 @@ void main() {
     const Size(390, 844),
     const Size(768, 1024),
     const Size(1024, 768),
+    const Size(1152, 800),
+    const Size(1320, 800),
     const Size(1440, 900),
     const Size(844, 390),
   ]) {

@@ -29,7 +29,7 @@ extension AccountView on AppState {
     if (v == null) return;
     await run(() async {
       if (v == 'Mon compte') {
-        await visit(labels.length - 1);
+        await visit(staff ? 1 : 3);
         return;
       }
       if (me != null) {

@@ -1,0 +1,282 @@
+part of 'operations.dart';
+
+String _iso(DateTime value) => value.toIso8601String().substring(0, 10);
+String _day(String iso) => iso.substring(0, 10).split('-').reversed.join('/');
+
+const _states = {
+  'due': 'Reste à régler',
+  'declared': 'Déclaré par la famille',
+  'confirmed': 'Reçu selon l’enseignant',
+  'jeko': 'Confirmé par Jèko',
+  'pending': 'Jèko en cours',
+  'disputed': 'En litige ou suspendu',
+  'review': 'À rapprocher',
+};
+
+extension _Dashboard on _OperationsPanelState {
+  Future<void> pickRange() async {
+    final now = DateTime.now().toUtc();
+    final picked = await showDateRangePicker(
+      context: context,
+      initialDateRange: range,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(now.year, now.month, now.day),
+      helpText: 'Période à Abidjan',
+      saveText: 'Appliquer',
+      cancelText: 'Annuler',
+      confirmText: 'Valider',
+      fieldStartLabelText: 'Début',
+      fieldEndLabelText: 'Fin',
+    );
+    if (!mounted || picked == null) return;
+    if (picked.duration.inDays >= 366) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Choisissez une période de 366 jours au maximum.'),
+        ),
+      );
+      return;
+    }
+    range = picked;
+    page = 1;
+    await refresh();
+  }
+
+  Widget periodFilters() => Wrap(
+    spacing: 8,
+    runSpacing: 8,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: [
+      button(
+        range == null
+            ? '30 derniers jours'
+            : '${_day(_iso(range!.start))} – ${_day(_iso(range!.end))}',
+        working ? null : pickRange,
+        icon: Icons.date_range_outlined,
+        secondary: true,
+      ),
+      if (range != null)
+        TextButton(
+          onPressed: working
+              ? null
+              : () {
+                  range = null;
+                  page = 1;
+                  refresh();
+                },
+          child: const Text('30 derniers jours'),
+        ),
+      if (snapshot?['fixture'] == true)
+        badge('Démonstration', bg: warm, fg: ink),
+    ],
+  );
+
+  Widget pages(Data data) => Wrap(
+    spacing: 10,
+    runSpacing: 8,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: [
+      button(
+        'Précédent',
+        page <= 1
+            ? null
+            : () {
+                page--;
+                refresh();
+              },
+        secondary: true,
+      ),
+      txt("Page ${data['page']} sur ${data['pages']}", 14),
+      button(
+        'Suivant',
+        page >= data['pages']
+            ? null
+            : () {
+                page++;
+                refresh();
+              },
+        secondary: true,
+      ),
+    ],
+  );
+
+  Widget metrics(Data data, Map<String, String> items) => LayoutBuilder(
+    builder: (context, box) {
+      final minWidth = MediaQuery.textScalerOf(context).scale(135);
+      final columns = ((box.maxWidth + 10) / (minWidth + 10)).floor().clamp(
+        1,
+        4,
+      );
+      return Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        children: [
+          for (final entry in items.entries)
+            SizedBox(
+              width: (box.maxWidth - 10 * (columns - 1)) / columns,
+              child: panel(
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    bold("${data[entry.key] ?? '—'}", 25, green),
+                    gap,
+                    txt(entry.value, 14),
+                  ],
+                ),
+                padding: 14,
+              ),
+            ),
+        ],
+      );
+    },
+  );
+
+  List<Widget> overview(Data data) {
+    final stats = data['overview'] as Data;
+    return [
+      bold('Activité des séances', 21),
+      gap,
+      txt(
+        "Du ${_day(data['start'])} au ${_day(data['end'])} · heure d’Abidjan",
+        14,
+        muted,
+      ),
+      space,
+      metrics(stats, const {
+        'requests': 'Demandes',
+        'completed': 'Terminées',
+        'cancelled': 'Annulées',
+        'expired': 'Expirées',
+      }),
+      gap,
+      txt(
+        'Les séances terminées sont comptées à leur date de fin. Les autres chiffres suivent la date de création de la demande.',
+        13,
+        muted,
+      ),
+      gap,
+      Align(
+        alignment: Alignment.centerLeft,
+        child: button(
+          'Voir les règlements',
+          () => navigate(_Section.finance),
+          icon: Icons.arrow_forward,
+        ),
+      ),
+      space,
+      bold('Dossiers en cours', 20),
+      gap,
+      txt('Situation actuelle, toutes dates confondues', 14, muted),
+      gap,
+      metrics(stats, const {
+        'open_tickets': 'Tickets ouverts',
+        'unassigned': 'Sans attribution',
+        'privacy': 'Confidentialité',
+        'applications': 'Candidatures',
+        'moderation': 'Modération',
+      }),
+      space,
+      bold('Comptes actifs aujourd’hui', 20),
+      gap,
+      metrics(stats, const {
+        'parents': 'Parents',
+        'teachers': 'Enseignants',
+        'approved': 'Enseignants validés',
+      }),
+      space,
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          button(
+            'Gérer les accès',
+            () => navigate(_Section.users),
+            secondary: true,
+          ),
+          button(
+            rows.isEmpty
+                ? 'Voir le catalogue'
+                : "${rows.where((e) => e['active'] == true).length} matières actives",
+            () => navigate(_Section.subjects),
+            secondary: true,
+          ),
+        ],
+      ),
+    ];
+  }
+
+  List<Widget> finance(Data data) {
+    final totals = data['totals'] as Data;
+    return [
+      bold('Règlements des séances terminées', 21),
+      gap,
+      txt(
+        "Du ${_day(data['start'])} au ${_day(data['end'])} · fin de séance à Abidjan · F CFA",
+        14,
+        muted,
+      ),
+      gap,
+      txt(
+        'Chaque séance figure dans une seule catégorie. Les déclarations des familles et des enseignants ne prouvent pas un encaissement bancaire. Les commissions et le revenu net restent inconnus.',
+        14,
+        muted,
+      ),
+      space,
+      panel(
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final item in _states.entries) ...[
+              if (item.key != _states.keys.first) const Divider(height: 24),
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                spacing: 12,
+                runSpacing: 6,
+                children: [
+                  txt("${item.value} (${totals[item.key]['count']})"),
+                  bold(money(totals[item.key]['amount']), 17, green),
+                ],
+              ),
+            ],
+          ],
+        ),
+        padding: 16,
+      ),
+      space,
+      bold(
+        "Détail · ${data['count']} séance${data['count'] == 1 ? '' : 's'}",
+        19,
+      ),
+      gap,
+      selector('Filtrer le détail', financialStatus, _states, (value) {
+        financialStatus = value;
+        page = 1;
+      }),
+      space,
+      if (data['items'].isEmpty) txt('Aucune séance pour ces critères.'),
+      for (final row in data['items']) ...[
+        panel(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                spacing: 10,
+                runSpacing: 6,
+                children: [
+                  bold(money(row['amount']), 17),
+                  badge(_states[row['status']] ?? 'À vérifier'),
+                ],
+              ),
+              gap,
+              SelectableText("${_day(row['date'])} · Réf. ${row['ref']}"),
+            ],
+          ),
+          padding: 16,
+        ),
+        gap,
+      ],
+      if (data['pages'] > 1) pages(data),
+    ];
+  }
+}

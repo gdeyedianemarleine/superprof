@@ -22,6 +22,10 @@ const actions = {
   'block': 'Bloquer et signaler',
   'message': 'Nouveau message',
   'meeting': 'Voir le rendez-vous',
+  'contact': 'Afficher le nom et le téléphone du répétiteur',
+  'online_request': 'Demander un cours en ligne à titre exceptionnel',
+  'online_withdraw': 'Retirer ma demande de cours en ligne',
+  'online_reply': 'Répondre à la demande de cours en ligne',
 };
 String actionName(String x) => actions[x] ?? x;
 
@@ -31,7 +35,23 @@ extension BookingView on AppState {
     final pendingAbsence =
         b['absence'] != null && b['absence']['state'] != 'Clôturé';
     if (s == 'En revue' || b['blocked'] == true) return [];
+    final online = b['online_request'];
+    final upcoming =
+        s == 'Confirmée' && DateTime.now().isBefore(DateTime.parse(b['start']));
     return [
+      if (parent &&
+          b['can_contact'] == true &&
+          ['Confirmée', 'En route', 'Sur place', 'En cours'].contains(s))
+        'contact',
+      if (upcoming && parent && b['can_request_online'] == true)
+        'online_request',
+      if (upcoming && parent && ['requested', 'interested'].contains(online))
+        'online_withdraw',
+      if (upcoming &&
+          teacher &&
+          online == 'requested' &&
+          b['can_reply_online'] == true)
+        'online_reply',
       if ((!parent && s == 'En attente') ||
           (parent && s == 'Contre-proposition'))
         'accept',
@@ -71,6 +91,36 @@ extension BookingView on AppState {
 
   Future<void> act(Data b, String x, {String? messageId}) async {
     final base = "bookings/${b['id']}";
+    if (x == 'contact') {
+      if (!possible(b).contains(x)) return;
+      final expired = await sheet<bool>(
+        'Coordonnées du répétiteur',
+        (_) => TutorContact(
+          expires: DateTime.parse(
+            b['start'],
+          ).add(Duration(minutes: b['price']['duration'])),
+          load: () async => await api.call('$base/contact') as Data,
+        ),
+      );
+      if (expired == true) throw SessionExpired();
+      return;
+    }
+    if (x.startsWith('online_')) {
+      if (!possible(b).contains(x)) return;
+      final answer = await sheet<bool>(
+        actionName(x),
+        (_) => OnlineRequestChoice(action: x),
+      );
+      if (answer == null) return;
+      await api.call('$base/actions', {
+        'action': x,
+        'version': b['version'],
+        if (x == 'online_reply') 'interested': answer,
+      });
+      bookings = await api.call('bookings');
+      say('La séance reste prévue à domicile.');
+      return;
+    }
     if (x == 'meeting') {
       final m = await api.call('$base/meeting');
       await sheet(
@@ -285,6 +335,22 @@ extension BookingView on AppState {
             14,
             muted,
           ),
+          gap,
+          Row(
+            children: [
+              const Icon(Icons.home_outlined, size: 18, color: green),
+              gap,
+              Flexible(child: bold('À domicile', 15, green)),
+            ],
+          ),
+          if (!chat &&
+              !blocked &&
+              onlineStatus[b['online_request']] != null) ...[
+            gap,
+            txt(onlineStatus[b['online_request']]!, 14),
+            if (['requested', 'interested'].contains(b['online_request']))
+              txt(onlineNotice, 14, muted),
+          ],
           if (review) ...[
             space,
             bold('Examen par l’assistance', 16),
@@ -952,4 +1018,141 @@ class _LessonFormState extends State<LessonForm> {
       ),
     );
   }
+}
+
+const onlineStatus = {
+  'requested': 'Cours en ligne demandé · En attente de réponse',
+  'interested': 'Cours en ligne · Accord de principe du répétiteur',
+  'declined': 'Cours en ligne · Demande refusée',
+  'withdrawn': 'Cours en ligne · Demande retirée',
+};
+const onlineNotice =
+    'MINPROF ne propose pas encore de visioconférence. La séance reste à domicile, au même lieu et au même prix.';
+
+class OnlineRequestChoice extends StatelessWidget {
+  const OnlineRequestChoice({super.key, required this.action});
+  final String action;
+
+  @override
+  Widget build(BuildContext context) {
+    final reply = action == 'online_reply';
+    final withdraw = action == 'online_withdraw';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        txt(
+          reply
+              ? 'Le parent souhaite exceptionnellement un cours en ligne. Votre réponse vaut uniquement avis de principe.'
+              : withdraw
+              ? 'Vous retirez uniquement la demande de cours en ligne.'
+              : 'Souhaitez-vous demander au répétiteur si un cours en ligne serait envisageable pour cette séance ? Son avis ne modifie pas la réservation.',
+        ),
+        gap,
+        txt(onlineNotice, 15, muted),
+        space,
+        button(
+          reply
+              ? 'Donner mon accord de principe'
+              : withdraw
+              ? 'Retirer la demande'
+              : 'Envoyer la demande',
+          () => Navigator.pop(context, true),
+        ),
+        if (reply) ...[
+          gap,
+          button(
+            'Refuser le cours en ligne',
+            () => Navigator.pop(context, false),
+            secondary: true,
+          ),
+        ],
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Annuler'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Aucune coordonnée dans la réservation, le cache de l’application ou la navigation.
+class TutorContact extends StatefulWidget {
+  const TutorContact({super.key, required this.load, this.expires});
+  final DateTime? expires;
+  final Future<Data> Function() load;
+  @override
+  State<TutorContact> createState() => _TutorContactState();
+}
+
+class _TutorContactState extends State<TutorContact>
+    with WidgetsBindingObserver {
+  Data? contact;
+  bool failed = false;
+  Timer? timeout;
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(load());
+  }
+
+  Future<void> load() async {
+    try {
+      final data = await widget.load();
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      const maximum = Duration(minutes: 1);
+      final remaining = widget.expires?.difference(DateTime.now()) ?? maximum;
+      if (remaining <= Duration.zero) return close();
+      setState(() => contact = data);
+      timeout = Timer(remaining < maximum ? remaining : maximum, close);
+    } on SessionExpired {
+      if (mounted && ModalRoute.of(context)?.isCurrent == true)
+        Navigator.pop(context, true);
+    } catch (_) {
+      if (mounted) setState(() => failed = true);
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) close();
+  }
+
+  void close() {
+    if (!mounted) return;
+    setState(() => contact = null);
+    if (ModalRoute.of(context)?.isCurrent == true) Navigator.pop(context);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    timeout?.cancel();
+    contact = null;
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (failed)
+        txt('Coordonnées indisponibles. Vérifiez la séance et réessayez.')
+      else if (contact == null)
+        const LinearProgressIndicator()
+      else ...[
+        bold(contact!['name'], 20),
+        gap,
+        bold(contact!['phone'], 18, green),
+        space,
+        txt(
+          'Contact privé réservé à cette séance. Ne partagez pas ces informations. Fermeture automatique dans une minute au plus.',
+          14,
+          muted,
+        ),
+      ],
+      space,
+      button('Fermer les coordonnées', close),
+    ],
+  );
 }

@@ -3,6 +3,9 @@ import '../../network.dart';
 import '../../ui.dart';
 import 'education.dart';
 
+part 'dashboard.dart';
+part 'access.dart';
+
 class OperationsPanel extends StatefulWidget {
   const OperationsPanel({super.key, required this.api, this.onExpired});
   final Api api;
@@ -12,6 +15,9 @@ class OperationsPanel extends StatefulWidget {
 }
 
 enum _Section {
+  overview('Synthèse'),
+  finance('Finances'),
+  users('Utilisateurs'),
   subjects('Catalogue'),
   journal('Journal'),
   education('Éducation');
@@ -21,7 +27,51 @@ enum _Section {
 }
 
 class _OperationsPanelState extends State<OperationsPanel> {
-  _Section section = _Section.subjects;
+  _Section section = _Section.overview;
+  Data? snapshot;
+  int page = 1;
+  String? status, role, financialStatus;
+  String query = '';
+  DateTimeRange? range;
+  final prefix = TextEditingController();
+  final scroll = ScrollController();
+
+  @override
+  void dispose() {
+    prefix.dispose();
+    scroll.dispose();
+    super.dispose();
+  }
+
+  void navigate(_Section item) {
+    if (working || section == item) return;
+    section = item;
+    page = 1;
+    refresh();
+  }
+
+  String get accountsUrl => Uri(
+    path: 'admin/accounts',
+    queryParameters: {
+      'page': '$page',
+      if (role != null) 'role': role!,
+      if (status != null) 'status': status!,
+      if (query.isNotEmpty) 'q': query,
+    },
+  ).toString();
+
+  String get financeUrl => Uri(
+    path: 'admin/finance',
+    queryParameters: {
+      'page': '$page',
+      if (financialStatus != null && section == _Section.finance)
+        'status': financialStatus!,
+      if (range != null) ...{
+        'start': _iso(range!.start),
+        'end': _iso(range!.end),
+      },
+    },
+  ).toString();
   bool get journal => section == _Section.journal;
   bool working = false, truncated = false;
   Data? education;
@@ -47,6 +97,7 @@ class _OperationsPanelState extends State<OperationsPanel> {
 
   Future<void> refresh({Data? update}) async {
     if (working) return;
+    if (scroll.hasClients) scroll.jumpTo(0);
     final session = widget.api.sessionId;
     bool alive() => mounted && widget.api.sessionId == session;
     setState(() {
@@ -54,6 +105,7 @@ class _OperationsPanelState extends State<OperationsPanel> {
       error = null;
       rows = [];
       education = null;
+      snapshot = null;
     });
     try {
       if (update != null) {
@@ -63,7 +115,20 @@ class _OperationsPanelState extends State<OperationsPanel> {
         });
         if (!alive()) return;
       }
+      if (section == _Section.overview) {
+        // Garder le catalogue disponible même si les statistiques sont indisponibles.
+        try {
+          rows = await widget.api.call('admin/subjects');
+        } on SessionExpired {
+          rethrow;
+        } catch (_) {
+          rows = [];
+        }
+        if (!alive()) return;
+      }
       final response = await widget.api.call(switch (section) {
+        _Section.overview || _Section.finance => financeUrl,
+        _Section.users => accountsUrl,
         _Section.journal => auditUrl,
         _Section.subjects => 'admin/subjects',
         _Section.education => 'admin/education',
@@ -71,6 +136,12 @@ class _OperationsPanelState extends State<OperationsPanel> {
       if (!alive()) return;
       if (section == _Section.education) {
         education = response as Data;
+      } else if ([
+        _Section.overview,
+        _Section.finance,
+        _Section.users,
+      ].contains(section)) {
+        snapshot = response as Data;
       } else if (journal) {
         rows = response['items'];
         agents = response['agents'];
@@ -254,8 +325,9 @@ class _OperationsPanelState extends State<OperationsPanel> {
   Widget build(BuildContext context) {
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 820),
+        constraints: const BoxConstraints(maxWidth: 1050),
         child: ListView(
+          controller: scroll,
           padding: const EdgeInsets.all(16),
           children: [
             Row(
@@ -292,9 +364,7 @@ class _OperationsPanelState extends State<OperationsPanel> {
                         onPressed: working
                             ? null
                             : () {
-                                if (section == item) return;
-                                section = item;
-                                refresh();
+                                navigate(item);
                               },
                         child: bold(
                           item.label,
@@ -309,7 +379,7 @@ class _OperationsPanelState extends State<OperationsPanel> {
               radius: 16,
             ),
             space,
-            if (section != _Section.education) ...[
+            if (journal || section == _Section.subjects) ...[
               txt(
                 journal
                     ? 'Interventions du personnel · heure d’Abidjan'
@@ -320,6 +390,12 @@ class _OperationsPanelState extends State<OperationsPanel> {
               space,
             ],
             if (journal) ...[filters(), space],
+            if (section == _Section.users) ...[userFilters(), space],
+            if (section == _Section.finance ||
+                section == _Section.overview) ...[
+              periodFilters(),
+              space,
+            ],
             if (working)
               const LinearProgressIndicator()
             else if (error != null) ...[
@@ -329,6 +405,19 @@ class _OperationsPanelState extends State<OperationsPanel> {
               ),
               gap,
               button('Réessayer', () => refresh()),
+              if (section == _Section.overview && rows.isNotEmpty) ...[
+                space,
+                bold('Matières disponibles'),
+                gap,
+                for (final item in rows) ...[subjectCard(item), gap],
+              ],
+            ] else if (snapshot != null) ...[
+              if (section == _Section.users)
+                ...userList(snapshot!)
+              else if (section == _Section.overview)
+                ...overview(snapshot!)
+              else
+                ...finance(snapshot!),
             ] else if (education != null)
               EducationView(snapshot: education!)
             else if (rows.isEmpty)
