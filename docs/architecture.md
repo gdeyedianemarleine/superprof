@@ -95,3 +95,17 @@ Les jours vont du lundi 0 au dimanche 6. Une clé absente de la semaine type fer
 `GET /api/v1/searches/{id}/slots?offer={uuid}` est limité au propriétaire de la session de recherche. La consultation ne renouvelle pas la recherche. L’offre doit toujours apparaître dans les résultats autorisés. Le serveur prend en compte les réservations et les marges de trajet, sans transmettre l’agenda ni la géolocalisation. Les suggestions ne tiennent pas lieu de réservation pour l’enfant.
 
 Le pilote essaie des départs au quart d’heure, au moins 45 minutes après la consultation. Pour chaque date, il cherche au plus trois départs proches de 9 h, 14 h et 17 h, sans exclure les autres plages de la journée. Les horaires ne sont donc pas exhaustifs. La recherche manuelle reste disponible. Le quota est de 60 consultations par parent sur dix minutes. La réponse contient `offer`, `timezone`, `duration`, `total` en XOF et `slots` en UTC. Les contrôles habituels sont rejoués lors de la nouvelle recherche, du devis et de la demande.
+
+## Septième itération
+
+### Recherche et secteurs
+
+`POST searches` vérifie la matière active, la classe et la durée auprès des offres actives de répétiteurs actifs et approuvés, avant toute création de recherche. Une combinaison absente reçoit HTTP 422. Le secteur, les disponibilités et les autres filtres déterminent ensuite les résultats de la recherche. Le flux de recherche et HTTP transmettent les mêmes champs `zones` et `items[].zone`. Le calcul porte sur les vingt résultats visibles au maximum. Les distances reprennent les tranches publiques. Les groupes adjacents sont réunis pour éviter les tranches d’une seule fiche. À défaut, le secteur général est affiché. Un secteur peut contenir une seule offre. Ces regroupements ne garantissent pas l’anonymat face à des recherches répétées.
+
+### Dossiers et justificatifs
+
+`GET admin/applications` charge les métadonnées des dernières pièces attribuées sans charger leur contenu. Chaque dépôt incrémente la version, retire l’approbation et coupe la présence. Le serveur refuse de servir une pièce remplacée. Pour valider via `POST admin/applications/{id}/decision`, joindre la version, le motif et les contrôles `checks.identity`, `checks.diploma` et `checks.profile`. Les deux identifiants doivent correspondre aux dernières pièces et le vérificateur doit avoir obtenu les deux fichiers. Une décision négative exige également un motif. Le journal de lecture ne certifie pas la validité des pièces.
+
+### Absences et assistance
+
+Les actions `absence` et `absence_reply` acceptent un motif de 1 à 500 caractères et la version de la séance. La réponse incrémente également la version du dossier d’assistance. Les décisions sur les absences exigent cette version. Les champs `kind`, `reply` et `replied_at` sont réservés à l’agent affecté dans `admin/tickets`. Une contrainte PostgreSQL permet une seule déclaration d’absence par séance. Chaque passage du nettoyage Celery réexamine les dossiers ouverts sans agent éligible et ignore les dossiers verrouillés jusqu’au passage suivant. Une décision humaine reste nécessaire. La disponibilité d’un compte d’assistance éligible est indispensable au traitement.

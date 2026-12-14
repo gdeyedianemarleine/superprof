@@ -32,6 +32,12 @@ Appliquer les migrations 0008 et 0009 avec `python manage.py migrate`, puis red�
 - `profiles.py` contrôle la session et la présence de l’offre dans les résultats autorisés. Le calcul du prix est commun à l’aperçu et à la publication.
 - `message_cases.py` restreint la lecture des pièces à l’agent affecté. La tâche de nettoyage réattribue les dossiers en attente. Les messages en cours de revue ou encore masqués échappent à la purge ordinaire à 90 jours après clôture. Fixer les délais de recours et de conservation avant toute collecte réelle.
 
+## Septième itération
+
+Appliquer la migration 0010 avec `python manage.py migrate`, puis redémarrer ASGI et le worker Celery avec son ordonnanceur. La migration identifie l’auteur des anciennes annulations lorsque le journal le permet. Les anciens litiges sans catégorie conservent leur traitement générique. Le contrôle des pièces et le refus des combinaisons non enseignées changent le comportement de l’API. Mettre à jour le client et le serveur ensemble. Les anciens clients qui envoient uniquement `checked: true` ne peuvent plus approuver un dossier.
+
+Consulter [la supervision](supervision7.md) et [les parcours](guides.md). Les frais d’annulation nuls et le délai de grâce de quinze minutes relèvent du pilote. Confirmer leur application sur le terrain avant tout déploiement.
+
 ## Prochain chantier
 
 1. Isoler l’accès de démonstration dans une distribution distincte. Remplacer le code affiché par un adaptateur SMS sous contrat. Prévoir une procédure en cas de perte de la ligne, puis ajouter un second facteur pour le personnel, rotation et renouvellement de session, CSRF standard, contrôle des pièces et politique de rétention. Désactiver le simulateur avant toute expérimentation hors environnement fictif. Ne pas lever le verrou de production durant ces travaux.

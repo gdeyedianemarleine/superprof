@@ -4,8 +4,8 @@ Périmètre local, décembre 2026. « Testé » désigne le comportement couvert
 
 ## Exécutions
 
-- 115 tests Django, dont 40 de supervision indépendante, sur PostgreSQL/PostGIS et Redis, tous réussis. Vérification de la concurrence par deux connexions et du flux par deux sessions sur le consommateur ASGI.
-- 53 tests Flutter réussis. Les tests responsive_test.dart utilisent une API injectée et une police de test. Largeurs 360 avec texte doublé, 390, 768, 1024, 1440 et 844 en paysage. widget_test.dart contrôle l’ordre des paquets et le format XOF.
+- 134 tests Django, dont 50 de supervision indépendante, sur PostgreSQL/PostGIS et Redis, tous réussis. Vérification de la concurrence par deux connexions et du flux par deux sessions sur le consommateur ASGI.
+- 66 tests Flutter réussis. Les tests responsive_test.dart utilisent une API injectée et une police de test. Largeurs 360 avec texte doublé, 390, 768, 1024, 1440 et 844 en paysage. widget_test.dart contrôle l’ordre des paquets et le format XOF.
 - flutter analyze sans anomalie. dart format et Black exécutés. flutter build web réussi. Intégration app_test.dart avec Chromium et serveur de développement réussie sur une base isolée jusqu’à la [demande en attente](demande.png), objectif saisi au clavier, total de 5 000 F CFA et relecture après enregistrement. Captures tests/web.py en six dimensions.
 - La tentative de compilation Android est bloquée faute de SDK. La compilation iOS nécessite macOS et Xcode. Voir les [contrôles mobiles](android.md). Lecteur d’écran, vérification clavier complète, tests physiques GPS, charge simultanée pendant 30 minutes et revue juridique non exécutés.
 
@@ -16,6 +16,8 @@ La [quatrième supervision](supervision4.md) vérifie les droits, la modération
 La [cinquième supervision](supervision5.md) couvre les choix de confidentialité, les plages datées et les suggestions privées. Deux mises à jour simultanées d’un même agenda produisent une écriture et un conflit 409. Les 44 tests Flutter de cette cinquième itération comprenaient quatre contrôles des suggestions et avis, trois contrôles de l’agenda et trois des consentements. Après correction d’une alerte de contexte Flutter, les trois tests de l’agenda ont été rejoués avec succès et l’analyse est sans anomalie.
 
 La [sixième supervision](supervision6.md) ajoute huit contrôles indépendants. Les scénarios Chromium de tests/profile_web.py ont réussi à 390 px pour le parent et 1 280 px pour le répétiteur. Le fichier JavaScript servi et celui de la compilation Web ont la même empreinte SHA-256. L’analyse Flutter et la vérification des migrations sont sans anomalie.
+
+La [septième supervision](supervision7.md) ajoute dix contrôles indépendants. Le refus des combinaisons absentes, le maintien des filtres et la confidentialité des dossiers ont été testés sur des comptes distincts. Les tests de réaffectation couvrent l’absence d’agent, les conflits d’intérêts et la conservation des dossiers clôturés.
 
 ## Fonctions du pilote
 
@@ -36,12 +38,12 @@ La [sixième supervision](supervision6.md) ajoute huit contrôles indépendants.
 | F13 | Testé local | schedule.dart et schedule.py. Semaine, pauses, fermeture, exception datée, suppression et conflits entre appareils |
 | F14 | Partiel | me/presence, account.dart, gps. Capteur physique non testé |
 | F15 | Testé local | searches, explorer.dart, Cocody_R01_R02_R05_R07_R20. Domicile choisi, aucun GPS enfant |
-| F16 | Partiel | searches, geo.py. Combinaison absente affichée en résultat vide |
-| F17 | Partiel | searches, explorer.dart, R03_R04 et R07. Budget total et durée explicite, langue non testée |
-| F18 | Partiel | map.dart. Schéma illustratif et liste, sélection de zone agrégée à réaliser |
+| F16 | Testé | urls.py, test_supervision7.py. Une date passée ou une combinaison non enseignée échoue avant la création de la recherche. Une indisponibilité locale donne une liste vide |
+| F17 | Testé | test_zones.py et test_supervision7.py. Les limites de distance et de budget total et le choix de langue restent actifs après actualisation |
+| F18 | Testé local | geo.py, map.dart et discovery_test.dart. Sélection sur schéma indicatif ou liste, fiches en évidence sans changement de classement. Aucun fond géographique réel |
 | F19 | Testé local | geo.py, explorer.dart, Cocody_R01_R02_R05_R07_R20, R18 |
 | F20 | Partiel | asgi.py, feed.dart, stream et widget_test.dart. Reconnexion et repli HTTP testés dans feed_test.dart. Annonce vocale non testée |
-| F21 | Implémenté | explorer.dart, R07 teste le retour vide. Action de reprise non testée |
+| F21 | Testé local | explorer.dart, discovery_test.dart. Le parent peut élargir le rayon, changer de matière ou choisir une date |
 | F22 | Partiel | explorer.dart et slots.py. Choix sur sept jours, planning sans GPS, nouvelle recherche et avis actualisés. Retour navigateur et zoom à vérifier |
 | F23 | Testé local | quotes, geo.py, lessons.py, R11_R12. Prix immuable, enfant lié au devis, objectif privé avant confirmation, expiration |
 | F24 | Testé local | bookings, Receipt, network.dart, R11_R12. Pas de file hors ligne durable |
@@ -55,11 +57,11 @@ La [sixième supervision](supervision6.md) ajoute huit contrôles indépendants.
 | F32 | Testé local | Booking.report, booking.dart, R11_R12 et test_pedagogy.py. Exercice corrigé et suivi facultatif à sept jours |
 | F33 | Testé local | paid et received, R11_R12. Contestation manuelle |
 | F34 | Partiel | GET bookings, booking.dart. Filtres et état vide dans booking_test.dart. Vérifier les longues listes sur appareil |
-| F35 | Partiel | cancel, R06_R08_R10. Auteur, motif et annulation gratuite, chronologie à enrichir |
-| F36 | Partiel | absence, lessons.py. Délai et dossier, réponse adverse à structurer |
+| F35 | Testé local | lessons.py, booking.dart, booking_absence_test.dart et test_supervision7.py. Affichage préalable de 0 F CFA, rôle de l’auteur, motif privé, libération du créneau |
+| F36 | Testé local | test_absence.py et test_supervision7.py. Déclaration après 15 minutes, réponse adverse unique, version contrôlée, règlement suspendu et décision de l’assistance |
 | F37 | Testé local | review, R11_R12 et test_supervision4.py. Note entière unique, compteur limité aux avis publiés et file de modération |
 | F38 | Partiel | admin/tickets, counter_chat. Clôture par agent attribué et libération des créneaux sans reprise de contact dans test_resolution.py |
-| F39 | Partiel | admin/applications, application. Attribution automatique et motif, contrôles détaillés à ajouter |
+| F39 | Testé local | verification.py et verification.dart. Attribution, consultation des deux pièces à jour, contrôle de la présentation et décision motivée. Authenticité à vérifier humainement |
 | F40 | Testé local | operations.py et operations.dart. Désactivation versionnée, nouvelles offres bloquées, engagements conservés |
 | F41 | Partiel | Avis et messages signalés, décision motivée, recours unique, quarantaine et réattribution. Délais de conservation à fixer |
 | F42 | Testé local | Journal pseudonymisé par jour, agent et opération. 100 entrées par réponse, conservation à définir |

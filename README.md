@@ -4,6 +4,15 @@ Version de développement locale en français. Les données d’exemple, les com
 
 ![Recherche à Cocody](docs/explorer.png)
 
+## Septième itération
+
+- **Familles** — Choisir une zone de recherche, repérer les offres correspondantes et modifier les critères en cas de résultat vide.
+- **Familles et répétiteurs** — Vérifier les frais avant une annulation et répondre à une déclaration d’absence.
+- **Assistance** — Comparer les déclarations privées et reprendre les dossiers ouverts sans agent éligible.
+- **Vérification** — Examiner les deux justificatifs à jour et la présentation avant de motiver une décision.
+
+[Guide des parcours](docs/guides.md) · [Audit indépendant](docs/supervision7.md) · [État du pilote](docs/recette.md)
+
 ## Sixième itération
 
 - **Famille** — [Comparer les tarifs par durée](docs/profil.png) sur le profil du répétiteur dans la recherche en cours.
@@ -99,6 +108,7 @@ cd ../..
 .venv/bin/python tests/integration_web.py
 .venv/bin/python tests/web.py
 .venv/bin/python tests/profile_web.py
+.venv/bin/python tests/zones_web.py
 .venv/bin/python tests/schedule_web.py
 .venv/bin/python tests/admin_web.py
 ```

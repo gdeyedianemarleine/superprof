@@ -77,3 +77,19 @@ Modifier une offre puis choisir **Prévisualiser**. Contrôler le secteur, les f
 ## Message signalé
 
 Dans le fil d’une séance fictive, le destinataire peut choisir **Signaler ce message**. Le texte disparaît pour les deux participants. Pour couper aussi le contact, choisir **Bloquer et signaler**. Le membre de l’assistance chargé du dossier ouvre **Modération des messages** et motive sa décision. L’auteur retrouve la décision sous **Mes messages signalés** et peut contester une fois le masquage. Une décision favorable ne lève aucun blocage.
+
+## Sélectionner un secteur
+
+Dans **Explorer**, ouvrir **Choisir une zone** ou toucher un secteur du schéma. Les fiches correspondantes portent la mention **Zone sélectionnée**. Le classement et les filtres restent inchangés. Utiliser **Retirer la sélection** pour revenir à l’affichage initial. La carte est illustrative. La position d’un répétiteur ne peut pas être déduite d’un point dessiné.
+
+Une combinaison de matière, de classe et de durée absente du catalogue doit être corrigée. Si elle existe mais qu’aucun répétiteur ne correspond à la demande, choisir une autre date, changer de matière ou élargir volontairement le rayon. Le plafond inclut le déplacement.
+
+## Annulation et absence
+
+Dans **Séances**, choisir **Annuler sans frais**. Vérifier les frais de 0 F CFA du pilote, indiquer le motif privé et confirmer. L’autre participant voit qui a annulé. Le créneau est libéré.
+
+Pour une séance confirmée ou sur place, **Signaler une absence** devient disponible quinze minutes après l’heure convenue. L’autre adulte peut choisir **Répondre à la déclaration** une seule fois. Chaque participant voit son propre texte. L’agent affecté peut consulter les deux textes. Les commandes de règlement restent suspendues pendant l’examen. La décision est visible par les deux parties tant que le contact est autorisé. Aucun débit automatique.
+
+## Contrôler une candidature
+
+Avec le rôle de vérificateur, ouvrir **Dossiers attribués → Examiner le dossier**. Consulter séparément l’identité et le diplôme, contrôler les pièces et la présentation, puis motiver la décision. Tout remplacement d’une pièce impose une actualisation. Utiliser exclusivement des PDF fictifs dans ce pilote. Une pièce récupérée sur l’appareil reste sous la responsabilité du vérificateur.
