@@ -1,5 +1,9 @@
 # Démonstration avec deux sessions
 
+### Alertes, fiches et relevés
+
+[Consulter les trois parcours de la V12](supervision12.md) avec le format des fichiers et les conditions d’accès.
+
 ### Organiser les semaines et suivre les résultats
 
 1. Dans **Séances**, ouvrir une séance confirmée à venir. Le parent peut choisir **Répéter chaque semaine**, cocher les dates souhaitées et vérifier le montant total avant l’envoi. Une semaine indisponible reste décochée. Chaque demande est indépendante après envoi.

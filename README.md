@@ -4,6 +4,14 @@ Version de développement locale en français. Les données d’exemple, les com
 
 ![Recherche à Cocody](docs/explorer.png)
 
+## Douzième itération
+
+- **Explorer** permet de [surveiller une recherche sans résultat](docs/v12-alerte.png) sans réserver.
+- **Séances** permet de [partager des fiches pédagogiques privées](docs/v12-fiche.png) en texte UTF-8.
+- **Bilan** distingue les règlements contestés. **Administration → Finances** permet de [rapprocher un relevé CSV](docs/v12-releve.png) et d’exporter les écarts.
+
+[Guide, limites et tests de la V12](docs/supervision12.md)
+
 ## Onzième itération
 
 - Depuis une séance confirmée à venir, la famille choisit ses [prochaines semaines](docs/v11-weekly.png) et [vérifie le total](docs/v11-review.png). Chaque nouvelle date attend l’accord du répétiteur.

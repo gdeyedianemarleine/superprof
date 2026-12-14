@@ -11,9 +11,12 @@ from core.models import Booking, Quote, Home, Offer, Allocation
 @transaction.atomic
 def prepare():
     db = connection.settings_dict["NAME"]
-    if db not in ("minprof_ui9", "minprof_ui11") or Booking.objects.exists():
+    if (
+        db not in ("minprof_ui9", "minprof_ui11", "minprof_ui12")
+        or Booking.objects.exists()
+    ):
         raise RuntimeError(
-            "Utiliser une base de recette minprof_ui9 ou minprof_ui11 vide."
+            "Utiliser une base de recette minprof_ui9, minprof_ui11 ou minprof_ui12 vide."
         )
     call_command("demo")
     home = Home.objects.get(owner__name="Mariam K.")

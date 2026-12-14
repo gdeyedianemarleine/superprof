@@ -1,5 +1,9 @@
 # Reprise du projet
 
+## Passage à la V12
+
+Appliquer les migrations 0018 et 0019 et vérifier la tâche périodique de disponibilité. [Procédure et recette isolée](supervision12.md).
+
 ## Passage à la V11
 
 Sauvegarder PostgreSQL. Dans `services/api`, lancer `python manage.py migrate` pour appliquer `0016_reschedule` et `0017_assessment`. Les réservations existantes commencent sans proposition de report et sans évaluation chiffrée. Relancer ASGI, Celery et le planificateur unique, servir la compilation Flutter, puis vérifier `python manage.py check_services` après le premier nettoyage. La génération d’un justificatif relit une confirmation existante. Elle n’active aucun connecteur de paiement. [Recette des séances](supervision11.md).

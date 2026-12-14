@@ -4,8 +4,8 @@ Périmètre local, décembre 2026. « Testé » désigne le comportement couvert
 
 ## Exécutions
 
-- 227 tests Django, dont 2 contrôles transversaux de la [onzième itération](supervision11.md), sur PostgreSQL/PostGIS et Redis, tous réussis. Vérification de la concurrence par deux connexions et du flux par deux sessions sur le consommateur ASGI.
-- 111 tests Flutter réussis. Les tests responsive_test.dart utilisent une API injectée et une police de test. Largeurs 360 avec texte doublé, 390, 768, 1024, 1152, 1320, 1440 et 844 en paysage. widget_test.dart contrôle l’ordre des paquets et le format XOF.
+- 242 tests Django, dont les contrôles de la [douzième itération](supervision12.md), sur PostgreSQL/PostGIS et Redis, tous réussis. Vérification de la concurrence par deux connexions et du flux par deux sessions sur le consommateur ASGI.
+- 123 tests Flutter réussis. Les tests responsive_test.dart utilisent une API injectée et une police de test. Largeurs 360 avec texte doublé, 390, 768, 1024, 1152, 1320, 1440 et 844 en paysage. widget_test.dart contrôle l’ordre des paquets et le format XOF.
 - flutter analyze sans anomalie. dart format et Black exécutés. flutter build web réussi. Intégration app_test.dart avec Chromium et serveur de développement réussie sur une base isolée jusqu’à la [demande en attente](demande.png), objectif saisi au clavier, total de 5 000 F CFA et relecture après enregistrement. Captures tests/web.py en six dimensions.
 - Les compilations mobiles sont confiées à [GitHub Actions](ci.md). L’environnement Linux local ne dispose ni du SDK Android ni de Xcode. Voir les [contrôles mobiles](android.md). Lecteur d’écran, vérification clavier complète, tests physiques GPS, charge simultanée pendant 30 minutes et revue juridique non exécutés.
 
@@ -72,7 +72,7 @@ Voir la [huitième supervision](supervision8.md) pour les essais SMTP, SMS, Jèk
 
 ## Extensions
 
-Validation de production en attente. F45 à F48, F54 et F56 sont accessibles dans le pilote. Les premières fonctions de F49 sont développées derrière une option désactivée.
+Validation de production en attente. F45 à F48, F53 à F57 sont accessibles dans le pilote. Les premières fonctions de F49 sont développées derrière une option désactivée.
 
 | Module | Fonction | État ou objectif restant |
 |---|---|---|
@@ -83,12 +83,12 @@ Validation de production en attente. F45 à F48, F54 et F56 sont accessibles dan
 | F49 P1 | Mobile Money | Intégration partielle Jèko, tests sans appel marchand. Activation et validation contractuelle restantes. Un retour navigateur ne valide jamais seul un règlement. |
 | F50 P1 | Reçus | [Testé avec prestataire simulé](supervision11.md). Après encaissement vérifié, produire une référence unique et un justificatif téléchargeable. |
 | F51 P1 | Remboursement | Empêcher le cumul au-delà du montant encaissé. Montrer en attente jusqu’à confirmation externe. |
-| F52 P1 | Revenus | Distinguer brut, commissions, montants contestés et net effectivement versé. |
-| F53 P1 | Rapprochement | Importer un relevé, isoler références absentes, écarts de montant et doublons, exporter les écarts. |
+| F52 P1 | Revenus | [V12](supervision12.md) · Partiel. Litiges séparés, commissions et net non vérifiés. Distinguer brut, commissions, montants contestés et net effectivement versé. |
+| F53 P1 | Rapprochement | [V12](supervision12.md) · Testé avec un CSV normalisé fictif. Importer un relevé, isoler références absentes, écarts de montant et doublons, exporter les écarts. |
 | F54 P1 | Progression | [Testé localement](supervision11.md). Comparer des évaluations de même barème par matière, avec dates et commentaires. |
-| F55 P1 | Documents pédagogiques | Limiter formats et taille, analyser les fichiers et délivrer un lien temporaire aux participants autorisés. |
+| F55 P1 | Documents pédagogiques | [V12](supervision12.md) · Testé en texte UTF-8 uniquement, sans antivirus externe. Limiter formats et taille, analyser les fichiers et délivrer un lien temporaire aux participants autorisés. |
 | F56 P1 | Pilotage | [Testé localement](supervision10.md).  Suivre recherches sans résultat et couverture par commune, période et discipline, sans points individuels. |
-| F57 P2 | Liste d’attente | Alerter une famille sur une offre compatible sans lui réserver automatiquement le créneau. |
+| F57 P2 | Liste d’attente | [V12](supervision12.md) · Testé avec notification interne unique. Alerter une famille sur une offre compatible sans lui réserver automatiquement le créneau. |
 | F58 P2 | Forfaits | Décompter une unité par cours validé et restaurer le solde après décision de remboursement applicable. |
 | F59 P2 | Multi-ville | Activer une nouvelle ville avec catalogue, tarifs, zones et support locaux indépendants. |
 | F60 P2 | Langues | Changer la langue sans perdre la réservation en cours. Prévoir libellés longs et formats locaux. |
