@@ -4,8 +4,8 @@ from uuid import UUID
 from django.db import transaction
 
 from .common import clean, date, limit, mins, now, one, require
-from .models import Offer, Subject
-from .public_text import clean_public, has_contact
+from .models import Block, Offer, Subject
+from .public_text import clean_public, display_public, has_contact
 
 ROUTES = {"searches/<uuid:id>/profile": "GET", "me/offers/preview": "POST"}
 AREAS = ("Cocody", "Angré")
@@ -107,14 +107,18 @@ def handle(r, route, identifier, s, data):
         offer = validated_offer(s.owner, data, write=False)
         return dict(**details(offer), radius=offer.radius, published=False)
 
-    from .geo import candidates
-
     require(s.role == "parent", "Rôle interdit.", 403)
     require(
         set(r.query_params) == {"offer"} and len(r.query_params.getlist("offer")) == 1,
         "Choisissez une seule offre.",
     )
-    offer_id = str(UUID(r.query_params["offer"]))
+    return searched_profile(s, identifier, str(UUID(r.query_params["offer"])))
+
+
+def searched_profile(s, identifier, offer_id):
+    """Apply the same session, expiry and visibility checks before saving."""
+    from .geo import candidates
+
     limit("profile:" + str(s.owner_id), 60, 600)
     search = one(
         s.search_set.select_related("home"), pk=identifier, home__owner=s.owner
@@ -128,41 +132,65 @@ def handle(r, route, identifier, s, data):
     ranked = candidates(s.owner, search.home, search.filters, start, t, page_size=20)
     selected = next((row for row in ranked if row["id"] == offer_id), None)
     require(selected is not None, "Offre indisponible.", 404)
+    profile = public_catalog(s.owner, [selected["tutor"]]).get(selected["tutor"])
+    require(
+        profile and any(o["id"] == offer_id for o in profile["offers"]),
+        "Offre indisponible.",
+        404,
+    )
+    return dict(offer=offer_id, **profile)
+
+
+def public_catalog(parent, tutor_ids):
+    """Current public data only. No session, schedule, location or presence join."""
     catalog = (
         Offer.objects.filter(
-            tutor_id=selected["tutor"],
+            tutor_id__in=tutor_ids,
             tutor__approved=True,
             tutor__active=True,
+            tutor__fixture=parent.fixture,
             tutor__roles__contains=["teacher"],
             active=True,
             subject__active=True,
             area__in=AREAS,
         )
+        .exclude(tutor=parent)
+        .exclude(tutor_id__in=Block.objects.filter(owner=parent).values("target_id"))
+        .exclude(tutor_id__in=Block.objects.filter(target=parent).values("owner_id"))
         .select_related("subject", "tutor")
-        .defer("tutor__phone", "tutor__calendar", "tutor__reason")
+        .only(
+            "id",
+            "version",
+            "subject__title",
+            "grade",
+            "area",
+            "hourly",
+            "travel",
+            "durations",
+            "tutor__name",
+            "tutor__bio",
+            "tutor__language",
+            "tutor__fixture",
+        )
         .order_by("subject__title", "grade", "area", "pk")
     )
-    offers = [
-        dict(id=str(o.pk), **details(o)) for o in catalog if not has_contact(o.grade)
-    ]
-    require(any(o["id"] == offer_id for o in offers), "Offre indisponible.", 404)
-    badges = (
-        [
-            dict(
-                label=b["label"],
-                scope="Vérification simulée dans la démo. " + b["scope"],
+    profiles = {}
+    for offer in catalog:
+        if has_contact(offer.grade) or has_contact(offer.subject.title):
+            continue
+        key = str(offer.tutor_id)
+        if key not in profiles:
+            tutor = offer.tutor
+            prefix = "Vérification simulée dans la démo. " if tutor.fixture else ""
+            profiles[key] = dict(
+                tutor=key,
+                name=public_name(tutor.name),
+                bio=display_public(tutor.bio),
+                language=display_public(tutor.language),
+                badges=[
+                    dict(label=b["label"], scope=prefix + b["scope"]) for b in BADGES
+                ],
+                offers=[],
             )
-            for b in BADGES
-        ]
-        if catalog[0].tutor.fixture
-        else list(BADGES)
-    )
-    return dict(
-        offer=offer_id,
-        tutor=selected["tutor"],
-        name=selected["name"],
-        bio=selected["bio"],
-        language=selected["language"],
-        badges=badges,
-        offers=offers,
-    )
+        profiles[key]["offers"].append(dict(id=str(offer.pk), **details(offer)))
+    return profiles

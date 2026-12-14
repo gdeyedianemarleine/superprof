@@ -10,3 +10,4 @@ BEGIN
  THEN RAISE EXCEPTION 'Retard de purge ou de rappel'; END IF;
 END $$;
 SQL
+docker compose exec -T api python manage.py check_services

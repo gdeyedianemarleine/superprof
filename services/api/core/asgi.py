@@ -15,6 +15,7 @@ from channels.sessions import CookieMiddleware
 from django.urls import path
 from django.db import transaction
 from .geo import Failure, Search, digest, limit, now, one, snapshot
+from .monitoring import stream_failure
 
 
 class Stream(AsyncJsonWebsocketConsumer):
@@ -80,6 +81,7 @@ class Stream(AsyncJsonWebsocketConsumer):
         except Failure as e:
             await self.close(code=4429 if e.status == 429 else 4403)
         except Exception:
+            await database_sync_to_async(stream_failure)()
             await self.close(code=1011)
 
     async def disconnect(self, code):

@@ -24,6 +24,8 @@ from . import (
     message_cases,
     finance,
     admin_dashboard,
+    favorites,
+    coverage,
 )
 
 routes = {
@@ -49,6 +51,8 @@ routes = {
     **message_cases.ROUTES,
     **finance.ROUTES,
     **admin_dashboard.ROUTES,
+    **favorites.ROUTES,
+    **coverage.ROUTES,
     "bookings/<uuid:id>/contact": "GET",
     **profiles.ROUTES,
     "documents": "POST",
@@ -139,6 +143,10 @@ def dispatch(r, p, id, s, d):
         from .education_data import overview
 
         return overview()
+    if p in favorites.ROUTES:
+        return favorites.handle(r, p, id, s, d)
+    if p in coverage.ROUTES:
+        return coverage.handle(r, p, id, s, d)
     if p in admin_dashboard.ROUTES:
         return admin_dashboard.handle(r, p, id, s, d)
     if p in finance.ROUTES:

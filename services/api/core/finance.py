@@ -19,6 +19,7 @@ from django.db.models import (
 from django.db.models.functions import Cast
 from django.utils import timezone
 
+from .monitoring import signals
 from .common import digest, now, require
 from .models import (
     Account,
@@ -195,6 +196,7 @@ def handle(r, p, id, s, d):
         fixture=fixture,
         currency="XOF",
         overview=metrics,
+        alerts=signals(fixture),
         totals=totals,
         page=page,
         pages=max(1, (count + PAGE_SIZE - 1) // PAGE_SIZE),

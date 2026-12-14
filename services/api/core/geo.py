@@ -3,6 +3,7 @@ from django.contrib.gis.measure import D
 from django.db.models import BigIntegerField, F, Count, Window
 from django.db.models.functions import Cast, RowNumber
 from .common import *
+from . import coverage
 from .profiles import public_name
 from .public_text import display_public, has_contact
 
@@ -251,6 +252,8 @@ def snapshot(s, *, renew=True):
         item["count"] = count
         item["reviews"].append(dict(rating=rating, review=display_public(text)))
     zones = group_zones(items, s.home.area)
+    if s.version == 2 and renew:
+        coverage.record(s, bool(items))
     return dict(
         type="search.snapshot",
         zones=zones,

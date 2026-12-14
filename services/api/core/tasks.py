@@ -1,3 +1,5 @@
+from . import coverage
+from .monitoring import heartbeat
 from .ticket_assignment import assign_tickets
 from . import privacy, verification
 from . import message_cases
@@ -59,6 +61,8 @@ def cleanup():
     assign_tickets()
     privacy.assign_pending()
     verification.reassign_pending()
+    coverage.cleanup()
+    transaction.on_commit(heartbeat)
 
 
 @app.task

@@ -1,6 +1,7 @@
 """Demandes d’exercice des droits et sessions de l’utilisateur connecté."""
 
 from . import sms
+from .personal_export import personal_export
 from .ticket_assignment import assigned, reassign, staff
 
 from .models import Account, PrivacyRequest, Session
@@ -16,6 +17,7 @@ ROUTES = {
     "me/sessions/<uuid:id>": "DELETE",
     "me/privacy/challenge": "POST",
     "me/privacy": "GET POST",
+    "me/privacy/<uuid:id>/export": "POST",
     "admin/privacy": "GET",
     "admin/privacy/<uuid:id>": "POST",
 }
@@ -80,6 +82,37 @@ def handle(r, route, identifier, s, data):
                 )
             ),
         )
+    owner = one(Account.objects.select_for_update(), pk=s.owner_id, active=True)
+    require(
+        s.role in owner.roles
+        and Session.objects.select_for_update()
+        .filter(pk=s.pk, owner=owner, role=s.role, expires__gt=now())
+        .exists(),
+        "Reconnectez-vous.",
+        401,
+    )
+    download = route.endswith("/export")
+    if download or "request_id" in data:
+        if download:
+            require(set(data) == {"code"})
+        else:
+            require(route.endswith("/challenge") and data.get("kind") == "export")
+        case = one(
+            owner.privacy_requests.select_for_update(),
+            pk=identifier if download else data["request_id"],
+            kind="export",
+        )
+        require(case.state == "Réponse transmise", "Demande encore en cours.", 409)
+        # Le code de dépôt ne permet jamais de récupérer la copie.
+        key = f"privacy-copy:{s.pk}:{case.pk}:{case.version}:{digest(owner.phone)}"
+        if not download:
+            limit(f"rights:{owner.pk}", 4, 600)
+            return sms.challenge(key, owner.phone, "Telechargement des donnees")
+        limit("verify:" + key, 5, 300)
+        sms.verify(key, data["code"])
+        result = personal_export(owner)
+        audit(owner, "Copie des données personnelles générée", case)
+        return result
     kind = data["kind"]
     require(kind in ["export", "fermeture"])
     challenge = f"privacy:{s.id}:{kind}:{digest(owner.phone)}"
@@ -89,7 +122,6 @@ def handle(r, route, identifier, s, data):
         return sms.challenge(challenge, owner.phone, purpose)
     limit("verify:" + challenge, 5, 300)
     sms.verify(challenge, data["code"])
-    Account.objects.select_for_update().get(pk=owner.pk)
     case = owner.privacy_requests.filter(
         kind=kind, state__in=["Reçue", "En cours"]
     ).first()

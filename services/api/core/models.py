@@ -1,3 +1,4 @@
+from .coverage_models import SearchCoverage
 from uuid import uuid4
 from django.contrib.gis.db import models as m
 from django.contrib.postgres.fields import DateTimeRangeField
@@ -131,7 +132,7 @@ class Quote(Entity):
 
 
 class Booking(Entity):
-    online_request = m.CharField(max_length=12,default="")
+    online_request = m.CharField(max_length=12, default="")
     quote = m.OneToOneField(Quote, on_delete=m.PROTECT)
     tutor = ref(Account)
     child = ref(Child)
@@ -293,3 +294,16 @@ class Checkout(Entity):
     request_id = m.UUIDField(null=True, unique=True)
     redirect = txt()
     next_check = m.DateTimeField()
+
+
+class Favorite(Entity):
+    owner = ref(Account, related_name="favorites")
+    tutor = ref(Account, related_name="+")
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(fields=["owner", "tutor"], name="unique_favorite_tutor"),
+            m.CheckConstraint(
+                condition=~m.Q(owner=m.F("tutor")), name="no_self_favorite"
+            ),
+        ]

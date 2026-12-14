@@ -157,7 +157,16 @@ FINANCE_STATUSES = [
 ]
 ADMIN_ROLES = ["parent", "teacher", "support", "verifier"]
 ACCOUNT_FIELDS = dict(version=VERSION, reason=dict(TEXT, minLength=10, maxLength=300))
+COVERAGE_METRICS = dict(
+    searches=NUMBER, empty=NUMBER, matched=NUMBER, coverage=dict(NUMBER, maximum=100)
+)
 ADMIN_FILTERS = {
+    "admin/coverage": dict(
+        start=dict(TEXT, format="date"),
+        end=dict(TEXT, format="date"),
+        area=TEXT,
+        subject=TEXT,
+    ),
     "admin/accounts": dict(
         page=VERSION,
         role=dict(TEXT, enum=ADMIN_ROLES),
@@ -379,12 +388,27 @@ def schemas():
                 ),
             ]
         },
+        "FavoriteInput": obj(dict(search=UUID, offer=UUID)),
+        "ExportCode": obj(dict(code=CODE)),
         "FinanceOverview": obj(
             dict(
                 start=dict(TEXT, format="date"),
                 end=dict(TEXT, format="date"),
                 currency=dict(TEXT, enum=["XOF"]),
                 fixture=BOOL,
+                alerts=many(
+                    dict(
+                        TEXT,
+                        enum=[
+                            "worker",
+                            "stream",
+                            "cache",
+                            "bookings",
+                            "reminders",
+                            "expiry",
+                        ],
+                    )
+                ),
                 overview=obj(
                     {
                         field: NUMBER
@@ -462,7 +486,7 @@ def schemas():
             ),
             optional=("version",),
         ),
-        "PrivacyKind": obj(dict(kind=KIND)),
+        "PrivacyKind": obj(dict(kind=KIND, request_id=UUID), optional=("request_id",)),
         "PrivacyRequest": obj(dict(kind=KIND, code=CODE)),
         "PrivacyDecision": obj(
             dict(
@@ -549,6 +573,80 @@ OPERATIONS = {
         "Gérer les accès et révoquer les sessions",
         "AccountAction",
         ref("AccountRow"),
+    ),
+    ("me/favorites", "get"): (
+        "Retrouver ses profils favoris sans présence ni localisation",
+        None,
+        obj(
+            dict(
+                limit=VERSION,
+                items=many(
+                    obj(
+                        dict(
+                            tutor=UUID,
+                            available=BOOL,
+                            name=TEXT,
+                            language=TEXT,
+                            bio=TEXT,
+                            badges=many(obj(dict(label=TEXT, scope=TEXT))),
+                            offers=many(obj(dict(**OFFER, id=UUID, prices=PRICES))),
+                        ),
+                        optional=("name", "language", "bio", "badges", "offers"),
+                    )
+                ),
+            )
+        ),
+    ),
+    ("me/favorites", "post"): (
+        "Retenir un profil visible dans sa recherche",
+        "FavoriteInput",
+        obj(dict(tutor=UUID, saved=BOOL)),
+    ),
+    ("me/favorites/{id}", "delete"): (
+        "Retirer un répétiteur de ses favoris",
+        None,
+        obj(dict(tutor=UUID, saved=BOOL)),
+    ),
+    ("me/privacy/{id}/export", "post"): (
+        "Récupérer sa copie personnelle après traitement et nouvelle vérification",
+        "ExportCode",
+        obj(
+            dict(
+                schema=dict(TEXT, enum=["minprof.personal.v1"]),
+                generated_at=STAMP,
+                account=obj(dict(name=TEXT, phone=TEXT, roles=many(TEXT))),
+                calendar={"type": "object"},
+                scope=TEXT,
+                **{
+                    key: many({"type": "object"})
+                    for key in (
+                        "learners",
+                        "consents",
+                        "addresses",
+                        "bookings",
+                        "offers",
+                        "requests",
+                        "documents",
+                    )
+                }
+            )
+        ),
+    ),
+    ("admin/coverage", "get"): (
+        "Couverture des recherches des groupes publiables",
+        None,
+        obj(
+            dict(
+                start=dict(TEXT, format="date"),
+                end=dict(TEXT, format="date"),
+                fixture=BOOL,
+                threshold=VERSION,
+                areas=many(TEXT),
+                subjects=many(TEXT),
+                totals=obj(COVERAGE_METRICS),
+                items=many(obj(dict(area=TEXT, subject=TEXT, **COVERAGE_METRICS))),
+            )
+        ),
     ),
     ("admin/finance", "get"): (
         "Synthèse et règlements en francs CFA par période",
@@ -836,7 +934,7 @@ OPERATIONS = {
     ),
     ("me/sessions/{id}", "delete"): ("Révoquer une autre session", None, obj({})),
     ("me/privacy/challenge", "post"): (
-        "Obtenir un code local de cinq minutes lié à la session et au motif",
+        "Obtenir un code lié à la session et au motif, avec request_id pour récupérer une copie",
         "PrivacyKind",
         SMS_RESPONSE,
     ),
