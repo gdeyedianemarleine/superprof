@@ -81,28 +81,16 @@ extension BookingView on AppState {
             if (messages.isEmpty)
               txt('Aucun message. Évitez de communiquer votre adresse ici.'),
             for (final m in messages) ...[
-              panel(
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    txt(m['text']),
-                    if (m['mine'] != true)
-                      TextButton.icon(
-                        onPressed: () {
-                          reportedId = m['id'];
-                          Navigator.pop(ctx, 'block');
-                        },
-                        icon: const Icon(Icons.shield_outlined),
-                        label: const Text('Bloquer et signaler'),
-                      ),
-                    txt(
-                      "${m['mine'] ? 'Moi' : 'Contact'} · ${m['read'] != null ? 'Lu' : 'Envoyé'}",
-                      13,
-                      muted,
-                    ),
-                  ],
-                ),
-                color: m['mine'] ? mint : paper,
+              MessageBubble(
+                message: m,
+                block: () {
+                  reportedId = m['id'];
+                  Navigator.pop(ctx, 'block');
+                },
+                report: () async {
+                  final result = await _messageAction(ctx, api, m, 'report');
+                  if (ctx.mounted && result != null) Navigator.pop(ctx, result);
+                },
               ),
               gap,
             ],
@@ -117,6 +105,16 @@ extension BookingView on AppState {
           ],
         ),
       );
+      if (v == 'expired') throw SessionExpired();
+      if (v == 'success') {
+        if (mounted)
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Message masqué et transmis à l’assistance.'),
+            ),
+          );
+        return;
+      }
       if (v != null) await act(b, v, messageId: reportedId);
       return;
     }

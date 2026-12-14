@@ -692,26 +692,15 @@ extension Discovery on AppState {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  avatar(r['name'], 70),
-                  space,
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        bold(r['name'], 23),
-                        txt("${r['subject']} · ${r['grade']}"),
-                        txt(r['language'], 14, muted),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              space,
-              badge('Identité et diplôme vérifiés', icon: Icons.verified),
-              space,
-              txt(r['bio']),
+              if (current != null)
+                _PublicTutor(
+                  key: ValueKey((searchId, id, current['tutor'])),
+                  api: api,
+                  searchId: searchId,
+                  item: current,
+                )
+              else
+                bold(r['name'], 23),
               space,
               if (current != null) ...[
                 bold("${current['count']} avis"),
@@ -1110,4 +1099,145 @@ class _SlotPickerState extends State<_SlotPicker> {
       ],
     );
   }
+}
+
+class _PublicTutor extends StatefulWidget {
+  const _PublicTutor({
+    required super.key,
+    required this.api,
+    required this.searchId,
+    required this.item,
+  });
+  final Api api;
+  final String searchId;
+  final Data item;
+
+  @override
+  State<_PublicTutor> createState() => _PublicTutorState();
+}
+
+class _PublicTutorState extends State<_PublicTutor> {
+  late Future<Data> profile = load();
+
+  Future<Data> load() async {
+    final uri = Uri(
+      path: 'searches/${widget.searchId}/profile',
+      queryParameters: {'offer': widget.item['id']},
+    );
+    final p = await widget.api.call(uri.toString());
+    if (p is! Data ||
+        p['offer'] != widget.item['id'] ||
+        p['tutor'] != widget.item['tutor'] ||
+        p['offers'] is! List ||
+        p['badges'] is! List) {
+      throw 'Profil indisponible';
+    }
+    return p;
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Data>(
+    future: profile,
+    builder: (_, snapshot) {
+      final item = widget.item;
+      final p = snapshot.data ?? item;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              avatar(p['name'], 66),
+              space,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    bold(p['name'], 22),
+                    txt("${item['subject']} · ${item['grade']}"),
+                    txt(p['language'], 14, muted),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          gap,
+          if (p['bio'] != '') txt(p['bio']),
+          gap,
+          if (snapshot.hasError)
+            OutlinedButton(
+              onPressed: () => setState(() => profile = load()),
+              child: const Text('Détails indisponibles · Réessayer'),
+            )
+          else if (!snapshot.hasData)
+            const LinearProgressIndicator(
+              semanticsLabel: 'Chargement du profil',
+            )
+          else ...[
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final b in p['badges'])
+                  badge(b['label'], icon: Icons.verified_outlined),
+              ],
+            ),
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              title: bold('Matières et tarifs', 16, green),
+              expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final o in p['offers']) ...[
+                  panel(
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (o['id'] == item['id']) ...[
+                          badge('Votre sélection', icon: Icons.check),
+                          gap,
+                        ],
+                        bold("${o['subject']} · ${o['grade']}"),
+                        txt("${o['area']} · ${money(o['hourly'])}/h", 14),
+                        txt(
+                          "Déplacement inclus dans les totaux · ${money(o['travel'])}",
+                          13,
+                          muted,
+                        ),
+                        gap,
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            for (final price in o['prices'])
+                              badge(
+                                "${price['duration']} min · ${money(price['total'])}",
+                                bg: Colors.white,
+                                fg: ink,
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                    color: o['id'] == item['id'] ? mint : paper,
+                    padding: 12,
+                  ),
+                  gap,
+                ],
+                txt(
+                  'Pour choisir une autre offre, modifiez votre recherche. Le devis concerne votre sélection.',
+                  13,
+                  muted,
+                ),
+                space,
+                for (final b in p['badges']) ...[
+                  bold(b['label'], 14, green),
+                  txt(b['scope'], 13, muted),
+                  gap,
+                ],
+              ],
+            ),
+          ],
+        ],
+      );
+    },
+  );
 }

@@ -102,20 +102,14 @@ extension AccountView on AppState {
   }
 
   Future<void> profile() async {
-    final d = await form(
+    final sent = await sheet<String>(
       'Dossier enseignant',
-      {
-        'name': 'Prénom et initiale',
-        'bio': 'Présentation',
-        'language': 'Langues',
-      },
-      initial: me,
-      note:
-          'Enregistrer suspend la publication jusqu’à validation des justificatifs.',
+      (_) => ApplicationForm(api: api, me: me!),
     );
-    if (d != null) {
-      await api.call('tutors/applications', d);
+    if (sent == 'expired') throw SessionExpired();
+    if (sent == 'sent') {
       await load();
+      say('Dossier transmis pour vérification.');
     }
   }
 
@@ -143,36 +137,63 @@ extension AccountView on AppState {
     final title =
         old?['subject__title'] ?? await choose('Matière', me!['subjects']);
     if (title == null) return;
-    final d = await form(
-      title,
-      {
-        'grade': 'Classe',
-        'area': 'Quartier',
-        'hourly': 'Tarif horaire en F',
-        'travel': 'Déplacement en F',
-        'radius': 'Rayon en m (2000, 5000, 10000)',
-        'durations': 'Durées en minutes, séparées par une virgule',
-      },
-      initial: {
-        'grade': '3e',
-        'area': 'Cocody',
-        'radius': 5000,
-        ...?old,
-        'durations': old?['durations'].join(',') ?? '60,90,120',
-      },
-    );
-    if (d == null) return;
-    await api.call('me/offers', {
-      ...d,
-      'subject': title,
-      for (final k in ['hourly', 'travel', 'radius']) k: int.parse(d[k]),
-      'durations': (d['durations'] as String)
-          .split(',')
-          .map(int.parse)
-          .toList(),
-      'version': old?['version'] ?? 1,
-    }, 'PUT');
-    await load();
+    Data initial = {
+      'grade': '3e',
+      'area': 'Cocody',
+      'radius': 5000,
+      ...?old,
+      'durations': old?['durations'].join(',') ?? '60,90,120',
+    };
+    String? warning;
+    while (mounted) {
+      final d = await form(
+        title,
+        {
+          'grade': 'Classe',
+          'area': 'Quartier',
+          'hourly': 'Tarif horaire en F',
+          'travel': 'Déplacement en F',
+          'radius': 'Rayon en m (2000, 5000, 10000)',
+          'durations': 'Durées en minutes, séparées par une virgule',
+        },
+        initial: initial,
+        action: 'Prévisualiser',
+        note:
+            warning ??
+            'Secteurs du pilote · Cocody et Angré. Vérifiez les prix avant de confirmer.',
+      );
+      if (d == null || !mounted) return;
+      initial = d;
+      warning = null;
+      try {
+        final payload = <String, dynamic>{
+          ...d,
+          'area': d['area'].trim(),
+          'grade': d['grade'].trim(),
+          'subject': title,
+          for (final k in ['hourly', 'travel', 'radius'])
+            k: int.parse(d[k].replaceAll(' ', '')),
+          'durations': (d['durations'] as String)
+              .split(',')
+              .map((s) => int.parse(s.trim()))
+              .toList(),
+          'version': old?['version'] ?? 1,
+        };
+        if (!await confirmOffer(context, api, payload)) continue;
+        await api.call('me/offers', payload, 'PUT');
+        break;
+      } on FormatException {
+        warning = 'Saisissez des montants et des durées en chiffres entiers.';
+      } on String catch (message) {
+        if (message.contains('Offre modifiée')) {
+          await load();
+          say(message);
+          return;
+        }
+        warning = message;
+      }
+    }
+    if (mounted) await load();
   }
 
   Future<void> calendar() async {
@@ -201,6 +222,12 @@ extension AccountView on AppState {
       button(
         role == 'support' ? 'Modération des avis' : 'Mes avis',
         () => run(moderationPanel),
+        secondary: true,
+      ),
+    if (parent || teacher || role == 'support')
+      button(
+        role == 'support' ? 'Modération des messages' : 'Mes messages signalés',
+        () => run(messageCasesPanel),
         secondary: true,
       ),
     button('Sessions ouvertes', () => run(sessionsPanel), secondary: true),

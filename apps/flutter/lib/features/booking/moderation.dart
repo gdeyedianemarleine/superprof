@@ -71,7 +71,7 @@ class _ReviewPanelState extends State<ReviewPanel> {
       isDismissible: false,
       enableDrag: false,
       constraints: const BoxConstraints(maxWidth: 540),
-      builder: (ctx) => _ReviewForm(
+      builder: (ctx) => _ModerationForm(
         kind: kind,
         submit: (text) async {
           await widget.api.call(route, {
@@ -292,15 +292,15 @@ class _ReviewPanelState extends State<ReviewPanel> {
   }
 }
 
-class _ReviewForm extends StatefulWidget {
-  const _ReviewForm({required this.kind, required this.submit});
+class _ModerationForm extends StatefulWidget {
+  const _ModerationForm({required this.kind, required this.submit});
   final String kind;
   final Future<void> Function(String text) submit;
   @override
-  State<_ReviewForm> createState() => _ReviewFormState();
+  State<_ModerationForm> createState() => _ModerationFormState();
 }
 
-class _ReviewFormState extends State<_ReviewForm> {
+class _ModerationFormState extends State<_ModerationForm> {
   final form = GlobalKey<FormState>();
   String text = '';
   bool sending = false;
@@ -328,6 +328,18 @@ class _ReviewFormState extends State<_ReviewForm> {
   @override
   Widget build(BuildContext context) {
     final (title, hint) = switch (widget.kind) {
+      'message-report' => (
+        'Signaler ce message',
+        'Le message sera masqué pendant son examen. Pour arrêter les échanges, choisissez « Bloquer et signaler » dans la discussion.',
+      ),
+      'message-restore' => (
+        'Rétablir le message',
+        'Le message redeviendra visible si la discussion reste accessible. Votre décision sera transmise à l’auteur. Le blocage éventuel reste actif.',
+      ),
+      'message-hide' => (
+        'Maintenir le message masqué',
+        'Votre décision sera transmise à l’auteur. Ne révélez aucune information sur la personne qui a signalé le message.',
+      ),
       'report' => (
         'Signaler cet avis',
         'L’avis sera retiré dès le signalement, en attendant l’examen par l’assistance.',

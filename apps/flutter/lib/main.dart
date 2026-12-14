@@ -8,6 +8,8 @@ import 'network.dart';
 import 'features/account/operations.dart';
 import 'features/account/consent.dart';
 import 'features/account/schedule.dart';
+import 'features/account/application.dart';
+import 'features/account/offer_preview.dart';
 import 'ui.dart';
 import 'features/account/location_picker.dart';
 import 'features/discovery/feed.dart';
@@ -17,6 +19,7 @@ part 'features/account/account.dart';
 part 'features/account/privacy.dart';
 part 'features/account/recovery.dart';
 part 'features/booking/booking.dart';
+part 'features/booking/message_cases.dart';
 part 'features/booking/moderation.dart';
 
 final transport = Provider((ref) => Api());

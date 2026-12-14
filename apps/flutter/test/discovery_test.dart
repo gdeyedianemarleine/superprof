@@ -74,6 +74,7 @@ class _Api extends Api {
             if (body['budget'] >= 5000)
               {
                 'id': 'offer',
+                'tutor': 't',
                 'name': 'Awa K.',
                 'subject': 'Physique-chimie',
                 'grade': '3e',
@@ -86,6 +87,39 @@ class _Api extends Api {
                 'count': 0,
                 'price': price,
               },
+          ],
+        };
+      case 'searches/s/profile?offer=offer':
+        return {
+          'offer': 'offer',
+          'tutor': 't',
+          'name': 'Awa K.',
+          'language': 'Français',
+          'bio': 'Apprendre en expérimentant',
+          'badges': [
+            {'label': 'Diplôme vérifié', 'scope': 'Document contrôlé'},
+          ],
+          'offers': [
+            {
+              'id': 'offer',
+              'subject': 'Physique-chimie',
+              'grade': '3e',
+              'area': 'Cocody',
+              'hourly': 3000,
+              'travel': 500,
+              'prices': [price],
+            },
+            {
+              'id': 'other',
+              'subject': 'Anglais',
+              'grade': '4e',
+              'area': 'Angré',
+              'hourly': 4000,
+              'travel': 500,
+              'prices': [
+                {'duration': 60, 'total': 4500},
+              ],
+            },
           ],
         };
       case 'quotes':
@@ -133,6 +167,21 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('Profil public et catalogue sans changer la sélection', (
+    tester,
+  ) async {
+    final api = await setup(tester, const Size(360, 800));
+    await tap(tester, 'Voir le profil');
+    expect(find.text('Apprendre en expérimentant'), findsOneWidget);
+    await tap(tester, 'Matières et tarifs');
+    expect(find.text('Document contrôlé'), findsOneWidget);
+    expect(find.text('Votre sélection'), findsOneWidget);
+    expect(find.text('Anglais · 4e'), findsOneWidget);
+    expect(find.text('60 min · 4 500 F'), findsOneWidget);
+    expect(api.quote, isNull);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
   testWidgets(
     'La recherche compacte présente le tarif et son action sans défilement',
     (tester) async {
