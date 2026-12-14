@@ -16,6 +16,7 @@ import 'features/discovery/feed.dart';
 import 'features/discovery/map.dart';
 part 'features/discovery/explorer.dart';
 part 'features/account/account.dart';
+part 'features/account/verification.dart';
 part 'features/account/privacy.dart';
 part 'features/account/recovery.dart';
 part 'features/booking/booking.dart';

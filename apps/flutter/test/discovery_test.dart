@@ -24,6 +24,7 @@ class _Channel extends Fake implements WebSocketChannel {
 
 class _Api extends Api {
   final List<Data> searches = [];
+  bool grouped = false;
   Data? quote;
   @override
   WebSocketChannel subscribe(String id) => _Channel();
@@ -45,7 +46,7 @@ class _Api extends Api {
         return {
           'name': 'Mariam K.',
           'role': 'parent',
-          'subjects': ['Physique-chimie'],
+          'subjects': ['Physique-chimie', 'Anglais'],
         };
       case 'household/learners':
         return [
@@ -67,26 +68,36 @@ class _Api extends Api {
         ];
       case 'searches':
         searches.add(body!);
+        if (body['subject'] == 'Anglais')
+          throw 'Cette matière n’est pas proposée pour cette classe et cette durée. Modifiez votre sélection.';
         return {
           'id': 's',
           'version': 1,
+          'zones': [
+            if (grouped) ...[
+              {'id': 'near', 'label': 'Moins de 2 km', 'count': 2},
+              {'id': 'far', 'label': '2 à 5 km', 'count': 2},
+            ],
+          ],
           'items': [
             if (body['budget'] >= 5000)
-              {
-                'id': 'offer',
-                'tutor': 't',
-                'name': 'Awa K.',
-                'subject': 'Physique-chimie',
-                'grade': '3e',
-                'age': 3,
-                'start': start,
-                'band': 'Moins de 1 km',
-                'language': 'Français',
-                'bio': 'Cours à domicile',
-                'reviews': [],
-                'count': 0,
-                'price': price,
-              },
+              for (int i = 0; i < (grouped ? 4 : 1); i++)
+                {
+                  'zone': i < 2 ? 'near' : 'far',
+                  'id': i == 0 ? 'offer' : 'offer$i',
+                  'tutor': 't',
+                  'name': i == 0 ? 'Awa K.' : 'Nom $i',
+                  'subject': 'Physique-chimie',
+                  'grade': '3e',
+                  'age': 3,
+                  'start': start,
+                  'band': 'Moins de 1 km',
+                  'language': 'Français',
+                  'bio': 'Cours à domicile',
+                  'reviews': [],
+                  'count': 0,
+                  'price': price,
+                },
           ],
         };
       case 'searches/s/profile?offer=offer':
@@ -166,6 +177,57 @@ void main() {
     await tester.tap(find.text(label).first);
     await tester.pumpAndSettle();
   }
+
+  testWidgets(
+    'Carte et liste partagent la zone sans modifier le classement ni le budget',
+    (tester) async {
+      final api = await setup(tester, const Size(1280, 1500));
+      api.grouped = true;
+      await tap(tester, 'Maintenant');
+      final n = api.searches.length;
+      expect(find.bySemanticsLabel('Moins de 2 km, 2 fiches'), findsOneWidget);
+      await tap(tester, '2 à 5 km');
+      expect(find.text('Zone sélectionnée'), findsNWidgets(2));
+      expect(find.text('2 à 5 km · 2 fiches en évidence'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('Awa K.')).dy,
+        lessThan(tester.getTopLeft(find.text('Nom 2')).dy),
+      );
+      await tester.tap(find.byTooltip('Retirer la sélection'));
+      await tester.pumpAndSettle();
+      expect(find.text('Zone sélectionnée'), findsNothing);
+      expect(api.searches.length, n);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'Reprise explicite par rayon puis matière sans relever le plafond',
+    (tester) async {
+      final api = await setup(tester, const Size(390, 1050));
+      await tap(tester, 'Filtres');
+      await tester.enterText(find.byType(TextFormField).first, '4900');
+      await tester.pumpAndSettle();
+      await tap(tester, 'Appliquer');
+      final filters = api.searches.last;
+      expect(find.text('Aucune offre compatible'), findsOneWidget);
+      expect(find.text('Planifier une séance'), findsOneWidget);
+      expect(find.text('Voir le profil'), findsNothing);
+      await tap(tester, 'Élargir à 10 km');
+      expect(api.searches.last, {...filters, 'radius': 10000});
+      expect(find.text('Élargir à 10 km'), findsNothing);
+      await tap(tester, 'Changer de matière');
+      await tap(tester, 'Anglais');
+      expect(api.searches.last, {
+        ...filters,
+        'radius': 10000,
+        'subject': 'Anglais',
+      });
+      expect(find.text('Cours indisponible'), findsOneWidget);
+      expect(find.text('Choisir une autre durée'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 
   testWidgets('Profil public et catalogue sans changer la sélection', (
     tester,

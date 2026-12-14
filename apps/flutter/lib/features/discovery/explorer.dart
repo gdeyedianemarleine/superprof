@@ -371,13 +371,20 @@ extension Discovery on AppState {
                 alignment: WrapAlignment.spaceBetween,
                 children: [
                   filterBtn,
-                  TextButton.icon(
-                    onPressed: () => change(() => showMap = !showMap),
-                    icon: Icon(
-                      showMap ? Icons.view_list_outlined : Icons.map_outlined,
-                      size: 20,
+                  ListenableBuilder(
+                    listenable: feed,
+                    builder: (_, _) => TextButton.icon(
+                      onPressed: feed.items.isEmpty
+                          ? null
+                          : () => change(() => showMap = !showMap),
+                      icon: Icon(
+                        showMap ? Icons.view_list_outlined : Icons.map_outlined,
+                        size: 20,
+                      ),
+                      label: Text(
+                        showMap && feed.items.isNotEmpty ? 'Liste' : 'Carte',
+                      ),
                     ),
-                    label: Text(showMap ? 'Liste' : 'Carte'),
                   ),
                 ],
               ),
@@ -400,101 +407,191 @@ extension Discovery on AppState {
       listenable: feed,
       builder: (context, _) {
         final list = feed.items;
-        final results = <Widget>[
-          Semantics(
-            liveRegion: true,
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                bold(
-                  feed.loading
-                      ? 'Recherche…'
-                      : '${list.length} répétiteur${list.length == 1 ? '' : 's'}',
-                  20,
-                ),
-                if (!feed.loading)
-                  if (feed.offline || feed.error.isNotEmpty)
-                    badge(
-                      'Mise à jour interrompue',
-                      icon: Icons.wifi_off_rounded,
-                      bg: warm,
-                      fg: ink,
-                    )
-                  else if (start == null)
-                    badge('En direct', icon: Icons.circle),
-              ],
-            ),
-          ),
-          if (feed.offline || feed.error.isNotEmpty && list.isNotEmpty)
-            Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                txt('Disponibilités à vérifier.', 14, muted),
-                TextButton(onPressed: search, child: const Text('Actualiser')),
-              ],
-            ),
-          SizedBox(height: desktop ? 16 : 10),
-          if (feed.loading)
-            const LinearProgressIndicator()
-          else if (list.isEmpty)
-            emptyResults(),
-          for (int i = 0; i < list.length; i++) ...[
-            card(list[i], i == 0),
-            space,
-          ],
-          if (list.isNotEmpty && start == null)
-            txt(
-              'Distances à vol d’oiseau, ordre estimé. Arrivée à confirmer avec le répétiteur.',
-              14,
-              muted,
-            ),
-          space,
-        ];
-        final map = DistrictMap(list, home!['area'], detail);
-        if (!desktop)
-          return ListView(
-            controller: scroll,
-            padding: const EdgeInsets.all(16),
-            children: [
-              ...top,
-              if (showMap) ...[SizedBox(height: 340, child: map), space],
-              ...results,
-            ],
-          );
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(40, 26, 40, 24),
-          child: Column(
-            children: [
-              ...top,
-              Expanded(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+        final zones = feed.zones;
+        return _ZoneFocus(
+          key: ValueKey(feed.epoch),
+          zones: zones,
+          builder: (selected, chooseZone) {
+            final results = <Widget>[
+              Semantics(
+                liveRegion: true,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 4,
                   children: [
-                    SizedBox(
-                      width: (MediaQuery.sizeOf(context).width * .35).clamp(
-                        400,
-                        468,
-                      ),
-                      child: ListView(controller: scroll, children: results),
+                    bold(
+                      feed.loading
+                          ? 'Recherche…'
+                          : '${list.length} répétiteur${list.length == 1 ? '' : 's'}',
+                      20,
                     ),
-                    const SizedBox(width: 24),
-                    Expanded(child: map),
+                    if (zones.isNotEmpty)
+                      PopupMenuButton<String>(
+                        tooltip: 'Choisir une zone',
+                        icon: Icon(
+                          Icons.layers_outlined,
+                          color: selected == null ? ink : green,
+                        ),
+                        onSelected: (id) =>
+                            chooseZone(selected?['id'] == id ? null : id),
+                        itemBuilder: (_) => [
+                          for (final zone in zones)
+                            CheckedPopupMenuItem(
+                              value: zone['id'],
+                              checked: zone['id'] == selected?['id'],
+                              child: Text(
+                                "${zone['label']} · ${zone['count']}",
+                              ),
+                            ),
+                        ],
+                      ),
+                    if (!feed.loading && list.isNotEmpty)
+                      if (feed.offline || feed.error.isNotEmpty)
+                        badge(
+                          'Mise à jour interrompue',
+                          icon: Icons.wifi_off_rounded,
+                          bg: warm,
+                          fg: ink,
+                        )
+                      else if (start == null)
+                        badge('En direct', icon: Icons.circle),
                   ],
                 ),
               ),
-            ],
-          ),
+              if (selected != null)
+                Semantics(
+                  liveRegion: true,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: txt(
+                          "${selected['label']} · ${selected['count']} fiche${selected['count'] == 1 ? '' : 's'} en évidence",
+                          14,
+                          green,
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Retirer la sélection',
+                        onPressed: () => chooseZone(null),
+                        icon: const Icon(Icons.close),
+                      ),
+                    ],
+                  ),
+                ),
+              if (list.isNotEmpty && (feed.offline || feed.error.isNotEmpty))
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    txt('Disponibilités à vérifier.', 14, muted),
+                    TextButton(
+                      onPressed: search,
+                      child: const Text('Actualiser'),
+                    ),
+                  ],
+                ),
+              SizedBox(height: desktop ? 16 : 10),
+              if (feed.loading)
+                const LinearProgressIndicator()
+              else if (list.isEmpty)
+                emptyResults(),
+              for (int i = 0; i < list.length; i++) ...[
+                card(
+                  list[i],
+                  i == 0,
+                  selected != null && list[i]['zone'] == selected['id'],
+                ),
+                space,
+              ],
+              if (list.isNotEmpty && start == null)
+                txt(
+                  'Distances à vol d’oiseau, ordre estimé. Arrivée à confirmer avec le répétiteur.',
+                  14,
+                  muted,
+                ),
+              space,
+            ];
+            final map = DistrictMap(
+              zones: zones,
+              area: home!['area'],
+              selected: selected?['id'],
+              onSelect: chooseZone,
+            );
+            if (!desktop)
+              return ListView(
+                controller: scroll,
+                padding: const EdgeInsets.all(16),
+                children: [
+                  ...top,
+                  if (showMap && list.isNotEmpty) ...[
+                    SizedBox(height: 340, child: map),
+                    space,
+                  ],
+                  ...results,
+                ],
+              );
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(40, 26, 40, 24),
+              child: Column(
+                children: [
+                  ...top,
+                  Expanded(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SizedBox(
+                          width: (MediaQuery.sizeOf(context).width * .35).clamp(
+                            400,
+                            468,
+                          ),
+                          child: ListView(
+                            controller: scroll,
+                            children: results,
+                          ),
+                        ),
+                        const SizedBox(width: 24),
+                        Expanded(child: map),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
         );
       },
     );
   }
 
   Widget emptyResults() {
+    if (feed.error.startsWith('Cette matière n’est pas proposée')) {
+      return panel(
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            bold('Cours indisponible', 18),
+            gap,
+            txt(feed.error, 14, muted),
+            space,
+            button('Changer de matière', () => select(1)),
+            gap,
+            button('Choisir une autre durée', () => select(3), secondary: true),
+            if (children.length > 1) ...[
+              gap,
+              button(
+                'Choisir un autre élève',
+                () => select(2),
+                secondary: true,
+              ),
+            ],
+          ],
+        ),
+      );
+    }
     final failed = feed.error.isNotEmpty || feed.offline;
     final shorter = duration == 120 ? 90 : 60;
+    final wider = radius == 2000 ? 5000 : 10000;
     return panel(
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -544,15 +641,28 @@ extension Discovery on AppState {
             ],
             gap,
             button('Modifier les filtres', filters, secondary: duration > 60),
-            gap,
-            button('Choisir une autre date', plan, secondary: true),
+            if (start == null && radius < wider) ...[
+              gap,
+              button('Élargir à ${wider ~/ 1000} km', () {
+                change(() => radius = wider);
+                search();
+              }, secondary: true),
+            ],
           ],
+          gap,
+          button(
+            start == null ? 'Planifier une séance' : 'Choisir une autre date',
+            plan,
+            secondary: true,
+          ),
+          gap,
+          button('Changer de matière', () => select(1), secondary: true),
         ],
       ),
     );
   }
 
-  Widget card(Data r, bool first) {
+  Widget card(Data r, bool first, bool highlighted) {
     final live = r['band'] != null;
     final roomy =
         MediaQuery.sizeOf(context).width > 600 &&
@@ -595,6 +705,15 @@ extension Discovery on AppState {
             ],
           ),
           space,
+          if (highlighted) ...[
+            badge(
+              'Zone sélectionnée',
+              icon: Icons.check_circle,
+              bg: green,
+              fg: Colors.white,
+            ),
+            gap,
+          ],
           if (first && live && !roomy) ...[
             badge(
               'Le plus proche',
@@ -675,7 +794,8 @@ extension Discovery on AppState {
         ],
       ),
       padding: roomy ? 20 : 14,
-      edge: first ? green : line,
+      color: highlighted ? const Color(0xffeaf9f2) : Colors.white,
+      edge: highlighted || first ? green : line,
     );
   }
 
@@ -1239,5 +1359,34 @@ class _PublicTutorState extends State<_PublicTutor> {
         ],
       );
     },
+  );
+}
+
+class _ZoneFocus extends StatefulWidget {
+  const _ZoneFocus({
+    required super.key,
+    required this.zones,
+    required this.builder,
+  });
+  final List<Data> zones;
+  final Widget Function(Data?, ValueChanged<String?>) builder;
+
+  @override
+  State<_ZoneFocus> createState() => _ZoneFocusState();
+}
+
+class _ZoneFocusState extends State<_ZoneFocus> {
+  String? zoneId;
+
+  @override
+  void didUpdateWidget(_ZoneFocus oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.zones.any((z) => z['id'] == zoneId)) zoneId = null;
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(
+    widget.zones.where((z) => z['id'] == zoneId).firstOrNull,
+    (id) => setState(() => zoneId = id),
   );
 }

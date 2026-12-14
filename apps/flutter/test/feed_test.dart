@@ -59,6 +59,26 @@ class Network extends Api {
 }
 
 void main() {
+  test('Une zone disparaît si une expiration isole une fiche', () {
+    int ms = 0;
+    final feed = Feed(Network(), milliseconds: () => ms)..id = 's';
+    final data = frame(1);
+    data['zones'] = [
+      {'id': 'near', 'count': 2, 'label': 'À proximité'},
+    ];
+    data['items'] = [
+      for (final ttl in [3, 50])
+        {...frame(1, expiry: ttl)['items'][0], 'zone': 'near'},
+    ];
+    feed.receive(data);
+    expect(feed.zones.single['count'], 2);
+    ms = 4000;
+    feed.receive({...data, 'version': 2, 'time': frame(2, server: 4)['time']});
+    expect(feed.items, hasLength(1));
+    expect(feed.zones, isEmpty);
+    feed.stop();
+    expect(feed.zones, isEmpty);
+  });
   test('Une réponse tardive ne réactive pas un signal expiré', () {
     int ms = 0;
     final feed = Feed(Network(), milliseconds: () => ms)..id = 's';

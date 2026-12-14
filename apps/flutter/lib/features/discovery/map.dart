@@ -4,10 +4,17 @@ import '../../ui.dart';
 import '../../network.dart';
 
 class DistrictMap extends StatefulWidget {
-  const DistrictMap(this.items, this.area, this.open, {super.key});
-  final List items;
+  const DistrictMap({
+    super.key,
+    required this.zones,
+    required this.area,
+    required this.selected,
+    required this.onSelect,
+  });
+  final List<Data> zones;
+  final String? selected;
   final String area;
-  final void Function(Data) open;
+  final ValueChanged<String?> onSelect;
   @override
   State<DistrictMap> createState() => _DistrictMapState();
 }
@@ -26,6 +33,58 @@ class _DistrictMapState extends State<DistrictMap> {
     transform.value = Matrix4.identity()
       ..translateByDouble(s.width * (1 - z) / 2, s.height * (1 - z) / 2, 0, 1)
       ..scaleByDouble(z, z, 1, 1);
+  }
+
+  Widget _zoneButton(Data zone) {
+    final selected = widget.selected == zone['id'];
+    final color = selected ? Colors.white : ink;
+    final count = zone['count'];
+    void choose() => widget.onSelect(selected ? null : zone['id']);
+    return Semantics(
+      button: true,
+      selected: selected,
+      excludeSemantics: true,
+      onTap: choose,
+      label: "${zone['label']}, $count fiche${count == 1 ? '' : 's'}",
+      hint: selected ? 'Retirer la sélection' : 'Mettre les fiches en évidence',
+      child: Material(
+        elevation: 4,
+        shadowColor: Colors.black38,
+        color: selected ? green : Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: choose,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 9, 14, 9),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    color: mint,
+                  ),
+                  child: bold('$count', 16, green),
+                ),
+                gap,
+                Flexible(child: bold(zone['label'], 15, color)),
+                gap,
+                Icon(
+                  selected ? Icons.check_circle : Icons.layers_outlined,
+                  color: selected ? Colors.white : green,
+                  size: 19,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -47,68 +106,29 @@ class _DistrictMapState extends State<DistrictMap> {
                 ),
               ),
             ),
-            Align(
-              alignment: const Alignment(-.08, .04),
-              child: Container(
-                width: 110,
-                height: 110,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: green.withValues(alpha: .10),
-                  border: Border.all(color: green.withValues(alpha: .28)),
-                ),
-                child: Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: ink,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 3),
-                    boxShadow: const [
-                      BoxShadow(color: Colors.black26, blurRadius: 9),
-                    ],
-                  ),
-                  child: const Icon(
-                    Icons.home_rounded,
-                    color: Colors.white,
-                    size: 24,
-                  ),
-                ),
-              ),
-            ),
-            for (int i = 0; i < math.min(widget.items.length, 3); i++)
-              Align(
-                alignment: [
-                  const Alignment(-.46, -.46),
-                  const Alignment(.51, .42),
-                  const Alignment(.6, -.62),
-                ][i],
-                child: Material(
-                  color: i == 0 ? green : Colors.white,
-                  elevation: 5,
-                  shadowColor: Colors.black38,
-                  borderRadius: BorderRadius.circular(40),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(40),
-                    onTap: () => widget.open(widget.items[i]),
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(5, 5, 14, 5),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          CircleAvatar(
-                            backgroundColor: Colors.white,
-                            radius: 19,
-                            child: avatar(widget.items[i]['name'], 34),
+            if (widget.zones.isNotEmpty)
+              Positioned(
+                top: 12,
+                left: 12,
+                right: 76,
+                bottom: 78,
+                child: Align(
+                  alignment: const Alignment(-.35, -.15),
+                  child: SingleChildScrollView(
+                    primary: false,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (final zone in widget.zones)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 5,
+                              horizontal: 4,
+                            ),
+                            child: _zoneButton(zone),
                           ),
-                          gap,
-                          bold(
-                            money(widget.items[i]['price']['total']),
-                            15,
-                            i == 0 ? Colors.white : ink,
-                          ),
-                        ],
-                      ),
+                      ],
                     ),
                   ),
                 ),
@@ -155,7 +175,7 @@ class _DistrictMapState extends State<DistrictMap> {
                           gap,
                           Flexible(
                             child: txt(
-                              'Zones indicatives · Positions masquées',
+                              'Schéma indicatif · Positions masquées',
                               12,
                               ink,
                             ),

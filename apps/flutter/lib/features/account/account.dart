@@ -449,7 +449,19 @@ extension AccountView on AppState {
                   badge('Prioritaire · Protection', bg: warm, fg: ink),
                 bold(x['state']),
                 SelectableText(x['id']),
-                txt(x['reason']),
+                if (x['kind'] == 'absence') ...[
+                  bold('Déclaration d’absence'),
+                  txt(x['reason']),
+                  space,
+                  bold('Réponse de l’autre participant'),
+                  if (x['replied_at'] != null) ...[
+                    txt(dateStr(x['replied_at'])),
+                    txt(x['reply']),
+                  ] else
+                    txt('Aucune réponse reçue.'),
+                  space,
+                ] else
+                  txt(x['reason']),
                 for (final h in x['history'])
                   txt("${dateStr(h['created'])} · ${actionName(h['action'])}"),
                 space,
@@ -466,7 +478,11 @@ extension AccountView on AppState {
                       if (state == null) return;
                       final d = await form(
                         'Motivation',
-                        {'decision': 'Décision visible par le demandeur'},
+                        {
+                          'decision': x['kind'] == 'absence'
+                              ? 'Décision visible par les deux participants'
+                              : 'Décision visible par le demandeur',
+                        },
                         note: state == 'Clôturé' && x['priority'] == true
                             ? 'La clôture du signalement libère les créneaux concernés sans rouvrir le contact ni modifier les règlements.'
                             : null,
@@ -482,41 +498,7 @@ extension AccountView on AppState {
                     }),
                   ),
               ] else ...[
-                bold(x['name']),
-                txt(x['bio']),
-                for (final doc in x['docs'])
-                  TextButton(
-                    onPressed: () => run(() async {
-                      final pdf = await api.call("documents/${doc['id']}");
-                      await FilePicker.platform.saveFile(
-                        fileName: 'piece.pdf',
-                        bytes: base64Decode(pdf['data']),
-                      );
-                    }),
-                    child: Text("Consulter · ${doc['kind']}"),
-                  ),
-                space,
-                button(
-                  x['approved'] ? 'Révoquer' : 'Valider les deux pièces',
-                  () => run(() async {
-                    final d = await form(
-                      'Décision motivée',
-                      {'reason': 'Motif'},
-                      action: 'Confirmer',
-                      note:
-                          'Confirmez le contrôle de l’identité et du diplôme avant validation.',
-                    );
-                    if (d != null) {
-                      await api.call("admin/applications/${x['id']}/decision", {
-                        ...d,
-                        'approve': !x['approved'],
-                        'checked': true,
-                        'version': x['version'],
-                      });
-                      await load();
-                    }
-                  }),
-                ),
+                verificationCard(x),
               ],
             ],
           ),

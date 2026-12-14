@@ -21,6 +21,7 @@ class Feed extends ChangeNotifier {
   int epoch = 0, version = 0;
   bool loading = false, offline = false;
   List items = [];
+  List<Data> zones = [];
   Timer? _tick, _retry;
   WebSocketChannel? _channel;
   StreamSubscription<dynamic>? _listener;
@@ -52,6 +53,7 @@ class Feed extends ChangeNotifier {
     id = '';
     version = 0;
     items = [];
+    zones = [];
     error = '';
     offline = false;
     loading = false;
@@ -116,6 +118,17 @@ class Feed extends ChangeNotifier {
       }
       return false;
     });
+    if (before != items.length && zones.isNotEmpty) {
+      final counts = <Object, int>{};
+      for (final row in items) {
+        final zone = row['zone'];
+        if (zone != null) counts[zone] = (counts[zone] ?? 0) + 1;
+      }
+      zones = [
+        for (final z in zones)
+          if ((counts[z['id']] ?? 0) >= 2) {...z, 'count': counts[z['id']]},
+      ];
+    }
     if (before > 0 && items.isEmpty)
       error = 'Signal expiré. Réessayez ou planifiez une séance.';
     return changed || items.length != before;
@@ -209,6 +222,7 @@ class Feed extends ChangeNotifier {
     _lastSnapshot = server == null ? time : server - _serverOffset!;
     version = data['version'];
     items = List.of(data['items']);
+    zones = [for (final z in data['zones'] ?? []) Map<String, dynamic>.from(z)];
     error = '';
     _expiry.clear();
     _ages.clear();

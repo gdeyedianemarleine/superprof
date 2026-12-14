@@ -18,6 +18,7 @@ const actions = {
   'review': 'Donner mon avis',
   'dispute': 'Contester',
   'absence': 'Signaler une absence',
+  'absence_reply': 'Répondre à la déclaration',
   'block': 'Bloquer et signaler',
   'message': 'Nouveau message',
   'meeting': 'Voir le rendez-vous',
@@ -27,6 +28,8 @@ String actionName(String x) => actions[x] ?? x;
 extension BookingView on AppState {
   List<String> possible(Data b) {
     final s = b['state'];
+    final pendingAbsence =
+        b['absence'] != null && b['absence']['state'] != 'Clôturé';
     if (s == 'En revue' || b['blocked'] == true) return [];
     return [
       if ((!parent && s == 'En attente') ||
@@ -43,15 +46,18 @@ extension BookingView on AppState {
       if (!parent && s == 'En cours') 'report',
       if (parent && s == 'À valider') 'finish',
       if (s == 'Terminée') ...[
-        if (parent && b['payment'] == '') 'paid',
-        if (!parent && b['payment'] == 'Déclaré payé') 'received',
+        if (!pendingAbsence && parent && b['payment'] == '') 'paid',
+        if (!pendingAbsence && !parent && b['payment'] == 'Déclaré payé')
+          'received',
         if (parent && b['rating'] == null) 'review',
       ],
       if (['Confirmée', 'En route', 'Sur place'].contains(s) ||
           (parent && ['En attente', 'Contre-proposition'].contains(s)))
         'cancel',
-      if (['Confirmée', 'Sur place'].contains(s) &&
-          DateTime.now().isAfter(
+      if (b['absence']?['can_reply'] == true) 'absence_reply',
+      if (b['absence'] == null &&
+          ['Confirmée', 'Sur place'].contains(s) &&
+          !DateTime.now().isBefore(
             DateTime.parse(b['start']).add(const Duration(minutes: 15)),
           ))
         'absence',
@@ -124,10 +130,18 @@ extension BookingView on AppState {
       'counter': {'start': 'Heure à Abidjan (HH:MM)'},
       'message': {'text': 'Message'},
       'start': {'code': 'Code à 6 chiffres'},
-      for (final k in ['cancel', 'dispute', 'absence']) k: {'reason': 'Motif'},
+      'dispute': {'reason': 'Motif'},
     };
     final d = <String, dynamic>{'action': x, 'version': b['version']};
-    if (['finish', 'report', 'followup', 'block'].contains(x)) {
+    if ([
+      'finish',
+      'report',
+      'followup',
+      'block',
+      'cancel',
+      'absence',
+      'absence_reply',
+    ].contains(x)) {
       final sent = await sheet<bool>(
         actionName(x),
         (ctx) => LessonForm(
@@ -157,6 +171,9 @@ extension BookingView on AppState {
         if (x == 'block')
           say('Signalement transmis. Consultez votre dossier dans Séances.');
         if (x == 'followup') say('Merci pour votre retour.');
+        if (x == 'cancel') say('Séance annulée sans frais.');
+        if (x == 'absence') say('Déclaration transmise à l’assistance.');
+        if (x == 'absence_reply') say('Réponse transmise à l’assistance.');
         bookings = await api.call('bookings');
       }
       return;
@@ -175,8 +192,6 @@ extension BookingView on AppState {
         action: 'Confirmer',
         note: x == 'review'
             ? 'Votre note et votre avis seront publics. Ne mentionnez ni enfant, ni école, ni adresse, ni coordonnées.'
-            : x == 'cancel'
-            ? 'Aucuns frais. Une adresse déjà lue peut être mémorisée.'
             : x == 'accept'
             ? 'Je confirme que l’heure d’arrivée du ${dateStr(b['start'])} est possible.'
             : "${b['subject']} · ${money(b['price']['total'])}",
@@ -234,6 +249,8 @@ extension BookingView on AppState {
     final due = DateTime.tryParse(b['followup_at'] ?? '');
     final result = observationLabels[b['result']];
     final options = possible(b);
+    final absence = blocked ? null : b['absence'] as Data?;
+    final cancelledBy = b['cancelled_by'];
     void dispatch(String action) => run(() => act(b, action));
     return panel(
       Column(
@@ -277,7 +294,64 @@ extension BookingView on AppState {
           if (!chat && !review) ...[
             if (['En attente', 'Contre-proposition'].contains(b['state']))
               txt("Réponse avant le ${dateStr(b['deadline'])}"),
-            if ((b['cancel_reason'] ?? '') != '') txt(b['cancel_reason']),
+            if (b['state'] == 'Annulée') ...[
+              space,
+              bold(switch (cancelledBy) {
+                'parent' => 'Annulation par le parent',
+                'teacher' => 'Annulation par l’enseignant',
+                _ => 'Séance annulée',
+              }),
+              txt('Frais d’annulation · 0 F CFA', 15, green),
+              if (!blocked &&
+                  cancelledBy == role &&
+                  (b['cancel_reason'] ?? '') != '')
+                txt("Votre motif · ${b['cancel_reason']}"),
+            ],
+            if (absence != null) ...[
+              space,
+              panel(
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    bold("Absence · ${absence['state']}", 17),
+                    gap,
+                    txt(
+                      absence['author'] == role
+                          ? 'Vous avez déclaré une absence.'
+                          : 'L’autre personne a déclaré une absence.',
+                    ),
+                    if (absence['author'] == role &&
+                        (absence['reason'] ?? '') != '')
+                      txt("Votre déclaration · ${absence['reason']}"),
+                    if (absence['author'] != role &&
+                        (absence['reply'] ?? '') != '')
+                      txt("Votre réponse · ${absence['reply']}"),
+                    if ((absence['decision'] ?? '') != '') ...[
+                      gap,
+                      bold('Décision de l’assistance', 15),
+                      txt(absence['decision']),
+                    ],
+                    gap,
+                    txt(
+                      absence['state'] == 'Clôturé'
+                          ? 'Aucun débit automatique'
+                          : 'Déclarations de paiement suspendues pendant l’examen. Aucun débit automatique.',
+                      14,
+                      green,
+                    ),
+                    if (options.contains('absence_reply')) ...[
+                      space,
+                      button(
+                        actionName('absence_reply'),
+                        () => dispatch('absence_reply'),
+                      ),
+                    ],
+                  ],
+                ),
+                color: paper,
+                padding: 14,
+              ),
+            ],
             if ((b['payment'] ?? '') != '')
               txt("${b['payment']} · Paiement direct, sans preuve bancaire"),
             if (objective.isNotEmpty) ...[
@@ -382,7 +456,7 @@ extension BookingView on AppState {
               spacing: 8,
               runSpacing: 8,
               children: [
-                for (final x in options)
+                for (final x in options.where((x) => x != 'absence_reply'))
                   button(
                     actionName(x),
                     () => dispatch(x),
@@ -679,6 +753,10 @@ class _LessonFormState extends State<LessonForm> {
         data['reminder'] = reminder;
       case 'followup':
         data['result'] = level;
+      case 'cancel':
+      case 'absence':
+      case 'absence_reply':
+        data['reason'] = fields['reason'];
       case 'block':
         data['reason'] = (fields['reason'] ?? '') == ''
             ? 'Signalement de sécurité'
@@ -706,12 +784,48 @@ class _LessonFormState extends State<LessonForm> {
     final report = widget.action == 'report';
     final block = widget.action == 'block';
     final finish = widget.action == 'finish';
+    final cancel = widget.action == 'cancel';
+    final reply = widget.action == 'absence_reply';
     return Form(
       key: formKey,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (block) ...[
+          if (cancel || reply || widget.action == 'absence') ...[
+            bold("${b['subject']} · ${dateStr(b['start'])}", 17),
+            space,
+            if (cancel) ...[
+              bold('Frais d’annulation · 0 F CFA', 18, green),
+              gap,
+              txt(
+                'Le créneau sera libéré et les rappels supprimés. L’accès au lieu sera fermé. Une adresse déjà consultée peut avoir été mémorisée.',
+              ),
+            ] else ...[
+              bold('Aucun débit automatique', 17, green),
+              gap,
+              txt(
+                reply
+                    ? 'Présentez votre version des faits à l’assistance. Vous ne pouvez répondre qu’une seule fois.'
+                    : 'Le délai de 15 minutes est écoulé. L’assistance examinera la déclaration et la réponse de l’autre personne.',
+              ),
+            ],
+            space,
+            txt(
+              'Évitez tout nom d’enfant, adresse ou numéro de téléphone.',
+              14,
+              muted,
+            ),
+            gap,
+            input(
+              'reason',
+              cancel
+                  ? 'Motif de l’annulation'
+                  : reply
+                  ? 'Votre réponse'
+                  : 'Que s’est-il passé ?',
+              max: cancel ? 100 : 500,
+            ),
+          ] else if (block) ...[
             txt(
               'Le contact sera bloqué et l’assistance examinera la séance. Une adresse déjà consultée peut avoir été mémorisée.',
             ),
@@ -812,6 +926,12 @@ class _LessonFormState extends State<LessonForm> {
           button(
             sending
                 ? 'Envoi en cours…'
+                : cancel
+                ? 'Confirmer l’annulation'
+                : reply
+                ? 'Envoyer ma réponse'
+                : widget.action == 'absence'
+                ? 'Déclarer l’absence'
                 : block
                 ? 'Bloquer et signaler maintenant'
                 : finish
