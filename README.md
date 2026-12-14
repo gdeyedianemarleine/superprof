@@ -4,6 +4,14 @@ Version de développement locale en français. Les données d’exemple, les com
 
 ![Recherche à Cocody](docs/explorer.png)
 
+## Sixième itération
+
+- **Famille** — [Comparer les tarifs par durée](docs/profil.png) sur le profil du répétiteur dans la recherche en cours.
+- **Répétiteur** — [Reprendre un dossier enregistré](docs/dossier.png) et [vérifier le coût pour la famille](docs/apercu-offre.png) avant de publier une offre.
+- **Messagerie** — Signaler un message, suivre la décision de l’assistance et exercer un recours. Le blocage du contact reste indépendant.
+
+[Guide des parcours](docs/guides.md) · [Contrôles par module](docs/supervision6.md) · [État du pilote](docs/recette.md)
+
 ## Cinquième itération
 
 - **Awa → Dossier, offres et agenda → Semaine et exceptions** permet de [préparer la semaine](docs/agenda.png), les pauses et les jours exceptionnels. L’application détecte un enregistrement effectué depuis un autre appareil.
@@ -90,6 +98,7 @@ flutter build web -t integration_test/app_test.dart --no-web-resources-cdn --no-
 cd ../..
 .venv/bin/python tests/integration_web.py
 .venv/bin/python tests/web.py
+.venv/bin/python tests/profile_web.py
 .venv/bin/python tests/schedule_web.py
 .venv/bin/python tests/admin_web.py
 ```

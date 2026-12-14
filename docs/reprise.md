@@ -24,6 +24,14 @@ Appliquer les migrations 0005 puis 0006 avec `python manage.py migrate` dans ser
 
 La migration 0007 ajoute une version propre à chaque agenda, initialisée à 1. Reconstruire le client et le serveur ensemble. Les anciens clients qui écrivent sans version doivent être mis à jour. Les requêtes PUT de l’agenda utilisent maintenant `calendar_version` de GET me dans le champ `version`. La lecture des suggestions utilise la session de recherche privée. [Recette indépendante](supervision5.md) · [Préparation Android](android.md) · [Notices de consentement](consentements-v1.md).
 
+## Sixième itération
+
+Appliquer les migrations 0008 et 0009 avec `python manage.py migrate`, puis redémarrer ASGI et le worker Celery. La mise à niveau depuis 0007 et la création d’une base de test vierge ont été vérifiées. Le [contrat OpenAPI](openapi.json) recense 54 chemins.
+
+- `applications.py` chiffre le brouillon sur le serveur et compare sa version avant l’envoi. Une sauvegarde concurrente périmée reçoit HTTP 409. La soumission retire le contenu sauvegardé et conserve le compteur. Les saisies en attente sur un appareil hors ligne ne survivent pas à sa fermeture.
+- `profiles.py` contrôle la session et la présence de l’offre dans les résultats autorisés. Le calcul du prix est commun à l’aperçu et à la publication.
+- `message_cases.py` restreint la lecture des pièces à l’agent affecté. La tâche de nettoyage réattribue les dossiers en attente. Les messages en cours de revue ou encore masqués échappent à la purge ordinaire à 90 jours après clôture. Fixer les délais de recours et de conservation avant toute collecte réelle.
+
 ## Prochain chantier
 
 1. Isoler l’accès de démonstration dans une distribution distincte. Remplacer le code affiché par un adaptateur SMS sous contrat. Prévoir une procédure en cas de perte de la ligne, puis ajouter un second facteur pour le personnel, rotation et renouvellement de session, CSRF standard, contrôle des pièces et politique de rétention. Désactiver le simulateur avant toute expérimentation hors environnement fictif. Ne pas lever le verrou de production durant ces travaux.

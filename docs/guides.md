@@ -67,3 +67,13 @@ Pour chercher au-delà des sept dates, utiliser **Planifier**. Pour consulter un
 ### Vérifier ses consentements
 
 Ouvrir **Compte → Consentements**. Les boutons d’accord et de refus sont distincts pour la localisation et les communications commerciales. Déplier l’historique de chaque finalité pour vérifier le choix, la version et la date. Le retrait du GPS coupe la présence immédiate et conserve la possibilité de planifier. L’accord dans cet écran ne lance pas le capteur. En cas de coupure, utiliser **Actualiser** pour relire le choix enregistré avant de le modifier.
+
+## Candidature et offres
+
+Avec le compte fictif Awa, ouvrir **Dossier, offres et agenda** puis **Modifier le dossier**. Enregistrer un brouillon, fermer la fenêtre et la rouvrir pour vérifier la reprise. Les trois étapes couvrent l’identité et la langue, la présentation puis la relecture. Attendre la confirmation de sauvegarde avant de quitter. En cas de modification sur un autre appareil, relire la version enregistrée. L’envoi pour vérification retire temporairement le profil de la recherche.
+
+Modifier une offre puis choisir **Prévisualiser**. Contrôler le secteur, les frais de déplacement et le total pour chaque durée. **Revenir** conserve la saisie. Seule la confirmation publie la modification. Dans une autre session, ouvrir une recherche comme Mariam puis **Voir le profil → Matières et tarifs**. La mention **Votre sélection** repère le tarif choisi.
+
+## Message signalé
+
+Dans le fil d’une séance fictive, le destinataire peut choisir **Signaler ce message**. Le texte disparaît pour les deux participants. Pour couper aussi le contact, choisir **Bloquer et signaler**. Le membre de l’assistance chargé du dossier ouvre **Modération des messages** et motive sa décision. L’auteur retrouve la décision sous **Mes messages signalés** et peut contester une fois le masquage. Une décision favorable ne lève aucun blocage.

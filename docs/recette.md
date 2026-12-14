@@ -4,8 +4,8 @@ Périmètre local, décembre 2026. « Testé » désigne le comportement couvert
 
 ## Exécutions
 
-- 93 tests Django, dont 32 de supervision indépendante, sur PostgreSQL/PostGIS et Redis, tous réussis. Vérification de la concurrence par deux connexions et du flux par deux sessions sur le consommateur ASGI.
-- 44 tests Flutter réussis. Les tests responsive_test.dart utilisent une API injectée et une police de test. Largeurs 360 avec texte doublé, 390, 768, 1024, 1440 et 844 en paysage. widget_test.dart contrôle l’ordre des paquets et le format XOF.
+- 115 tests Django, dont 40 de supervision indépendante, sur PostgreSQL/PostGIS et Redis, tous réussis. Vérification de la concurrence par deux connexions et du flux par deux sessions sur le consommateur ASGI.
+- 53 tests Flutter réussis. Les tests responsive_test.dart utilisent une API injectée et une police de test. Largeurs 360 avec texte doublé, 390, 768, 1024, 1440 et 844 en paysage. widget_test.dart contrôle l’ordre des paquets et le format XOF.
 - flutter analyze sans anomalie. dart format et Black exécutés. flutter build web réussi. Intégration app_test.dart avec Chromium et serveur de développement réussie sur une base isolée jusqu’à la [demande en attente](demande.png), objectif saisi au clavier, total de 5 000 F CFA et relecture après enregistrement. Captures tests/web.py en six dimensions.
 - La tentative de compilation Android est bloquée faute de SDK. La compilation iOS nécessite macOS et Xcode. Voir les [contrôles mobiles](android.md). Lecteur d’écran, vérification clavier complète, tests physiques GPS, charge simultanée pendant 30 minutes et revue juridique non exécutés.
 
@@ -13,7 +13,9 @@ Voir [la supervision de la troisième itération](supervision3.md) et [les mesur
 
 La [quatrième supervision](supervision4.md) vérifie les droits, la modération et les indicateurs. Le parcours parent dans Chromium a permis de sélectionner le [CHU de Cocody à 390 px](reperes-mobile.png). La commande refresh_education a obtenu les deux séries depuis les API de la Banque mondiale. Le test Chromium tests/admin_web.py a affiché les données CIV à 360 puis 1 440 px. Les tests test_public_places.py couvrent la géométrie, le refus de devis et les combinaisons de champs invalides. Les repères ne sont pas vérifiés sur le terrain.
 
-La [cinquième supervision](supervision5.md) couvre les choix de confidentialité, les plages datées et les suggestions privées. Deux mises à jour simultanées d’un même agenda produisent une écriture et un conflit 409. Les 44 tests Flutter comprennent quatre contrôles des suggestions et avis, trois contrôles de l’agenda et trois des consentements. Après correction d’une alerte de contexte Flutter, les trois tests de l’agenda ont été rejoués avec succès et l’analyse est sans anomalie.
+La [cinquième supervision](supervision5.md) couvre les choix de confidentialité, les plages datées et les suggestions privées. Deux mises à jour simultanées d’un même agenda produisent une écriture et un conflit 409. Les 44 tests Flutter de cette cinquième itération comprenaient quatre contrôles des suggestions et avis, trois contrôles de l’agenda et trois des consentements. Après correction d’une alerte de contexte Flutter, les trois tests de l’agenda ont été rejoués avec succès et l’analyse est sans anomalie.
+
+La [sixième supervision](supervision6.md) ajoute huit contrôles indépendants. Les scénarios Chromium de tests/profile_web.py ont réussi à 390 px pour le parent et 1 280 px pour le répétiteur. Le fichier JavaScript servi et celui de la compilation Web ont la même empreinte SHA-256. L’analyse Flutter et la vérification des migrations sont sans anomalie.
 
 ## Fonctions du pilote
 
@@ -26,11 +28,11 @@ La [cinquième supervision](supervision5.md) couvre les choix de confidentialit�
 | F05 | Partiel | household/learners, explorer.dart, private. Historique filtrable dans Séances |
 | F06 | Partiel | addresses, lessons.py, R06_R08_R10. Favori archivé et copie distincte, commune unique |
 | F07 | Partiel | addresses, account.dart. Quartier sans GPS, trois repères publics de recherche et repères fictifs contrôlés, GPS ou saisie manuelle, épingle mobile à ajouter |
-| F08 | Partiel | tutors/applications, application. Sauvegarde serveur, reprise hors réseau absente |
+| F08 | Partiel | applications.py, application.dart. Brouillon chiffré, reprise après sauvegarde, conflits et soumission contrôlés. Pas de persistance locale hors connexion |
 | F09 | Partiel | documents, private et application. PDF chiffré, analyse et conservation à définir |
-| F10 | Partiel | geo.py, explorer.dart, app_test.dart. Profil de l’offre sélectionnée |
+| F10 | Testé | profiles.py, explorer.dart. Fiche limitée à la recherche, tarifs par durée, blocage et nom réduit. Présentation libre à contrôler humainement |
 | F11 | Testé local | me/offers, models.py, application et Cocody_R01_R02_R05_R07_R20 |
-| F12 | Partiel | me/offers, rayon et secteur, R03_R04. Prévisualisation à ajouter |
+| F12 | Testé | me/offers/preview, me/offers. Calcul commun, contrôle du rayon et du secteur, aperçu sans écriture puis confirmation |
 | F13 | Testé local | schedule.dart et schedule.py. Semaine, pauses, fermeture, exception datée, suppression et conflits entre appareils |
 | F14 | Partiel | me/presence, account.dart, gps. Capteur physique non testé |
 | F15 | Testé local | searches, explorer.dart, Cocody_R01_R02_R05_R07_R20. Domicile choisi, aucun GPS enfant |
@@ -43,10 +45,10 @@ La [cinquième supervision](supervision5.md) couvre les choix de confidentialit�
 | F22 | Partiel | explorer.dart et slots.py. Choix sur sept jours, planning sans GPS, nouvelle recherche et avis actualisés. Retour navigateur et zoom à vérifier |
 | F23 | Testé local | quotes, geo.py, lessons.py, R11_R12. Prix immuable, enfant lié au devis, objectif privé avant confirmation, expiration |
 | F24 | Testé local | bookings, Receipt, network.dart, R11_R12. Pas de file hors ligne durable |
-| F25 | Partiel | bookings/{id}/actions, tasks.py, R09. Acceptation et échéance testées, étendre les contrôles de refus |
+| F25 | Testé | bookings/{id}/actions, tasks.py, test_application_drafts.py. Acceptation, échéance, refus motivé, notification unique et nouvelle réservation |
 | F26 | Partiel | actions counter et delay, counter_chat. Heure convenue, aucun calcul d’itinéraire |
 | F27 | Testé local | bookings/{id}/meeting, R06_R08_R10 et R11_R12 |
-| F28 | Partiel | messages et action block, counter_chat. Signalement depuis le fil ou la séance. Protection des autres séances entre les deux adultes dans test_supervision.py |
+| F28 | Partiel | message_cases.py, booking.dart. Signalement ciblé, masquage et blocage distincts. Les copies déjà consultées peuvent subsister |
 | F29 | Testé local | Reminder, tasks.py, reminders. Alertes internes, aucune notification système |
 | F30 | Testé local | actions pin et start, R11_R12. Assistance de récupération à compléter |
 | F31 | Testé local | report, finish, dispute, R11_R12, counter_chat |
@@ -59,7 +61,7 @@ La [cinquième supervision](supervision5.md) couvre les choix de confidentialit�
 | F38 | Partiel | admin/tickets, counter_chat. Clôture par agent attribué et libération des créneaux sans reprise de contact dans test_resolution.py |
 | F39 | Partiel | admin/applications, application. Attribution automatique et motif, contrôles détaillés à ajouter |
 | F40 | Testé local | operations.py et operations.dart. Désactivation versionnée, nouvelles offres bloquées, engagements conservés |
-| F41 | Partiel | Avis signalés retirés, décision motivée, recours unique, quarantaine et réattribution. Extension du réexamen aux messages à réaliser |
+| F41 | Partiel | Avis et messages signalés, décision motivée, recours unique, quarantaine et réattribution. Délais de conservation à fixer |
 | F42 | Testé local | Journal pseudonymisé par jour, agent et opération. 100 entrées par réponse, conservation à définir |
 | F43 | Partiel | privacy.py et privacy.dart. Sessions révocables, demande par code simulé et réponse de l’assistance. Export effectif et suppression à réaliser |
 | F44 | Partiel | infra/check.sh, feed.dart, tasks.py. Supervision externe et alertes de rupture à brancher |
