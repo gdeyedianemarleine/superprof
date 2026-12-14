@@ -1,5 +1,15 @@
 # Démonstration avec deux sessions
 
+### Tableaux de bord et confidentialité
+
+Dans chaque session, ouvrir **Bilan**. Filtrer par mois et par matière, puis par enfant côté famille. Pour revenir au détail, choisir **Toutes les séances**. Une famille sans historique peut commencer par **Trouver un répétiteur**. Le répétiteur peut ouvrir **Mes disponibilités**.
+
+Envoyer une demande depuis le compte parent. Avant accord, vérifier l’absence du bouton de contact. Si le répétiteur propose un autre horaire, le parent doit l’accepter. Sur la séance confirmée, choisir **Afficher le nom et le téléphone du répétiteur**, puis **Fermer les coordonnées**. Un échange de messages ne vaut pas accord.
+
+Seul le parent peut choisir **Demander un cours en ligne à titre exceptionnel** avant le début d’une séance confirmée. Le répétiteur peut refuser ou donner un accord de principe. Le lieu et le prix restent inchangés.
+
+Dans **Administration**, vérifier la période en haut de **Synthèse**. Ouvrir **Finances** pour comparer les montants par statut. Dans **Utilisateurs**, rechercher une référence, vérifier le rôle et les sessions puis annuler le dialogue pour tester sans modification. Une suspension peut interrompre des séances et révoque les sessions. [Voir les conditions d’accès](supervision9.md).
+
 ### Parent
 
 1. Ouvrir la session de Mariam. Sélectionner explicitement Maison à Cocody, Physique-chimie, Koffi en 3e et 90 min. Le GPS du parent n’intervient pas. Utiliser Compte pour ajouter un enfant ou un lieu. Un quartier sans point confirmé sert à explorer. Avant la demande, enregistrer un lieu précis avec coordonnées et repère.

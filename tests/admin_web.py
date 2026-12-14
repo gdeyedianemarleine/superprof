@@ -23,13 +23,15 @@ with sync_playwright() as engine:
     assert result.ok, result.status
     try:
         with page.expect_response(
-            base + "/api/v1/admin/subjects", timeout=45000
+            "**/api/v1/admin/finance*", timeout=45000
         ) as response:
             page.goto(base)
         assert response.value.ok and response.value.json()
         page.wait_for_timeout(1400)
-        page.screenshot(path="/tmp/catalogue.png")
         page.locator("flt-semantics-placeholder").dispatch_event("click", timeout=5000)
+        page.get_by_role("button", name="Catalogue").click(timeout=10000)
+        page.wait_for_timeout(700)
+        page.screenshot(path="/tmp/catalogue.png")
         with page.expect_response("**/api/v1/admin/audit*", timeout=15000) as journal:
             page.get_by_role("button", name="Journal").click(timeout=10000)
         assert journal.value.ok and "items" in journal.value.json()

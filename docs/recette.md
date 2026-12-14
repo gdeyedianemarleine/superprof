@@ -4,8 +4,8 @@ Périmètre local, décembre 2026. « Testé » désigne le comportement couvert
 
 ## Exécutions
 
-- 159 tests Django, dont 50 de supervision indépendante, sur PostgreSQL/PostGIS et Redis, tous réussis. Vérification de la concurrence par deux connexions et du flux par deux sessions sur le consommateur ASGI.
-- 74 tests Flutter réussis. Les tests responsive_test.dart utilisent une API injectée et une police de test. Largeurs 360 avec texte doublé, 390, 768, 1024, 1440 et 844 en paysage. widget_test.dart contrôle l’ordre des paquets et le format XOF.
+- 186 tests Django, dont 9 contrôles transversaux de la [neuvième itération](supervision9.md), sur PostgreSQL/PostGIS et Redis, tous réussis. Vérification de la concurrence par deux connexions et du flux par deux sessions sur le consommateur ASGI.
+- 89 tests Flutter réussis. Les tests responsive_test.dart utilisent une API injectée et une police de test. Largeurs 360 avec texte doublé, 390, 768, 1024, 1152, 1320, 1440 et 844 en paysage. widget_test.dart contrôle l’ordre des paquets et le format XOF.
 - flutter analyze sans anomalie. dart format et Black exécutés. flutter build web réussi. Intégration app_test.dart avec Chromium et serveur de développement réussie sur une base isolée jusqu’à la [demande en attente](demande.png), objectif saisi au clavier, total de 5 000 F CFA et relecture après enregistrement. Captures tests/web.py en six dimensions.
 - Les compilations mobiles sont confiées à [GitHub Actions](ci.md). L’environnement Linux local ne dispose ni du SDK Android ni de Xcode. Voir les [contrôles mobiles](android.md). Lecteur d’écran, vérification clavier complète, tests physiques GPS, charge simultanée pendant 30 minutes et revue juridique non exécutés.
 

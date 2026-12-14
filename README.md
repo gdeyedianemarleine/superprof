@@ -4,6 +4,14 @@ Version de développement locale en français. Les données d’exemple, les com
 
 ![Recherche à Cocody](docs/explorer.png)
 
+## Neuvième itération
+
+- **Bilan** rassemble les prochaines séances, les actions à effectuer, les dépenses de la famille ou les montants bruts du répétiteur et les progrès de l’élève.
+- **Séances** permet au parent d’afficher les coordonnées du répétiteur après accord réciproque. Le domicile reste le lieu du cours. Seul le parent peut demander un avis sur une exception en ligne.
+- **Administration** regroupe la synthèse, les finances, les utilisateurs et leurs droits, le catalogue, le journal et les indicateurs scolaires.
+
+[Parcours et captures des trois espaces](docs/supervision9.md) · [Guide de prise en main](docs/guides.md) · [Installation et migration](docs/reprise.md)
+
 ## Huitième itération
 
 - [GitHub Actions](https://github.com/gdeyedianemarleine/superprof/actions/workflows/flutter.yml) vérifie le client, puis compile le Web, Android et iOS. Voir [les cibles et la configuration mobile](docs/ci.md).

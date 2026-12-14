@@ -1,5 +1,11 @@
 # Reprise du projet
 
+## Mise à jour des tableaux de bord
+
+Sauvegarder la base. Dans `services/api`, exécuter `python manage.py migrate` jusqu’à `0013_home_lessons`. Relancer ASGI, le worker Celery et le planificateur périodique, puis servir la nouvelle compilation Flutter. Garder une seule instance du planificateur. Vérifier le passage de `core.tasks.cleanup` pour la réattribution des dossiers.
+
+Avec la [passerelle SMS](sms.md) configurée, un opérateur habilité peut créer un nouveau compte interne dédié avec `python manage.py provision_staff admin`, `support` ou `verifier` comme unique argument de rôle. Saisir deux fois le numéro professionnel dans le terminal. La commande refuse un numéro déjà inscrit. La connexion dans **Espace du personnel** exige une vérification SMS. Isoler le pilote et la production dans des bases et des caches distincts. [Contrôles et limites](supervision9.md).
+
 ## État constaté le 14 décembre 2026
 
 Aucun dépôt initial. Le code a été créé dans cet espace à partir du cahier et de la démo. Le scénario local de Cocody est exécutable. Le serveur Cloud actif utilise PostgreSQL et Redis en conteneurs, avec ASGI, Celery et la simulation lancés sur l’hôte. Une seconde pile Compose de recette a été vérifiée séparément puis arrêtée. La construction derrière le proxy Cloud a nécessité le montage temporaire du certificat de confiance du système comme secret BuildKit ca, sans le copier dans l’image.
