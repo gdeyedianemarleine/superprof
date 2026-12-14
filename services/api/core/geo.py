@@ -76,7 +76,6 @@ def candidates(a, h, f, start, t, skip=None, *, page_size=None, offer_id=None):
         Offer.objects.select_related("subject", "tutor")
         .filter(
             subject__title=f["subject"],
-            subject__active=True,
             active=True,
             grade=f["grade"],
             area=h.area,
@@ -86,6 +85,10 @@ def candidates(a, h, f, start, t, skip=None, *, page_size=None, offer_id=None):
         )
         .exclude(tutor=a)
     )
+    # Une demande déjà envoyée garde son offre lorsque la matière est retirée
+    # du catalogue. Seul recheck fournit l'identifiant de la séance à exclure.
+    if skip is None:
+        offers = offers.filter(subject__active=True)
     if offer_id is not None:
         offers = offers.filter(pk=offer_id)
     # PostgreSQL integer division implements the same half-up rule as cost().

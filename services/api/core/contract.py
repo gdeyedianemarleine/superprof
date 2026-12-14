@@ -161,6 +161,10 @@ def schemas():
         for k in ("hourly", "course", "travel", "total", "fee", "discount")
     }
     return {
+        "PhoneTarget": obj(dict(phone=TEXT)),
+        "PhoneProof": obj(dict(id=UUID, oldCode=CODE, newCode=CODE)),
+        "Subject": obj(dict(id=UUID, title=TEXT, active=BOOL, version=VERSION)),
+        "SubjectChange": obj(dict(active=BOOL, version=VERSION)),
         "PrivacyCase": obj(
             dict(
                 id=UUID,
@@ -235,6 +239,44 @@ def schemas():
 
 
 OPERATIONS = {
+    ("me/phone/challenge", "post"): (
+        "Simuler deux codes de changement de numéro",
+        "PhoneTarget",
+        obj(dict(id=UUID, oldCode=CODE, newCode=CODE, expires=STAMP)),
+    ),
+    ("me/phone", "post"): (
+        "Confirmer le changement et révoquer les autres sessions",
+        "PhoneProof",
+        obj(
+            dict(
+                changed=BOOL,
+                simulatedNotice=BOOL,
+                revoked={"type": "integer", "minimum": 0},
+            )
+        ),
+    ),
+    ("admin/subjects", "get"): (
+        "Consulter le catalogue administratif",
+        None,
+        many(ref("Subject")),
+    ),
+    ("admin/subjects/{id}", "post"): (
+        "Modifier la disponibilité d’une matière",
+        "SubjectChange",
+        ref("Subject"),
+    ),
+    ("admin/audit", "get"): (
+        "Filtrer le journal du personnel",
+        None,
+        obj(
+            dict(
+                items=many(obj(dict(created=STAMP, agent=TEXT, operation=TEXT))),
+                agents=many(obj(dict(id=UUID, name=TEXT))),
+                operations=many(TEXT),
+                truncated=BOOL,
+            )
+        ),
+    ),
     ("me/sessions", "get"): (
         "Lister ses sessions actives",
         None,
@@ -336,6 +378,15 @@ def enrich(schema: dict) -> dict:
                     "schema": dict(TEXT, enum=["1"]),
                 }
             )
+            if route == "admin/audit":
+                for key, kind in (
+                    ("date", dict(TEXT, format="date")),
+                    ("operation", TEXT),
+                    ("agent", UUID),
+                ):
+                    op["parameters"].append(
+                        {"in": "query", "name": key, "schema": kind}
+                    )
             if (route, method) not in OPERATIONS:
                 continue
             summary, body, output = OPERATIONS[route, method]

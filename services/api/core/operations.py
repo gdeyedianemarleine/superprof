@@ -1,0 +1,110 @@
+"""Référentiels et vue expurgée des opérations du personnel."""
+
+from datetime import date, datetime, time, timedelta
+
+from django.db.models import Q
+from django.utils import timezone
+
+from .common import audit, one, require
+from .models import Account, Event, Subject
+
+ROUTES = {
+    "admin/subjects": "GET",
+    "admin/subjects/<uuid:id>": "POST",
+    "admin/audit": "GET",
+}
+FIELDS = ("id", "title", "active", "version")
+ROLES = {"admin": "Administration", "verifier": "Vérification", "support": "Assistance"}
+# Ne jamais transmettre Event.action tel quel. Le journal contient aussi des
+# références internes, des commandes de réservation et des notifications.
+OPERATIONS = {
+    "Matière activée": "Matière activée",
+    "Matière désactivée": "Matière désactivée",
+    "Lecture pièce": "Consultation d’un justificatif",
+    "Justificatif validé": "Validation d’un justificatif",
+    "Validation": "Validation d’un profil",
+    "Révocation": "Révocation d’un profil",
+    "En cours": "Prise en charge d’un dossier",
+    "Décision": "Décision sur un dossier",
+    "Recours": "Réexamen d’un dossier",
+    "Clôturé": "Clôture d’un dossier",
+    "Réponse à votre demande de confidentialité": "Réponse à une demande de confidentialité",
+    "Session révoquée": "Révocation d’une session",
+}
+PAGE_SIZE = 100
+
+
+def journal(params):
+    require(set(params) <= {"date", "agent", "operation"}, "Filtre inconnu.")
+    staff = (
+        Account.objects.filter(
+            Q(roles__contains=["admin"])
+            | Q(roles__contains=["support"])
+            | Q(roles__contains=["verifier"])
+        )
+        .values_list("id", "roles")
+        .order_by("id")
+    )
+    aliases = {}
+    for identifier, roles in staff:
+        label = next(label for role, label in ROLES.items() if role in roles)
+        aliases[str(identifier)] = f"{label} · {identifier.hex[:8]}"
+    operations = sorted(OPERATIONS.values())
+    agent, operation, day = (params.get(key) for key in ("agent", "operation", "date"))
+    # Seuls les libellés publics et les identifiants des agents sont filtrables.
+    if agent:
+        require(agent in aliases, "Agent invalide.")
+    if operation:
+        require(operation in operations, "Opération invalide.")
+    events = Event.objects.filter(
+        actor_id__in=[agent] if agent else aliases.keys(),
+        action__in=[
+            key
+            for key, value in OPERATIONS.items()
+            if not operation or value == operation
+        ],
+    )
+    if day:
+        parsed = date.fromisoformat(day)
+        require(parsed.isoformat() == day, "Date invalide.")
+        start = datetime.combine(
+            parsed, time.min, tzinfo=timezone.get_default_timezone()
+        )
+        events = events.filter(
+            created__gte=start, created__lt=start + timedelta(days=1)
+        )
+    rows = list(
+        events.order_by("-created", "-id").values_list("created", "actor_id", "action")[
+            : PAGE_SIZE + 1
+        ]
+    )
+    return dict(
+        agents=[dict(id=k, name=v) for k, v in aliases.items()],
+        operations=operations,
+        items=[
+            dict(created=t, agent=aliases[str(uid)], operation=OPERATIONS[key])
+            for t, uid, key in rows[:PAGE_SIZE]
+        ],
+        truncated=len(rows) > PAGE_SIZE,
+    )
+
+
+def handle(r, route, identifier, s, data):
+    require(s.role == "admin", "Rôle interdit.", 403)
+    if route == "admin/audit":
+        return journal(r.query_params)
+    if r.method == "GET":
+        return list(Subject.objects.order_by("title").values(*FIELDS))
+    require(type(data.get("active")) is bool and type(data.get("version")) is int)
+    subject = one(Subject.objects.select_for_update(), pk=identifier)
+    require(data["version"] == subject.version, "Matière modifiée, actualisez.", 409)
+    if subject.active != data["active"]:
+        subject.active = data["active"]
+        subject.version += 1
+        subject.save(update_fields=["active", "version"])
+        audit(
+            s.owner,
+            "Matière activée" if subject.active else "Matière désactivée",
+            subject,
+        )
+    return {key: getattr(subject, key) for key in FIELDS}

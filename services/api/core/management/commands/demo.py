@@ -18,6 +18,7 @@ class Command(BaseCommand):
                     "Fatou T.",
                     "Jean M.",
                     "Idriss D.",
+                    "Aminata N.",
                 ],
                 [
                     "parent",
@@ -27,6 +28,7 @@ class Command(BaseCommand):
                     "parent",
                     "teacher",
                     "teacher",
+                    "admin",
                 ],
             )
         ):

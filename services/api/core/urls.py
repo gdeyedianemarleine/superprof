@@ -6,10 +6,12 @@ from django.http import JsonResponse
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from .lessons import *
-from . import pedagogy, privacy
+from . import pedagogy, privacy, recovery, operations
 
 routes = {
     **privacy.ROUTES,
+    **recovery.ROUTES,
+    **operations.ROUTES,
     "auth/challenges": "POST",
     "auth/verify": "POST",
     "auth/demo": "POST",
@@ -60,10 +62,7 @@ def authenticate(r, p, d):
             ),
             d["role"],
         )
-    phone = re.sub(r"[ .-]", "", d["phone"])
-    if len(phone) == 10:
-        phone = "+225" + phone
-    require(re.fullmatch(r"\+2250[157]\d{8}", phone), "Numéro ivoirien invalide.")
+    phone = recovery.normalize(d["phone"])
     key = "otp" + digest(phone)
     if p == "auth/challenges":
         limit("sms" + key, 3, 600)
@@ -92,6 +91,10 @@ def dispatch(r, p, id, s, d):
     def only(role):
         require(s.role == role, "Rôle interdit.", 403)
 
+    if p in operations.ROUTES:
+        return operations.handle(r, p, id, s, d)
+    if p in recovery.ROUTES:
+        return recovery.handle(r, p, id, s, d)
     if p in privacy.ROUTES:
         return privacy.handle(r, p, id, s, d)
     if p in ("auth/logout", "auth/role"):
@@ -364,7 +367,9 @@ def dispatch(r, p, id, s, d):
         )
         o, _ = Offer.objects.select_for_update().get_or_create(
             tutor=a,
-            subject=one(Subject.objects, title=d["subject"], active=True),
+            subject=one(
+                Subject.objects.select_for_update(), title=d["subject"], active=True
+            ),
             grade=clean(d["grade"]),
             area=clean(d["area"]),
             defaults={k: d[k] for k in ["hourly", "travel", "radius", "durations"]},
@@ -605,7 +610,11 @@ def endpoint(p, methods):
                         ex,
                         "message",
                         (
-                            "Ce créneau est déjà pris."
+                            (
+                                "Numéro indisponible."
+                                if p == "me/phone"
+                                else "Ce créneau est déjà pris."
+                            )
                             if status == 409
                             else "Saisie invalide."
                         ),
