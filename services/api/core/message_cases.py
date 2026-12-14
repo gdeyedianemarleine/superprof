@@ -1,9 +1,9 @@
 """Signalement ciblé d’un message entre adultes, distinct du blocage de contact."""
 
-from django.db import transaction
-from django.db.models import Q
+from .ticket_assignment import MESSAGE, assigned, initial_agent, reassign
 from .common import audit, banned, clean, one, require
-from .models import Account, Message, MessageModeration
+from .models import Message, MessageModeration
+from .public_text import display_public
 from .moderation import (
     APPEAL,
     CONFIRMED,
@@ -39,7 +39,7 @@ def thread(booking, actor, instant):
                 version=message.version,
                 mine=mine,
                 hidden=message.hidden,
-                text="" if message.hidden else message.text,
+                text="" if message.hidden else display_public(message.text),
                 read=message.read,
                 created=message.created,
                 moderation=summary(case, author=mine) if case else None,
@@ -56,42 +56,12 @@ def check_thread(booking):
     )
 
 
-def participants(booking):
-    return {booking.tutor_id, booking.quote.parent_id}
-
-
-def staff():
-    return Account.objects.filter(active=True, roles__contains=["support"]).order_by(
-        "pk"
-    )
-
-
-@transaction.atomic
 def assign_pending():
-    """Un signalement sans agent masque immédiatement le contenu, même avant reprise."""
-    waiting = (
-        MessageModeration.objects.filter(state__in=(REPORTED, APPEAL))
-        .filter(
-            Q(agent__isnull=True)
-            | Q(agent__active=False)
-            | ~Q(agent__roles__contains=["support"])
-        )
-        .select_related("message__booking__quote")
-        .select_for_update(of=("self",), skip_locked=True)
-        .order_by("created", "pk")
+    return reassign(
+        MessageModeration.objects.filter(state__in=(REPORTED, APPEAL)),
+        MESSAGE,
+        "Message à examiner",
     )
-    agents = list(staff())
-    count = 0
-    for case in waiting:
-        pair = participants(case.message.booking)
-        agent = next((u for u in agents if u.pk not in pair), None)
-        if agent:
-            case.agent = agent
-            case.version += 1
-            case.save(update_fields=["agent", "version"])
-            audit(None, "Message à examiner", case, agent)
-            count += 1
-    return count
 
 
 def set_hidden(message, hidden):
@@ -119,7 +89,7 @@ def report(identifier, s, data):
         "Message déjà traité.",
         409,
     )
-    agent = staff().exclude(pk__in=participants(booking)).first()
+    agent = initial_agent(booking, message.sender)
     case = MessageModeration.objects.create(
         message=message, agent=agent, reason=clean(data["reason"], 500)
     )
@@ -144,6 +114,7 @@ def appeal(cases, identifier, s, data):
     require(case.state == HIDDEN and not case.appeal, "Réexamen indisponible.", 409)
     case.appeal = clean(data["reason"], 500)
     case.state = APPEAL
+    case.agent = initial_agent(case.message.booking, s.owner)
     case.version += 1
     case.save()
     audit(s.owner, "Réexamen du message demandé", case, case.agent)
@@ -162,11 +133,7 @@ def handle(r, route, identifier, s, data):
     if route.endswith("/appeal"):
         return appeal(cases, identifier, s, data)
     require(s.role == "support", "Rôle interdit.", 403)
-    cases = (
-        cases.filter(agent=s.owner)
-        .exclude(message__booking__tutor=s.owner)
-        .exclude(message__booking__quote__parent=s.owner)
-    )
+    cases = assigned(cases, s.owner, MESSAGE)
     if r.method == "GET":
         # Seul le message en cause est présenté, sans identifiant du fil ni identité.
         return [

@@ -22,6 +22,8 @@ from . import (
     checkout,
     profiles,
     message_cases,
+    finance,
+    admin_dashboard,
 )
 
 routes = {
@@ -45,6 +47,9 @@ routes = {
     "addresses/<uuid:id>": "DELETE",
     **applications.ROUTES,
     **message_cases.ROUTES,
+    **finance.ROUTES,
+    **admin_dashboard.ROUTES,
+    "bookings/<uuid:id>/contact": "GET",
     **profiles.ROUTES,
     "documents": "POST",
     "documents/<uuid:id>": "GET",
@@ -68,6 +73,7 @@ routes = {
 
 
 def login(a, role, sms_verified=False):
+    a = Account.objects.select_for_update().get(pk=a.pk)
     require(a.active and role in a.roles, "Accès refusé.", 403)
     token = secrets.token_urlsafe(32)
     Session.objects.create(
@@ -98,6 +104,17 @@ def authenticate(r, p, d):
     limit("try" + key, 5, 300)
     verified = sms.verify(key, d["code"])
     role = d["role"]
+    if role in ("admin", "support", "verifier"):
+        require(verified and sms.gateway_configured(), "Accès interne refusé.", 403)
+        staff = Account.objects.filter(
+            phone=phone, active=True, fixture=False, roles__contains=[role]
+        ).first()
+        require(
+            staff and set(staff.roles) <= {"admin", "support", "verifier"},
+            "Accès interne refusé.",
+            403,
+        )
+        return login(staff, role, sms_verified=True)
     require(role in ["parent", "teacher"])
     a, _ = Account.objects.get_or_create(
         phone=phone, defaults=dict(name="Mon compte", roles=[role])
@@ -122,6 +139,10 @@ def dispatch(r, p, id, s, d):
         from .education_data import overview
 
         return overview()
+    if p in admin_dashboard.ROUTES:
+        return admin_dashboard.handle(r, p, id, s, d)
+    if p in finance.ROUTES:
+        return finance.handle(r, p, id, s, d)
     if p in message_cases.ROUTES:
         return message_cases.handle(r, p, id, s, d)
     if p in profiles.ROUTES:
@@ -140,7 +161,9 @@ def dispatch(r, p, id, s, d):
         return privacy.handle(r, p, id, s, d)
     if p in ("auth/logout", "auth/role"):
         s.delete()
-        return login(a, d["role"]) if p == "auth/role" else {}
+        return (
+            login(a, d["role"], sms_verified=s.sms_verified) if p == "auth/role" else {}
+        )
     if p == "me":
         return dict(
             session_id=str(s.pk),
@@ -289,7 +312,12 @@ def dispatch(r, p, id, s, d):
         return {}
     if p.startswith("documents/"):
         only("verifier")
-        doc = one(Document.objects.exclude(owner=a), pk=id, owner__reviewer=a)
+        doc = one(
+            Document.objects.exclude(owner=a),
+            pk=id,
+            owner__reviewer=a,
+            owner__fixture=a.fixture,
+        )
         require(
             verification.latest(doc.owner).filter(kind=doc.kind).first().pk == doc.pk,
             "Pièce remplacée, actualisez le dossier.",
@@ -303,7 +331,12 @@ def dispatch(r, p, id, s, d):
     if p.startswith("admin/tickets"):
         only("support")
         qs = (
-            Ticket.objects.filter(agent=a)
+            Ticket.objects.filter(
+                agent=a,
+                author__fixture=a.fixture,
+                booking__tutor__fixture=a.fixture,
+                booking__quote__parent__fixture=a.fixture,
+            )
             .exclude(author=a)
             .exclude(booking__tutor=a)
             .exclude(booking__quote__parent=a)
@@ -437,6 +470,7 @@ def dispatch(r, p, id, s, d):
                 durations__contains=[f["duration"]],
                 tutor__active=True,
                 tutor__approved=True,
+                tutor__fixture=a.fixture,
             ).exists(),
             "Cette matière n’est pas proposée pour cette classe et cette durée. Modifiez votre sélection.",
         )
@@ -503,6 +537,8 @@ def dispatch(r, p, id, s, d):
     if p.endswith("/actions") and d.get("action") == "block":
         lock_pair_bookings(s, id)
     b = one(visible(s).select_for_update(of=("self",)), pk=id)
+    if p.endswith("contact"):
+        return teacher_contact(s, b)
     if p.endswith("meeting"):
         return meeting(s, b)
     if p.endswith("messages"):
@@ -532,6 +568,14 @@ def process(r, p, id):
     )
     require(not (s and settings.EXTERNAL and s.owner.fixture), "Reconnectez-vous.", 401)
     require(s and s.role in s.owner.roles, "Reconnectez-vous.", 401)
+    if s.role in ("admin", "support", "verifier") and not s.owner.fixture:
+        require(
+            s.sms_verified
+            and sms.gateway_configured()
+            and set(s.owner.roles) <= {"admin", "support", "verifier"},
+            "Accès interne refusé.",
+            403,
+        )
     require(
         r.headers.get("X-Minprof-Session", str(s.pk)) == str(s.pk),
         "Session modifiée, reconnectez-vous.",

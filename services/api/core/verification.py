@@ -2,6 +2,8 @@
 
 from .common import audit, clean, one, require
 from .models import Account, Document, Event, Presence
+from .applications import LIMITS
+from .public_text import clean_public
 
 
 def latest(owner):
@@ -14,7 +16,7 @@ def latest(owner):
 
 def review(actor, identifier, data):
     assigned = Account.objects.filter(
-        reviewer=actor, roles__contains=["teacher"]
+        reviewer=actor, roles__contains=["teacher"], fixture=actor.fixture
     ).exclude(pk=actor.pk)
     if identifier is None:
         # Une seule requête de métadonnées, sans charger les PDF.
@@ -47,6 +49,9 @@ def review(actor, identifier, data):
     )
     reason = clean(data.get("reason"), 400)
     if data["approve"]:
+        # Les dossiers transmis avant le contrôle des coordonnées restent à vérifier.
+        for field, limit in LIMITS.items():
+            clean_public(getattr(owner, field), limit)
         docs = {doc.kind: doc for doc in latest(owner)}
         checks = data.get("checks")
         require(
@@ -87,3 +92,46 @@ def review(actor, identifier, data):
         owner,
     )
     return {}
+
+
+def reassign_pending():
+    """Reprendre les dossiers en attente lorsque le vérificateur perd ses droits."""
+    from django.db.models import Q, F
+    from django.db import transaction
+
+    with transaction.atomic():
+        rows = (
+            Account.objects.select_for_update(of=("self",), skip_locked=True)
+            .filter(
+                active=True,
+                approved=False,
+                roles__contains=["teacher"],
+                reason__in=["En vérification", "Nouvelle pièce en vérification"],
+            )
+            .filter(
+                Q(reviewer__isnull=True)
+                | Q(reviewer__active=False)
+                | ~Q(reviewer__roles__contains=["verifier"])
+                | ~Q(reviewer__fixture=F("fixture"))
+                | Q(reviewer_id=F("pk"))
+            )
+            .order_by("pk")
+        )
+        for owner in rows:
+            reviewer = (
+                Account.objects.filter(
+                    active=True,
+                    fixture=owner.fixture,
+                    roles__contains=["verifier"],
+                    roles__contained_by=["admin", "verifier", "support"],
+                )
+                .exclude(pk=owner.pk)
+                .order_by("id")
+                .first()
+            )
+            if reviewer is None and owner.reviewer_id is None:
+                continue
+            owner.reviewer = reviewer
+            owner.version += 1
+            owner.save(update_fields=["version", "reviewer"])
+            audit(None, "Dossier en attente de vérification", owner, reviewer)

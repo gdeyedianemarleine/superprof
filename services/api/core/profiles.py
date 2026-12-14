@@ -5,6 +5,7 @@ from django.db import transaction
 
 from .common import clean, date, limit, mins, now, one, require
 from .models import Offer, Subject
+from .public_text import clean_public, has_contact
 
 ROUTES = {"searches/<uuid:id>/profile": "GET", "me/offers/preview": "POST"}
 AREAS = ("Cocody", "Angré")
@@ -22,7 +23,7 @@ BADGES = (
 
 def public_name(value):
     parts = value.split()
-    if not parts or not parts[0][0].isalpha():
+    if not parts or not parts[0][0].isalpha() or has_contact(value):
         return "Répétiteur"
     first = parts[0]
     if not all(c.isalpha() or c in "-’'." for c in first):
@@ -57,7 +58,7 @@ def validated_offer(owner, data, *, write):
     )
     area = clean(data["area"])
     require(area in AREAS, "Secteur indisponible. Choisissez Cocody ou Angré.")
-    grade = clean(data["grade"], 20)
+    grade = clean_public(data["grade"], 20)
     durations = data["durations"]
     version = data.get("version", 1)
     active = data.get("active", True)
@@ -141,7 +142,9 @@ def handle(r, route, identifier, s, data):
         .defer("tutor__phone", "tutor__calendar", "tutor__reason")
         .order_by("subject__title", "grade", "area", "pk")
     )
-    offers = [dict(id=str(o.pk), **details(o)) for o in catalog]
+    offers = [
+        dict(id=str(o.pk), **details(o)) for o in catalog if not has_contact(o.grade)
+    ]
     require(any(o["id"] == offer_id for o in offers), "Offre indisponible.", 404)
     badges = (
         [

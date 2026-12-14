@@ -126,7 +126,9 @@ class ReviewTests(TransactionTestCase):
                 "appeal",
             },
         )
-        agent = Account.objects.create(phone="+2250100000899", roles=["support"])
+        agent = Account.objects.create(
+            fixture=True, phone="+2250100000899", roles=["support"]
+        )
         ReviewModeration.objects.update(agent=agent)
         self.assertEqual(tests.api(self.support, "admin/reviews"), [])
         self.decide(True, status=404)
@@ -153,6 +155,8 @@ class ReviewTests(TransactionTestCase):
         self.decide(True)
         Account.objects.filter(roles=["support"]).update(active=False)
         tests.api(self.p, self.appeal_path, dict(version=2, reason="À vérifier"))
-        next_agent = Account.objects.create(phone="+2250100000098", roles=["support"])
+        next_agent = Account.objects.create(
+            fixture=True, phone="+2250100000098", roles=["support"]
+        )
         self.assertEqual(assign_pending(), 1)
         self.assertEqual(ReviewModeration.objects.get().agent_id, next_agent.pk)

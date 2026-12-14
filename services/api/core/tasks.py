@@ -1,4 +1,5 @@
 from .ticket_assignment import assign_tickets
+from . import privacy, verification
 from . import message_cases
 from .moderation import assign_pending
 from .pedagogy import LABEL as FOLLOWUP_LABEL
@@ -56,6 +57,8 @@ def cleanup():
     assign_pending()
     message_cases.assign_pending()
     assign_tickets()
+    privacy.assign_pending()
+    verification.reassign_pending()
 
 
 @app.task

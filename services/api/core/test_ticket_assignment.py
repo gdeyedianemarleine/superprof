@@ -41,7 +41,9 @@ class TicketAssignment(TransactionTestCase):
         self.assertEqual(event.action, "Dossier à examiner")
 
     def test_reassign_inactive_and_wrong_role_only(self):
-        replacement = Account.objects.create(phone="000000000000", roles=["support"])
+        replacement = Account.objects.create(
+            fixture=True, phone="000000000000", roles=["support"]
+        )
         for state, agent in (
             ("Décision", self.support),
             (

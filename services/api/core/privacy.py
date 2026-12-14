@@ -1,6 +1,7 @@
 """Demandes d’exercice des droits et sessions de l’utilisateur connecté."""
 
 from . import sms
+from .ticket_assignment import assigned, reassign, staff
 
 from .models import Account, PrivacyRequest, Session
 from .common import audit, clean, digest, limit, now, one, require
@@ -18,6 +19,14 @@ ROUTES = {
     "admin/privacy": "GET",
     "admin/privacy/<uuid:id>": "POST",
 }
+
+
+def assign_pending():
+    return reassign(
+        PrivacyRequest.objects.filter(state__in=["Reçue", "En cours"]),
+        ("owner",),
+        "Demande de confidentialité",
+    )
 
 
 def handle(r, route, identifier, s, data):
@@ -42,7 +51,9 @@ def handle(r, route, identifier, s, data):
         return {}
     if route.startswith("admin/"):
         require(s.role == "support", "Rôle interdit.", 403)
-        cases = PrivacyRequest.objects.filter(agent=owner).order_by("-created")
+        cases = assigned(PrivacyRequest.objects.all(), owner, ("owner",)).order_by(
+            "-created"
+        )
         if r.method == "GET":
             return list(
                 cases.values("id", "kind", "created", "state", "version", "decision")
@@ -83,12 +94,7 @@ def handle(r, route, identifier, s, data):
         kind=kind, state__in=["Reçue", "En cours"]
     ).first()
     if not case:
-        agent = (
-            Account.objects.filter(active=True, roles__contains=["support"])
-            .exclude(pk=owner.pk)
-            .first()
-        )
-        require(agent is not None, "Assistance indisponible. Réessayez plus tard.", 503)
+        agent = staff(owner.fixture).exclude(pk=owner.pk).first()
         case = PrivacyRequest.objects.create(owner=owner, agent=agent, kind=kind)
         audit(owner, "Demande de confidentialité", case, agent)
     return dict(id=case.pk, state=case.state)

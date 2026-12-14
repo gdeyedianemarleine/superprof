@@ -2,6 +2,7 @@
 
 from .common import audit, one, open_box, require, seal
 from .models import Account, ApplicationDraft, Presence
+from .public_text import clean_public
 
 ROUTES = {"me/application-draft": "GET PUT", "tutors/applications": "POST"}
 LIMITS = {"name": 40, "bio": 500, "language": 100}
@@ -20,6 +21,7 @@ def fields(data, final):
         result[key] = value.strip()
         if final:
             require(result[key], "Complétez les trois rubriques avant transmission.")
+            result[key] = clean_public(result[key], limit)
     return result
 
 
@@ -64,7 +66,9 @@ def handle(r, route, identifier, s, data):
         409,
     )
     reviewer = (
-        Account.objects.filter(roles__contains=["verifier"], active=True)
+        Account.objects.filter(
+            roles__contains=["verifier"], active=True, fixture=owner.fixture
+        )
         .exclude(pk=owner.pk)
         .first()
     )

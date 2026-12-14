@@ -131,6 +131,7 @@ class Quote(Entity):
 
 
 class Booking(Entity):
+    online_request = m.CharField(max_length=12,default="")
     quote = m.OneToOneField(Quote, on_delete=m.PROTECT)
     tutor = ref(Account)
     child = ref(Child)

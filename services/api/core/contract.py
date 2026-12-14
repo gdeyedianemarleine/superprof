@@ -65,6 +65,9 @@ def action_schema():
             *(action(name) for name in ("depart", "arrive", "pin", "paid", "received")),
             action("accept", arrivalConfirmed=dict(BOOL, enum=[True])),
             action("counter", start=STAMP),
+            action("online_request"),
+            action("online_withdraw"),
+            action("online_reply", interested=BOOL),
             action(
                 "refuse", reason=dict(TEXT, enum=["Indisponible", "Trajet impossible"])
             ),
@@ -143,6 +146,33 @@ RADIUS = {"type": "integer", "enum": [2000, 5000, 10000]}
 PRICES = many(obj(dict(duration=VERSION, total=NUMBER)))
 
 
+FINANCE_STATUSES = [
+    "due",
+    "declared",
+    "confirmed",
+    "jeko",
+    "disputed",
+    "pending",
+    "review",
+]
+ADMIN_ROLES = ["parent", "teacher", "support", "verifier"]
+ACCOUNT_FIELDS = dict(version=VERSION, reason=dict(TEXT, minLength=10, maxLength=300))
+ADMIN_FILTERS = {
+    "admin/accounts": dict(
+        page=VERSION,
+        role=dict(TEXT, enum=ADMIN_ROLES),
+        q=dict(TEXT, minLength=4, maxLength=36),
+        status=dict(TEXT, enum=["active", "suspended"]),
+    ),
+    "admin/finance": dict(
+        page=VERSION,
+        start=dict(TEXT, format="date"),
+        end=dict(TEXT, format="date"),
+        status=dict(TEXT, enum=FINANCE_STATUSES),
+    ),
+}
+
+
 def schemas():
     booking = obj(
         dict(
@@ -154,6 +184,13 @@ def schemas():
             nickname=TEXT,
             grade=TEXT,
             tutor=TEXT,
+            mode=dict(TEXT, enum=["home"]),
+            can_contact=BOOL,
+            can_request_online=BOOL,
+            can_reply_online=BOOL,
+            online_request=dict(
+                TEXT, enum=["", "requested", "withdrawn", "interested", "declined"]
+            ),
             area=TEXT,
             subject=TEXT,
             price=ref("Price"),
@@ -308,8 +345,94 @@ def schemas():
         ),
         "EmailRequest": obj(dict(email=dict(TEXT, format="email", maxLength=254))),
         "EmailProof": obj(dict(id=UUID, code=CODE)),
+        "AccountRow": obj(
+            dict(
+                id=UUID,
+                version=VERSION,
+                active=BOOL,
+                approved=BOOL,
+                roles=many(TEXT),
+                fixture=BOOL,
+                sessions=NUMBER,
+            )
+        ),
+        "AccountAction": {
+            "oneOf": [
+                dict(
+                    obj(
+                        dict(
+                            **ACCOUNT_FIELDS,
+                            action=dict(TEXT, enum=["suspend", "reactivate", "revoke"])
+                        )
+                    ),
+                    additionalProperties=False,
+                ),
+                dict(
+                    obj(
+                        dict(
+                            **ACCOUNT_FIELDS,
+                            action=dict(TEXT, enum=["grant", "remove"]),
+                            role=dict(TEXT, enum=["support", "verifier"])
+                        )
+                    ),
+                    additionalProperties=False,
+                ),
+            ]
+        },
+        "FinanceOverview": obj(
+            dict(
+                start=dict(TEXT, format="date"),
+                end=dict(TEXT, format="date"),
+                currency=dict(TEXT, enum=["XOF"]),
+                fixture=BOOL,
+                overview=obj(
+                    {
+                        field: NUMBER
+                        for field in (
+                            "parents",
+                            "teachers",
+                            "approved",
+                            "requests",
+                            "completed",
+                            "cancelled",
+                            "expired",
+                            "open_tickets",
+                            "unassigned",
+                            "privacy",
+                            "applications",
+                            "moderation",
+                        )
+                    }
+                ),
+                totals=obj(
+                    {
+                        field: obj(dict(count=NUMBER, amount=NUMBER))
+                        for field in FINANCE_STATUSES
+                    }
+                ),
+                page=VERSION,
+                pages=VERSION,
+                count=NUMBER,
+                items=many(
+                    obj(
+                        dict(
+                            ref=TEXT,
+                            date=dict(TEXT, format="date"),
+                            amount=NUMBER,
+                            status=dict(TEXT, enum=FINANCE_STATUSES),
+                        )
+                    )
+                ),
+            )
+        ),
         "PhoneLogin": obj(
-            dict(phone=TEXT, code=CODE, role=dict(TEXT, enum=["parent", "teacher"]))
+            dict(
+                phone=TEXT,
+                code=CODE,
+                role=dict(
+                    TEXT, enum=["parent", "teacher", "admin", "support", "verifier"]
+                ),
+            )
         ),
         "CheckoutRequest": dict(
             obj(
@@ -408,6 +531,30 @@ SMS_RESPONSE = {
     "oneOf": [obj(dict(localCode=CODE)), obj(dict(delivery=dict(TEXT, enum=["sms"])))]
 }
 OPERATIONS = {
+    ("bookings/{id}/contact", "get"): (
+        "Coordonnées du répétiteur réservées au parent pendant un engagement confirmé",
+        None,
+        obj(dict(name=TEXT, phone=TEXT)),
+    ),
+    ("admin/accounts", "get"): (
+        "Filtrer les comptes par référence et droits",
+        None,
+        obj(
+            dict(
+                page=VERSION, pages=VERSION, total=NUMBER, items=many(ref("AccountRow"))
+            )
+        ),
+    ),
+    ("admin/accounts/{id}/actions", "post"): (
+        "Gérer les accès et révoquer les sessions",
+        "AccountAction",
+        ref("AccountRow"),
+    ),
+    ("admin/finance", "get"): (
+        "Synthèse et règlements en francs CFA par période",
+        None,
+        ref("FinanceOverview"),
+    ),
     ("auth/challenges", "post"): (
         "Demander un code par téléphone",
         "PhoneTarget",
@@ -787,6 +934,8 @@ def enrich(schema: dict) -> dict:
                 op["parameters"].append(
                     {"in": "query", "name": "offer", "required": True, "schema": UUID}
                 )
+            for key, kind in ADMIN_FILTERS.get(route, {}).items():
+                op["parameters"].append({"in": "query", "name": key, "schema": kind})
             if route == "admin/audit":
                 for key, kind in (
                     ("date", dict(TEXT, format="date")),

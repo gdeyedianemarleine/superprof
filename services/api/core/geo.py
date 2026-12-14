@@ -4,6 +4,7 @@ from django.db.models import BigIntegerField, F, Count, Window
 from django.db.models.functions import Cast, RowNumber
 from .common import *
 from .profiles import public_name
+from .public_text import display_public, has_contact
 
 BANDS = ["Moins de 1 km", "1 à 2 km", "2 à 5 km", "5 à 10 km", "10 km ou plus"]
 
@@ -81,6 +82,7 @@ def candidates(a, h, f, start, t, skip=None, *, page_size=None, offer_id=None):
             grade=f["grade"],
             area=h.area,
             tutor__approved=True,
+            tutor__fixture=a.fixture,
             tutor__active=True,
             durations__contains=[duration],
         )
@@ -143,6 +145,10 @@ def candidates(a, h, f, start, t, skip=None, *, page_size=None, offer_id=None):
         "tutor__language",
     )
     for o in offers.order_by(*order).iterator(chunk_size=32):
+        if has_contact(o.grade) or (
+            f.get("language") and has_contact(o.tutor.language)
+        ):
+            continue
         price = cost(o, duration)
         if not available(o.tutor, start, start + mins(duration), t if live else None):
             continue
@@ -150,8 +156,8 @@ def candidates(a, h, f, start, t, skip=None, *, page_size=None, offer_id=None):
             id=str(o.id),
             tutor=str(o.tutor_id),
             name=public_name(o.tutor.name),
-            bio=o.tutor.bio,
-            language=o.tutor.language,
+            bio=display_public(o.tutor.bio),
+            language=display_public(o.tutor.language),
             area=h.area,
             subject=o.subject.title,
             grade=o.grade,
@@ -243,7 +249,7 @@ def snapshot(s, *, renew=True):
     ):
         item = profiles[str(uid)]
         item["count"] = count
-        item["reviews"].append(dict(rating=rating, review=text))
+        item["reviews"].append(dict(rating=rating, review=display_public(text)))
     zones = group_zones(items, s.home.area)
     return dict(
         type="search.snapshot",

@@ -1,4 +1,4 @@
-"""Affecter les dossiers à une assistance extérieure à la séance."""
+"""Affecter les dossiers à une assistance extérieure et du même environnement."""
 
 from django.db import transaction
 from django.db.models import F, Q
@@ -6,51 +6,94 @@ from django.db.models import F, Q
 from .common import audit
 from .models import Account, Ticket
 
+INTERNAL_ROLES = ["support", "admin", "verifier"]
+BOOKING = ("booking__tutor", "booking__quote__parent")
+MESSAGE = (
+    "message__sender",
+    "message__booking__tutor",
+    "message__booking__quote__parent",
+)
 
-def staff():
-    return Account.objects.filter(active=True, roles__contains=["support"]).order_by(
-        "pk"
+
+def staff(fixture):
+    accounts = Account.objects.filter(
+        active=True, fixture=fixture, roles__contains=["support"]
     )
-
-
-def excluded(booking, author_id):
-    return {author_id, booking.tutor_id, booking.quote.parent_id}
+    if not fixture:
+        accounts = accounts.filter(roles__contained_by=INTERNAL_ROLES)
+    return accounts.order_by("pk")
 
 
 def initial_agent(booking, author):
-    return staff().exclude(pk__in=excluded(booking, author.pk)).first()
+    if not (booking.tutor.fixture == booking.quote.parent.fixture == author.fixture):
+        return None
+    return (
+        staff(author.fixture)
+        .exclude(pk__in=[author.pk, booking.tutor_id, booking.quote.parent_id])
+        .first()
+    )
+
+
+def assigned(cases, agent, participants):
+    scoped = cases.filter(agent=agent)
+    for role in participants:
+        scoped = scoped.filter(**{role + "__fixture": agent.fixture}).exclude(
+            **{role: agent}
+        )
+    return scoped
 
 
 @transaction.atomic
-def assign_tickets():
-    waiting = (
-        Ticket.objects.exclude(state="Clôturé")
-        .filter(
-            Q(agent__isnull=True)
-            | Q(agent__active=False)
-            | ~Q(agent__roles__contains=["support"])
-            | Q(agent_id=F("booking__tutor_id"))
-            | Q(agent_id=F("booking__quote__parent_id"))
-            | Q(agent_id=F("author_id"))
+def reassign(cases, participants, label):
+    """Réparer les affectations anciennes, y compris lorsque personne n’est disponible."""
+    invalid = (
+        Q(agent__isnull=True)
+        | Q(agent__active=False)
+        | ~Q(agent__roles__contains=["support"])
+        | (Q(agent__fixture=False) & ~Q(agent__roles__contained_by=INTERNAL_ROLES))
+    )
+    fields = []
+    for role in participants:
+        invalid |= Q(agent_id=F(role + "_id")) | ~Q(
+            agent__fixture=F(role + "__fixture")
         )
-        .select_related("booking__quote")
+        fields.extend([role + "_id", role + "__fixture"])
+    waiting = (
+        cases.filter(invalid)
         .select_for_update(of=("self",), skip_locked=True)
         .order_by("created", "pk")
+        .values_list("pk", "agent_id", *fields)
     )
-    # Au plus trois comptes exclus par dossier.
-    agents = list(staff()[:4])
+    pools = {}
     count = 0
-    for ticket in waiting:
-        conflicts = excluded(ticket.booking, ticket.author_id)
-        agent = next((user for user in agents if user.pk not in conflicts), None)
-        if not agent and not ticket.agent_id:
+    for pk, previous, *values in waiting:
+        conflicts = set(values[::2])
+        scopes = set(values[1::2])
+        agent = None
+        if len(scopes) == 1:
+            scope = scopes.pop()
+            if scope not in pools:
+                pools[scope] = list(staff(scope)[: len(participants) + 1])
+            agent = next(
+                (user for user in pools[scope] if user.pk not in conflicts), None
+            )
+        if not agent and not previous:
             continue
-        ticket.agent = agent
-        ticket.version += 1
-        ticket.save(update_fields=["agent", "version"])
+        cases.model.objects.filter(pk=pk).update(agent=agent, version=F("version") + 1)
+        audit(
+            None,
+            label if agent else "Dossier en attente d’affectation",
+            cases.model(pk=pk),
+            agent,
+        )
         if agent:
             count += 1
-            audit(None, "Dossier à examiner", ticket, agent)
-        else:
-            audit(None, "Dossier en attente d’affectation", ticket)
     return count
+
+
+def assign_tickets():
+    return reassign(
+        Ticket.objects.exclude(state="Clôturé"),
+        BOOKING + ("author",),
+        "Dossier à examiner",
+    )

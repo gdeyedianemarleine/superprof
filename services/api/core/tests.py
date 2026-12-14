@@ -326,6 +326,8 @@ class Pilot(TransactionTestCase):
             cache.delete(prefix + digest(phone))
         code = api(c, "auth/challenges", {"phone": phone})["localCode"]
         api(c, "auth/verify", dict(phone=phone, code=code, role="teacher"))
+        # Les vérificateurs de démonstration ne peuvent traiter qu’un dossier fictif.
+        Account.objects.filter(phone=phone).update(fixture=True)
         api(
             c,
             "tutors/applications",

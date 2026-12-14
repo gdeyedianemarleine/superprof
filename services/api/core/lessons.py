@@ -1,5 +1,6 @@
 from .ticket_assignment import initial_agent
 from .profiles import public_name
+from .public_text import clean_public, display_public
 from .geo import *
 from . import pedagogy, moderation
 
@@ -55,9 +56,9 @@ def book(a, d):
 def visible(s):
     q = Booking.objects.all()
     if s.role == "parent":
-        return q.filter(quote__parent=s.owner)
+        return q.filter(quote__parent=s.owner, tutor__fixture=s.owner.fixture)
     if s.role == "teacher":
-        return q.filter(tutor=s.owner)
+        return q.filter(tutor=s.owner, quote__parent__fixture=s.owner.fixture)
     return q.none()
 
 
@@ -78,9 +79,47 @@ def absence_summary(b, role):
     )
 
 
+def contact_allowed(b, t, blocked):
+    return (
+        b.state in BEFORE + [RUN]
+        and not blocked
+        and not b.closed
+        and b.tutor.approved
+        and b.tutor.active
+        and b.quote.parent.active
+        and b.tutor.fixture == b.quote.parent.fixture
+        and t < b.start + mins(b.quote.price["duration"])
+    )
+
+
+def teacher_contact(s, b):
+    require(
+        s.role == "parent" and s.owner_id == b.quote.parent_id,
+        "Accès réservé au parent.",
+        403,
+    )
+    require(
+        contact_allowed(b, now(), banned(b.tutor, b.quote.parent)),
+        "Coordonnées indisponibles pour cette séance.",
+        403,
+    )
+    require(
+        Session.objects.filter(
+            pk=s.pk, owner_id=b.quote.parent_id, expires__gt=now()
+        ).exists(),
+        "Reconnectez-vous.",
+        401,
+    )
+    audit(s.owner, "Consultation des coordonnées", b)
+    return dict(name=b.tutor.name, phone=b.tutor.phone)
+
+
 def summary(b, role="teacher"):
     parent = role == "parent"
     blocked = banned(b.tutor, b.quote.parent)
+    t = now()
+    contact = contact_allowed(b, t, blocked)
+    upcoming = contact and b.state == OK and t < b.start
     show_name = parent or (not blocked and b.state in BEFORE + [RUN, CHECK, DONE])
     tickets = b.ticket_set.filter(author_id=b.quote.parent_id if parent else b.tutor_id)
     learning = pedagogy.learning_summary(b, parent=parent)
@@ -96,12 +135,19 @@ def summary(b, role="teacher"):
         )
     return dict(
         id=b.pk,
+        mode="home",
+        can_contact=parent and contact,
+        online_request=b.online_request if not blocked else "",
+        can_request_online=parent and upcoming and not b.online_request,
+        can_reply_online=not parent and upcoming and b.online_request == "requested",
         child=b.child_id if parent else None,
         blocked=blocked,
         nickname=(
-            b.child.nickname if show_name else f"Élève · {b.quote.filters['grade']}"
+            b.child.nickname
+            if show_name
+            else f"Élève · {display_public(b.quote.filters['grade'])}"
         ),
-        grade=b.quote.filters["grade"],
+        grade=display_public(b.quote.filters["grade"]),
         **learning,
         tutor=public_name(b.tutor.name),
         area=b.quote.home.area,
@@ -239,7 +285,19 @@ def command(s, b, d):
             409,
         )
 
-    if x == "accept":
+    if x in ("online_request", "online_withdraw", "online_reply"):
+        allowed(b.state == OK and t < b.start and contact_allowed(b, t, False))
+        if x == "online_request":
+            allowed(parent and not b.online_request)
+            b.online_request = "requested"
+        elif x == "online_withdraw":
+            allowed(parent and b.online_request in ("requested", "interested"))
+            b.online_request = "withdrawn"
+        else:
+            allowed(not parent and b.online_request == "requested")
+            require(type(d.get("interested")) is bool, "Réponse explicite requise.")
+            b.online_request = "interested" if d["interested"] else "declined"
+    elif x == "accept":
         allowed((parent and b.state == ALT) or (not parent and b.state == WAIT))
         require(d.get("arrivalConfirmed") is True, "Confirmez l’heure d’arrivée.")
         # La vue détient déjà le verrou de la séance dans transaction.atomic.
@@ -369,7 +427,7 @@ def command(s, b, d):
         allowed(parent and b.state == DONE and not b.rating)
         require(type(d["rating"]) is int and d["rating"] in range(1, 6))
         b.rating = d["rating"]
-        b.review = clean(d["text"], 400)
+        b.review = clean_public(d["text"], 400)
     elif x == "dispute":
         issue(b, a, d["reason"])
     elif x == "absence":
@@ -391,7 +449,7 @@ def command(s, b, d):
         audit(a, "Réponse à une absence", ticket, ticket.agent)
     elif x == "message":
         allowed(not b.closed or t < b.closed + mins(90 * 1440))
-        Message.objects.create(booking=b, sender=a, text=clean(d["text"], 1500))
+        Message.objects.create(booking=b, sender=a, text=clean_public(d["text"], 1500))
     else:
         raise Failure("Action inconnue.", 422)
     b.version += 1
@@ -409,6 +467,10 @@ def meeting(s, b):
     require(
         s.role == "teacher"
         and b.state in BEFORE + [RUN]
+        and b.tutor.active
+        and b.tutor.approved
+        and b.quote.parent.active
+        and b.tutor.fixture == b.quote.parent.fixture
         and not banned(b.tutor, b.quote.parent)
         and b.start - mins(60) <= now() < b.start + mins(b.quote.price["duration"]),
         "Adresse indisponible hors rendez-vous.",

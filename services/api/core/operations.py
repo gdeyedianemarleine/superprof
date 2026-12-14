@@ -18,6 +18,13 @@ ROLES = {"admin": "Administration", "verifier": "Vérification", "support": "Ass
 # Ne jamais transmettre Event.action tel quel. Le journal contient aussi des
 # références internes, des commandes de réservation et des notifications.
 OPERATIONS = {
+    "Compte suspendu": "Compte suspendu",
+    "Compte réactivé": "Compte réactivé",
+    "Sessions révoquées": "Sessions révoquées",
+    "Rôle support attribué": "Accès assistance accordé",
+    "Rôle support retiré": "Accès assistance retiré",
+    "Rôle verifier attribué": "Accès vérification accordé",
+    "Rôle verifier retiré": "Accès vérification retiré",
     "Message masqué": "Message masqué",
     "Message rétabli": "Message rétabli",
     "Masquage de message confirmé": "Masquage de message confirmé",
@@ -42,7 +49,7 @@ OPERATIONS = {
 PAGE_SIZE = 100
 
 
-def journal(params):
+def journal(params, fixture):
     require(set(params) <= {"date", "agent", "operation"}, "Filtre inconnu.")
     staff = (
         Account.objects.filter(
@@ -50,6 +57,7 @@ def journal(params):
             | Q(roles__contains=["support"])
             | Q(roles__contains=["verifier"])
         )
+        .filter(fixture=fixture)
         .values_list("id", "roles")
         .order_by("id")
     )
@@ -100,7 +108,7 @@ def journal(params):
 def handle(r, route, identifier, s, data):
     require(s.role == "admin", "Rôle interdit.", 403)
     if route == "admin/audit":
-        return journal(r.query_params)
+        return journal(r.query_params, s.owner.fixture)
     if r.method == "GET":
         return list(Subject.objects.order_by("title").values(*FIELDS))
     require(type(data.get("active")) is bool and type(data.get("version")) is int)

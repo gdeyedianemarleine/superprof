@@ -127,7 +127,9 @@ class MessageCasesTests(TransactionTestCase):
 
     def test_only_assigned_agent(self):
         self.report()
-        other = Account.objects.create(roles=["support"], phone="+2250100000059")
+        other = Account.objects.create(
+            fixture=True, roles=["support"], phone="+2250100000059"
+        )
         MessageModeration.objects.update(agent=other)
         self.assertEqual(tests.api(self.support, "admin/messages"), [])
         self.decide(False, status=404)
