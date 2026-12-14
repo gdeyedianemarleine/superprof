@@ -26,6 +26,9 @@ from . import (
     admin_dashboard,
     favorites,
     coverage,
+    waitlist,
+    materials,
+    reconciliation,
 )
 
 routes = {
@@ -53,6 +56,9 @@ routes = {
     **admin_dashboard.ROUTES,
     **favorites.ROUTES,
     **coverage.ROUTES,
+    **waitlist.ROUTES,
+    **materials.ROUTES,
+    **reconciliation.ROUTES,
     "bookings/<uuid:id>/weekly": "GET POST",
     "bookings/<uuid:id>/reschedule": "POST",
     "bookings/<uuid:id>/assessment": "GET POST",
@@ -148,6 +154,12 @@ def dispatch(r, p, id, s, d):
         return overview()
     if p in favorites.ROUTES:
         return favorites.handle(r, p, id, s, d)
+    if p in reconciliation.ROUTES:
+        return reconciliation.handle(r, p, id, s, d)
+    if p in materials.ROUTES:
+        return materials.handle(r, p, id, s, d)
+    if p in waitlist.ROUTES:
+        return waitlist.handle(r, p, id, s, d)
     if p in coverage.ROUTES:
         return coverage.handle(r, p, id, s, d)
     if p in admin_dashboard.ROUTES:
@@ -300,6 +312,7 @@ def dispatch(r, p, id, s, d):
         h.archived = True
         h.save()
         h.search_set.all().delete()
+        h.waitentry_set.all().delete()
         return {}
     if p == "documents":
         only("teacher")
@@ -532,7 +545,7 @@ def dispatch(r, p, id, s, d):
         if get:
             return [
                 summary(b, s.role)
-                for b in visible(s)
+                for b in finance.classified(visible(s), s.owner.fixture)
                 .select_related(
                     "quote__home",
                     "child",
@@ -635,6 +648,7 @@ def endpoint(p, methods):
             )
             if (
                 isinstance(result, dict)
+                and p in ("auth/verify", "auth/demo", "auth/role")
                 and "token" in result
                 and r.headers.get("X-Mobile") != "1"
             ):

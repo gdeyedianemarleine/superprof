@@ -109,7 +109,7 @@ def overview(bookings, fixture, start, stop):
     return result
 
 
-def ledger(bookings, fixture, start, stop):
+def classified(bookings, fixture):
     # Une mise en sécurité peut remplacer l’état et la date de clôture d’un cours
     # déjà terminé. Conserver alors la date du bilan validé dans le journal.
     finished = Event.objects.filter(
@@ -120,14 +120,12 @@ def ledger(bookings, fixture, start, stop):
     ).exclude(state="Clôturé")
     normal = Q(checkout__isnull=True) | Q(checkout__state__in=["error", "cancelled"])
     return (
-        bookings.filter(state__in=["Terminée", "En revue", "Clôturée par assistance"])
-        .annotate(
+        bookings.annotate(
             finished=Case(
                 When(state="Terminée", then=F("closed")),
                 default=Subquery(finished.values("created")[:1]),
             )
         )
-        .filter(finished__gte=start, finished__lt=stop)
         .annotate(amount=Cast("quote__price__total", BigIntegerField()))
         .annotate(
             status=Case(
@@ -154,6 +152,14 @@ def ledger(bookings, fixture, start, stop):
                 default=Value("review"),
             )
         )
+    )
+
+
+def ledger(bookings, fixture, start, stop):
+    return classified(bookings, fixture).filter(
+        state__in=["Terminée", "En revue", "Clôturée par assistance"],
+        finished__gte=start,
+        finished__lt=stop,
     )
 
 

@@ -163,6 +163,15 @@ def summary(b, role="teacher"):
         version=b.version,
         report=b.report if show_name else {},
         payment=b.payment,
+        settlement=(
+            getattr(b, "status", None)
+            if b.state == DONE
+            or (
+                b.state in (REVIEW, "Clôturée par assistance")
+                and getattr(b, "finished", None)
+            )
+            else None
+        ),
         checkout=(
             b.checkout.state
             if parent and not blocked and hasattr(b, "checkout")

@@ -182,6 +182,39 @@ ADMIN_FILTERS = {
 }
 
 
+WAIT_ENTRY = obj(
+    dict(
+        id=UUID,
+        subject=TEXT,
+        grade=TEXT,
+        area=TEXT,
+        language=TEXT,
+        duration=VERSION,
+        budget=NUMBER,
+        radius=RADIUS,
+        start=dict(STAMP, nullable=True),
+        expires=STAMP,
+    )
+)
+PERIOD = dict(start=dict(TEXT, format="date"), end=dict(TEXT, format="date"))
+DIFFERENCE = obj(
+    dict(
+        reference=TEXT,
+        issue=dict(
+            TEXT,
+            enum=[
+                "duplicate",
+                "missing_local",
+                "missing_statement",
+                "amount_mismatch",
+                "missing_reference",
+            ],
+        ),
+        expected=dict(NUMBER, nullable=True),
+        received=dict(NUMBER, nullable=True),
+        line=dict(VERSION, nullable=True),
+    )
+)
 MOVE = dict(
     obj(
         dict(start=STAMP, author=dict(TEXT, enum=["parent", "teacher"]), can_reply=BOOL)
@@ -239,6 +272,7 @@ def schemas():
             result=OPTIONAL_LEVEL,
             report=obj(REPORT, optional=REPORT),
             payment=TEXT,
+            settlement=dict(TEXT, nullable=True, enum=[*FINANCE_STATUSES, None]),
             checkout=TEXT,
             online_eligible=BOOL,
             cancel_reason=TEXT,
@@ -558,6 +592,15 @@ def schemas():
                 **{k: GRADE["properties"][k] for k in ("score", "scale", "comment")}
             )
         ),
+        "WaitRequest": obj(dict(search=UUID)),
+        "MaterialText": obj(
+            dict(
+                title=dict(TEXT, minLength=1, maxLength=80),
+                text=dict(TEXT, minLength=1, maxLength=32768),
+            )
+        ),
+        "MaterialAccess": obj(dict(token=dict(TEXT, minLength=43, maxLength=43))),
+        "StatementInput": obj(dict(**PERIOD, csv=dict(TEXT, maxLength=256000))),
         "Booking": booking,
         "BookingAction": action_schema(),
         "ActionReceipt": {
@@ -608,6 +651,68 @@ OPERATIONS = {
                 method=TEXT,
             )
         ),
+    ),
+    ("admin/reconciliation", "post"): (
+        "Comparer un relevé de règlements Jèko réussis en XOF sur 31 jours maximum",
+        "StatementInput",
+        obj(
+            dict(
+                **PERIOD,
+                fixture=BOOL,
+                currency=dict(TEXT, enum=["XOF"]),
+                rows=NUMBER,
+                verified=NUMBER,
+                matched=NUMBER,
+                items=many(DIFFERENCE)
+            )
+        ),
+    ),
+    ("me/waitlist", "get"): (
+        "Lister mes alertes de disponibilité",
+        None,
+        obj(dict(items=many(WAIT_ENTRY), limit=VERSION)),
+    ),
+    ("me/waitlist", "post"): (
+        "Surveiller une recherche vide sans réserver",
+        "WaitRequest",
+        WAIT_ENTRY,
+    ),
+    ("me/waitlist/{id}", "delete"): (
+        "Désactiver une alerte",
+        None,
+        obj(dict(removed=BOOL)),
+    ),
+    ("materials/{id}", "get"): (
+        "Lister les fiches de la séance",
+        None,
+        obj(
+            dict(
+                items=many(obj(dict(id=UUID, title=TEXT, created=STAMP, size=NUMBER))),
+                can_upload=BOOL,
+                limit=VERSION,
+                max_bytes=VERSION,
+            )
+        ),
+    ),
+    ("materials/{id}", "post"): (
+        "Partager une fiche texte de 32 Kio au maximum",
+        "MaterialText",
+        obj(dict(id=UUID)),
+    ),
+    ("materials/{id}/access", "post"): (
+        "Autoriser une lecture de la fiche pendant 60 secondes",
+        None,
+        obj(dict(access_token=TEXT, expires=STAMP)),
+    ),
+    ("materials/{id}/download", "post"): (
+        "Lire le texte de la fiche avec une autorisation à usage unique",
+        "MaterialAccess",
+        obj(dict(filename=TEXT, text=TEXT)),
+    ),
+    ("materials/{id}/remove", "delete"): (
+        "Retirer la fiche de la séance",
+        None,
+        obj(dict(removed=BOOL)),
     ),
     ("bookings/{id}/weekly", "get"): (
         "Prévisualiser les quatre semaines suivantes",

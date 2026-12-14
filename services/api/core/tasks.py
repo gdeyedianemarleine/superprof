@@ -73,3 +73,16 @@ def check_payments():
 
 
 app.conf.beat_schedule["jeko"] = {"task": "core.tasks.check_payments", "schedule": 15.0}
+
+
+@app.task
+def check_availability():
+    from .waitlist import poll
+
+    poll()
+
+
+app.conf.beat_schedule["waitlist"] = {
+    "task": "core.tasks.check_availability",
+    "schedule": 30.0,
+}

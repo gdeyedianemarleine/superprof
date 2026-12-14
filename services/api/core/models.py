@@ -309,3 +309,9 @@ class Favorite(Entity):
                 condition=~m.Q(owner=m.F("tutor")), name="no_self_favorite"
             ),
         ]
+
+
+from .material_models import Material
+
+
+from .waitlist_models import WaitEntry

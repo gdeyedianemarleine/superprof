@@ -52,6 +52,19 @@ class Finance(TransactionTestCase):
     def read(self, query="", status=200):
         return tests.api(self.admin, "admin/finance" + query, status=status)
 
+    def test_teacher_dispute_matches_admin_without_case_details(self):
+        Booking.objects.filter(pk=self.b.pk).update(payment="Réception confirmée")
+        self.assertEqual(
+            tests.api(self.teacher, "bookings")[0]["settlement"], "confirmed"
+        )
+        Ticket.objects.create(booking=self.b, author=self.parent, reason="Confidentiel")
+        row = tests.api(self.teacher, "bookings")[0]
+        self.assertEqual(row["settlement"], "disputed")
+        self.assertNotIn("Confidentiel", str(row))
+        self.assertEqual(
+            self.read()["totals"]["disputed"]["amount"], row["price"]["total"]
+        )
+
     def test_exclusive_totals_and_filters(self):
         self.make("Déclaré payé")
         self.make("Réception confirmée")
