@@ -1,10 +1,10 @@
 part of '../../main.dart';
 
 extension Discovery on AppState {
-  void search() {
+  Future<void> search() async {
     if (home == null || child == null || me?['subjects']?.isEmpty == true)
       return;
-    feed.search({
+    await feed.search({
       'home': home!['id'],
       'grade': child!['grade'],
       'subject': subject,
@@ -683,7 +683,7 @@ extension Discovery on AppState {
     final id = r['id'];
     final searchId = feed.id;
     final learner = child!['id'];
-    final selected = await sheet<bool>(
+    final selected = await sheet<Object>(
       'Profil du répétiteur',
       (ctx) => ListenableBuilder(
         listenable: feed,
@@ -713,13 +713,17 @@ extension Discovery on AppState {
               space,
               txt(r['bio']),
               space,
-              bold("${r['count']} avis"),
-              for (final a in r['reviews'])
-                txt("${a['rating']}/5 · ${a['review']}"),
-              space,
+              if (current != null) ...[
+                bold("${current['count']} avis"),
+                for (final a in current['reviews'])
+                  txt("${a['rating']}/5 · ${a['review']}"),
+                space,
+              ],
               if (current == null) ...[
                 txt(
-                  'Le signal de ce répétiteur a expiré. Vous pouvez consulter ses prochains créneaux.',
+                  start == null
+                      ? 'Le signal de ce répétiteur a expiré. Revenez à la recherche pour planifier une séance.'
+                      : 'Cette offre n’est plus disponible à cette heure. Choisissez une autre date dans la recherche.',
                 ),
                 space,
                 button('Indisponible', null),
@@ -736,12 +740,54 @@ extension Discovery on AppState {
                   button('Consulter le devis', () => Navigator.pop(ctx, true))
                 else
                   button('Préciser le lieu', () => Navigator.pop(ctx, false)),
+                gap,
+                _SlotPicker(
+                  key: ValueKey((searchId, id)),
+                  api: api,
+                  searchId: searchId,
+                  offer: id,
+                  duration: duration,
+                  selected: start,
+                  onSelected: (slot) => Navigator.pop(ctx, slot),
+                ),
               ],
             ],
           );
         },
       ),
     );
+    if (selected is DateTime) {
+      if (!mounted ||
+          searchId != feed.id ||
+          child?['id'] != learner ||
+          tab != 0)
+        return;
+      change(() => start = selected);
+      final expectedEpoch = feed.epoch + 1;
+      await search();
+      if (!mounted ||
+          feed.epoch != expectedEpoch ||
+          tab != 0 ||
+          child?['id'] != learner ||
+          start != selected)
+        return;
+      if (feed.error.isNotEmpty) return;
+      final match = feed.items
+          .where(
+            (item) =>
+                item['id'] == id &&
+                DateTime.tryParse(item['start'] ?? '')?.toUtc() == selected,
+          )
+          .firstOrNull;
+      if (match == null) {
+        say(
+          'Cette offre n’est plus disponible sur ce créneau. Aucune demande envoyée.',
+        );
+        return;
+      }
+      await detail(match);
+      return;
+    }
     if (selected == false && mounted) {
       await run(newAddress);
       return;
@@ -900,6 +946,167 @@ class _ObjectiveChoiceState extends State<_ObjectiveChoice> {
           () => Navigator.pop(context, undecided),
           secondary: true,
         ),
+      ],
+    );
+  }
+}
+
+/// Charge les créneaux uniquement à l'ouverture, jamais à chaque signal GPS.
+class _SlotPicker extends StatefulWidget {
+  const _SlotPicker({
+    super.key,
+    required this.api,
+    required this.searchId,
+    required this.offer,
+    required this.duration,
+    required this.selected,
+    required this.onSelected,
+  });
+  final Api api;
+  final String searchId, offer;
+  final int duration;
+  final DateTime? selected;
+  final ValueChanged<DateTime> onSelected;
+  @override
+  State<_SlotPicker> createState() => _SlotPickerState();
+}
+
+class _SlotPickerState extends State<_SlotPicker> {
+  bool loading = false, visible = false;
+  String? error;
+  Map<DateTime, List<DateTime>>? dates;
+  int? total;
+  static const weekdays = [
+    'Lundi',
+    'Mardi',
+    'Mercredi',
+    'Jeudi',
+    'Vendredi',
+    'Samedi',
+    'Dimanche',
+  ];
+  Future<void> load() async {
+    if (loading) return;
+    setState(() {
+      loading = true;
+      visible = true;
+      error = null;
+    });
+    try {
+      final uri = Uri(
+        path: 'searches/${widget.searchId}/slots',
+        queryParameters: {'offer': widget.offer},
+      );
+      final result = await widget.api.call(uri.toString());
+      if (!mounted) return;
+      if (result is! Map ||
+          result['offer'] != widget.offer ||
+          result['duration'] != widget.duration ||
+          result['timezone'] != 'Africa/Abidjan' ||
+          result['slots'] is! List ||
+          result['total'] is! int)
+        throw 'Agenda indisponible. Réessayez.';
+      final days = <DateTime, List<DateTime>>{};
+      for (final raw in result['slots']) {
+        final slot = DateTime.tryParse(raw)?.toUtc();
+        if (slot == null) continue;
+        final day = DateTime.utc(slot.year, slot.month, slot.day);
+        (days[day] ??= []).add(slot);
+      }
+      dates = days;
+      total = result['total'];
+    } on SessionExpired {
+      error = 'Session expirée. Fermez cette fiche et reconnectez-vous.';
+    } catch (e) {
+      error = e is String
+          ? e
+          : 'Impossible de charger l’agenda. Vérifiez votre connexion.';
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  String dayTitle(DateTime day) =>
+      '${weekdays[day.weekday - 1]} ${two(day.day)}/${two(day.month)}';
+  String time(DateTime d) => '${two(d.hour)} h ${two(d.minute)}';
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        button(
+          visible ? 'Masquer les créneaux' : 'Voir les créneaux',
+          loading
+              ? null
+              : () {
+                  if (!visible && dates == null) {
+                    load();
+                    return;
+                  }
+                  setState(() => visible = !visible);
+                },
+          icon: Icons.calendar_month_outlined,
+          secondary: true,
+        ),
+        if (visible) ...[
+          space,
+          if (loading)
+            const LinearProgressIndicator(
+              semanticsLabel: 'Chargement des créneaux',
+            )
+          else if (error != null) ...[
+            Semantics(
+              liveRegion: true,
+              child: txt(error!, 14, Theme.of(context).colorScheme.error),
+            ),
+            gap,
+            button('Réessayer', load, secondary: true),
+          ] else if (dates!.isEmpty)
+            txt(
+              'Aucun créneau compatible dans les sept prochains jours. Essayez une autre date via Planifier.',
+              14,
+              muted,
+            )
+          else ...[
+            bold('Prochains créneaux · 7 jours', 17),
+            gap,
+            txt(
+              '${widget.duration} min · ${money(total)} CFA avec déplacement',
+              14,
+              green,
+            ),
+            gap,
+            txt(
+              'Heure d’Abidjan. Choisir un horaire relance la recherche en mode planifié. Aucune séance ne sera réservée.',
+              14,
+              muted,
+            ),
+            for (final day in dates!.entries) ...[
+              space,
+              bold(dayTitle(day.key), 15),
+              gap,
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final slot in day.value)
+                    Semantics(
+                      label: dayTitle(day.key),
+                      button: true,
+                      child: button(
+                        time(slot),
+                        widget.selected == slot
+                            ? null
+                            : () => widget.onSelected(slot),
+                        secondary: true,
+                        icon: widget.selected == slot ? Icons.check : null,
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ],
+        ],
       ],
     );
   }

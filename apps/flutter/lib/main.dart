@@ -6,6 +6,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:geolocator/geolocator.dart';
 import 'network.dart';
 import 'features/account/operations.dart';
+import 'features/account/consent.dart';
+import 'features/account/schedule.dart';
 import 'ui.dart';
 import 'features/account/location_picker.dart';
 import 'features/discovery/feed.dart';

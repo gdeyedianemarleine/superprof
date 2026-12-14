@@ -176,43 +176,13 @@ extension AccountView on AppState {
   }
 
   Future<void> calendar() async {
-    final days = [
-      'Lundi',
-      'Mardi',
-      'Mercredi',
-      'Jeudi',
-      'Vendredi',
-      'Samedi',
-      'Dimanche',
-      'Exception datée',
-    ];
-    final day = await choose('Modifier la semaine type', days);
-    if (day == null) return;
-    final i = days.indexOf(day);
-    final d = await form(
-      day,
-      {
-        if (i == 7) 'date': 'Date AAAA-MM-JJ',
-        'windows': 'Plages (ex. 08:00-12:00,14:00-18:00)',
-      },
-      note: 'Heure d’Abidjan. Laissez vide pour indiquer une indisponibilité.',
-    );
-    if (d == null) return;
-    int minutes(String v) {
-      final a = v.trim().split(':');
-      return int.parse(a[0]) * 60 + int.parse(a[1]);
-    }
-
-    final slots = d['windows'] == ''
-        ? []
-        : (d['windows'] as String)
-              .split(',')
-              .map((e) => e.split('-').map(minutes).toList())
-              .toList();
-    final cal = Map.of(me!['calendar'] as Map);
-    cal[d['date'] ?? '$i'] = slots;
-    await api.call('me/calendar', {'calendar': cal}, 'PUT');
+    final current = generation;
+    final profile = await api.call('me');
+    if (!mounted || current != generation) return;
+    final saved = await editSchedule(context, api, profile);
+    if (!mounted || current != generation) return;
     await load();
+    if (saved == true) say('Agenda enregistré.');
   }
 
   Widget account() => page('Mon compte', [
@@ -282,37 +252,11 @@ extension AccountView on AppState {
     button(
       'Consentements',
       () => run(() async {
-        final history = await api.call('consents');
-        await sheet(
+        await sheet<void>(
           'Consentements',
-          (ctx) => Column(
-            children: [
-              for (final kind in ['gps', 'marketing'])
-                SwitchListTile(
-                  title: txt(
-                    kind == 'gps'
-                        ? 'Localisation volontaire'
-                        : 'Communications commerciales',
-                  ),
-                  value:
-                      history
-                          .where((c) => c['purpose'] == kind)
-                          .lastOrNull?['granted'] ??
-                      false,
-                  onChanged: (v) async {
-                    Navigator.pop(ctx);
-                    if (!v && kind == 'gps') await stopGps();
-                    await api.call('consents', {'purpose': kind, 'granted': v});
-                    await load();
-                  },
-                ),
-              for (final c in history)
-                txt(
-                  "${c['purpose']} · v${c['version']} · ${dateStr(c['created'])} · ${c['granted'] ? 'Accord' : 'Retrait'}",
-                ),
-            ],
-          ),
+          (_) => ConsentPanel(api: api, onGpsRevoked: stopGps),
         );
+        if (mounted) await load();
       }),
       secondary: true,
     ),
