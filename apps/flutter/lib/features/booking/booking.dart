@@ -175,7 +175,9 @@ extension BookingView on AppState {
         actionName(x),
         fields[x] ?? {},
         action: 'Confirmer',
-        note: x == 'cancel'
+        note: x == 'review'
+            ? 'Votre note et votre avis seront publics. Ne mentionnez ni enfant, ni école, ni adresse, ni coordonnées.'
+            : x == 'cancel'
             ? 'Aucuns frais. Une adresse déjà lue peut être mémorisée.'
             : x == 'accept'
             ? 'Je confirme que l’heure d’arrivée du ${dateStr(b['start'])} est possible.'

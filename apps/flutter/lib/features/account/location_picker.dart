@@ -3,19 +3,21 @@ import 'package:geolocator/geolocator.dart';
 import '../../network.dart';
 import '../../ui.dart';
 
-Future<Data?> pickHome(BuildContext context) => showModalBottomSheet<Data>(
-  context: context,
-  useSafeArea: true,
-  isScrollControlled: true,
-  backgroundColor: Colors.white,
-  constraints: const BoxConstraints(maxWidth: 540),
-  builder: (_) => const _LocationPicker(),
-);
+Future<Data?> pickHome(BuildContext context, {List places = const []}) =>
+    showModalBottomSheet<Data>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      constraints: const BoxConstraints(maxWidth: 540),
+      builder: (_) => _LocationPicker(places),
+    );
 
-enum _Method { approximate, landmark, manual, gps }
+enum _Method { approximate, nearby, landmark, manual, gps }
 
 class _LocationPicker extends StatefulWidget {
-  const _LocationPicker();
+  const _LocationPicker(this.places);
+  final List places;
   @override
   State<_LocationPicker> createState() => _LocationPickerState();
 }
@@ -117,9 +119,14 @@ class _LocationPickerState extends State<_LocationPicker> {
   );
   void save() {
     if (!form.currentState!.validate()) return;
-    final exact = method != _Method.approximate;
+    final nearby = method == _Method.nearby;
+    final exact = method != _Method.approximate && !nearby;
+    final name = nearby
+        ? widget.places.firstWhere((item) => item['id'] == landmark)['label']
+        : '';
     Navigator.pop<Data>(context, {
-      'label': label.trim(),
+      'label': nearby ? 'Près de $name' : label.trim(),
+      if (nearby) 'near': landmark,
       'area': area,
       'confirmed': exact,
       'instructions': !exact
@@ -139,7 +146,7 @@ class _LocationPickerState extends State<_LocationPicker> {
 
   @override
   Widget build(BuildContext context) {
-    final valid = method == _Method.landmark
+    final valid = method == _Method.landmark || method == _Method.nearby
         ? landmark != null
         : method != _Method.gps || fix != null;
     return Padding(
@@ -168,14 +175,15 @@ class _LocationPickerState extends State<_LocationPicker> {
                 muted,
               ),
               space,
-              TextFormField(
-                decoration: const InputDecoration(labelText: 'Nom du lieu'),
-                initialValue: label,
-                maxLength: 40,
-                validator: (s) =>
-                    s == null || s.trim().isEmpty ? 'Nommez ce lieu.' : null,
-                onChanged: (s) => label = s,
-              ),
+              if (method != _Method.nearby)
+                TextFormField(
+                  decoration: const InputDecoration(labelText: 'Nom du lieu'),
+                  initialValue: label,
+                  maxLength: 40,
+                  validator: (s) =>
+                      s == null || s.trim().isEmpty ? 'Nommez ce lieu.' : null,
+                  onChanged: (s) => label = s,
+                ),
               Wrap(
                 spacing: 8,
                 children: [
@@ -200,8 +208,10 @@ class _LocationPickerState extends State<_LocationPicker> {
                 spacing: 8,
                 runSpacing: 4,
                 children: [
-                  for (final entry in const {
+                  for (final entry in {
                     _Method.approximate: 'Quartier seul',
+                    if (area == 'Cocody' && widget.places.isNotEmpty)
+                      _Method.nearby: 'Repère public',
                     _Method.landmark: 'Repère fictif',
                     _Method.manual: 'Point manuel',
                     _Method.gps: 'GPS ponctuel',
@@ -229,6 +239,43 @@ class _LocationPickerState extends State<_LocationPicker> {
                   color: paper,
                   padding: 14,
                 ),
+              if (method == _Method.nearby) ...[
+                panel(
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      bold('Chercher à proximité', 16, green),
+                      gap,
+                      txt(
+                        'Choisissez un repère sans partager votre GPS. Vous devrez confirmer le lieu du cours avant toute demande.',
+                        14,
+                      ),
+                    ],
+                  ),
+                  color: mint,
+                  padding: 14,
+                ),
+                gap,
+                for (final place in widget.places)
+                  ListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 6),
+                    leading: Icon(
+                      landmark == place['id']
+                          ? Icons.radio_button_checked
+                          : Icons.radio_button_off,
+                      color: green,
+                    ),
+                    title: Text(place['label']),
+                    selected: landmark == place['id'],
+                    onTap: () => setState(() => landmark = place['id']),
+                  ),
+                gap,
+                if (landmark != null)
+                  SelectableText(
+                    'Source · ${widget.places.firstWhere((p) => p["id"] == landmark)["source"]}',
+                    style: const TextStyle(fontSize: 13, color: muted),
+                  ),
+              ],
               if (method == _Method.landmark) ...[
                 txt(
                   'Démonstration uniquement. Ces repères fictifs ne correspondent pas à des lieux de rendez-vous réels.',
@@ -290,7 +337,8 @@ class _LocationPickerState extends State<_LocationPicker> {
                   ),
                 ],
               ],
-              if (method != _Method.approximate) ...[
+              if (method != _Method.approximate &&
+                  method != _Method.nearby) ...[
                 space,
                 TextFormField(
                   key: ValueKey(method),
@@ -309,7 +357,9 @@ class _LocationPickerState extends State<_LocationPicker> {
               ],
               space,
               button(
-                method == _Method.approximate
+                method == _Method.nearby
+                    ? 'Enregistrer cette zone'
+                    : method == _Method.approximate
                     ? 'Enregistrer le quartier'
                     : 'Confirmer ce point à $area',
                 valid ? save : null,

@@ -35,8 +35,18 @@ with sync_playwright() as engine:
         assert journal.value.ok and "items" in journal.value.json()
         page.wait_for_timeout(700)
         page.screenshot(path="/tmp/journal.png")
+        with page.expect_response("**/api/v1/admin/education", timeout=15000) as data:
+            page.get_by_role("button", name="Éducation").click(timeout=10000)
+        assert data.value.ok and data.value.json()["country"] == "CIV"
+        page.wait_for_timeout(900)
+        page.screenshot(path="/tmp/education-mobile.png")
+        page.set_viewport_size({"width": 1440, "height": 1040})
+        page.wait_for_timeout(900)
+        page.screenshot(path="/tmp/education-web.png")
         assert not errors, errors
-        print("Catalogue et journal chargés à 360 px")
+        print(
+            "Catalogue, journal et indicateurs CIV chargés à 360 px, puis indicateurs à 1440 px"
+        )
     finally:
         context.request.post(base + "/api/v1/auth/logout", headers=headers, data={})
         browser.close()

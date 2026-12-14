@@ -389,7 +389,7 @@ extension Discovery on AppState {
       if (!home!['confirmed']) ...[
         gap,
         txt(
-          'Depuis le centre du quartier · Point à confirmer avant la demande',
+          'Zone approximative · Lieu à confirmer avant la demande',
           14,
           muted,
         ),

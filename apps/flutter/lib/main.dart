@@ -15,6 +15,7 @@ part 'features/account/account.dart';
 part 'features/account/privacy.dart';
 part 'features/account/recovery.dart';
 part 'features/booking/booking.dart';
+part 'features/booking/moderation.dart';
 
 final transport = Provider((ref) => Api());
 void main() => runApp(const ProviderScope(child: Minprof()));

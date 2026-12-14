@@ -12,7 +12,7 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  Future<void> open(WidgetTester t) async {
+  Future<void> open(WidgetTester t, {List places = const []}) async {
     result = null;
     await t.pumpWidget(
       MaterialApp(
@@ -20,7 +20,7 @@ void main() {
           builder: (ctx) => Scaffold(
             body: TextButton(
               onPressed: () async {
-                result = await pickHome(ctx);
+                result = await pickHome(ctx, places: places);
               },
               child: const Text('Lieu'),
             ),
@@ -53,6 +53,28 @@ void main() {
     expect(result?['landmark'], 'angre-place');
     expect(result?['confirmed'], true);
     expect(result!.containsKey('lat'), false);
+  });
+  testWidgets('Un repère public reste une zone approximative', (t) async {
+    await open(
+      t,
+      places: [
+        {
+          'id': 'public-test',
+          'label': 'Place de test',
+          'source': 'Source de test',
+        },
+      ],
+    );
+    await tap(t, 'Repère public');
+    await tap(t, 'Place de test');
+    await tap(t, 'Enregistrer cette zone');
+    expect(result, {
+      'label': 'Près de Place de test',
+      'near': 'public-test',
+      'area': 'Cocody',
+      'confirmed': false,
+      'instructions': '',
+    });
   });
   testWidgets('Saisie manuelle en décimales françaises', (t) async {
     await open(t);

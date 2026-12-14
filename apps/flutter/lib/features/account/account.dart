@@ -90,7 +90,10 @@ extension AccountView on AppState {
   }
 
   Future<void> newAddress() async {
-    final data = await pickHome(context);
+    final data = await pickHome(
+      context,
+      places: me?['public_places'] ?? const [],
+    );
     if (data == null) return;
     final added = await api.call('addresses', data);
     home = {'id': added['id']};
@@ -224,6 +227,12 @@ extension AccountView on AppState {
         ],
       ),
     ),
+    if (parent || teacher || role == 'support')
+      button(
+        role == 'support' ? 'Modération des avis' : 'Mes avis',
+        () => run(moderationPanel),
+        secondary: true,
+      ),
     button('Sessions ouvertes', () => run(sessionsPanel), secondary: true),
     if (!staff)
       button('Changer de numéro', () => run(recoverPhone), secondary: true),

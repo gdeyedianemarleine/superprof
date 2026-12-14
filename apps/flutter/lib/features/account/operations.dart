@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../network.dart';
 import '../../ui.dart';
+import 'education.dart';
 
 class OperationsPanel extends StatefulWidget {
   const OperationsPanel({super.key, required this.api, this.onExpired});
@@ -10,8 +11,20 @@ class OperationsPanel extends StatefulWidget {
   State<OperationsPanel> createState() => _OperationsPanelState();
 }
 
+enum _Section {
+  subjects('Catalogue'),
+  journal('Journal'),
+  education('Éducation');
+
+  const _Section(this.label);
+  final String label;
+}
+
 class _OperationsPanelState extends State<OperationsPanel> {
-  bool journal = false, working = false, truncated = false;
+  _Section section = _Section.subjects;
+  bool get journal => section == _Section.journal;
+  bool working = false, truncated = false;
+  Data? education;
   String? error, agent, operation, day;
   List rows = [], agents = [], operations = [];
   String get auditUrl {
@@ -40,6 +53,7 @@ class _OperationsPanelState extends State<OperationsPanel> {
       working = true;
       error = null;
       rows = [];
+      education = null;
     });
     try {
       if (update != null) {
@@ -49,11 +63,15 @@ class _OperationsPanelState extends State<OperationsPanel> {
         });
         if (!alive()) return;
       }
-      final response = await widget.api.call(
-        journal ? auditUrl : 'admin/subjects',
-      );
+      final response = await widget.api.call(switch (section) {
+        _Section.journal => auditUrl,
+        _Section.subjects => 'admin/subjects',
+        _Section.education => 'admin/education',
+      });
       if (!alive()) return;
-      if (journal) {
+      if (section == _Section.education) {
+        education = response as Data;
+      } else if (journal) {
         rows = response['items'];
         agents = response['agents'];
         operations = response['operations'];
@@ -251,33 +269,56 @@ class _OperationsPanelState extends State<OperationsPanel> {
               ],
             ),
             space,
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final isLog in [false, true])
-                  button(
-                    isLog ? 'Journal' : 'Catalogue',
-                    working
-                        ? null
-                        : () {
-                            if (isLog == journal) return;
-                            journal = isLog;
-                            refresh();
-                          },
-                    secondary: journal != isLog,
-                  ),
-              ],
+            panel(
+              Wrap(
+                spacing: 2,
+                runSpacing: 4,
+                alignment: WrapAlignment.spaceEvenly,
+                children: [
+                  for (final item in _Section.values)
+                    Semantics(
+                      selected: section == item,
+                      child: TextButton(
+                        style: TextButton.styleFrom(
+                          backgroundColor: section == item
+                              ? green
+                              : Colors.transparent,
+                          minimumSize: const Size(48, 48),
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        onPressed: working
+                            ? null
+                            : () {
+                                if (section == item) return;
+                                section = item;
+                                refresh();
+                              },
+                        child: bold(
+                          item.label,
+                          14,
+                          section == item ? Colors.white : ink,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              padding: 4,
+              radius: 16,
             ),
             space,
-            txt(
-              journal
-                  ? 'Interventions du personnel · heure d’Abidjan'
-                  : 'Gérez les matières disponibles pour les nouvelles offres.',
-              14,
-              muted,
-            ),
-            space,
+            if (section != _Section.education) ...[
+              txt(
+                journal
+                    ? 'Interventions du personnel · heure d’Abidjan'
+                    : 'Gérez les matières disponibles pour les nouvelles offres.',
+                14,
+                muted,
+              ),
+              space,
+            ],
             if (journal) ...[filters(), space],
             if (working)
               const LinearProgressIndicator()
@@ -288,7 +329,9 @@ class _OperationsPanelState extends State<OperationsPanel> {
               ),
               gap,
               button('Réessayer', () => refresh()),
-            ] else if (rows.isEmpty)
+            ] else if (education != null)
+              EducationView(snapshot: education!)
+            else if (rows.isEmpty)
               txt(
                 journal
                     ? 'Aucune opération pour ces critères.'
