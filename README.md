@@ -1,0 +1,91 @@
+# MINPROF · Cours à domicile à Abidjan
+
+Version de développement locale en français. Les données d’exemple, les comptes en accès direct, le GPS du simulateur, le code SMS affiché à l’écran et le schéma cartographique sont fictifs. Utiliser uniquement des données de test. Aucun envoi de SMS, encaissement, publication ou accès à une base réelle.
+
+![Recherche à Cocody](docs/explorer.png)
+
+## Démarrage rapide
+
+Depuis un clone GitHub, installer Flutter 3.35.7 et compiler le client Web avant de lancer Docker. L’archive ZIP de livraison contient déjà cette compilation.
+
+```sh
+cd apps/flutter
+flutter pub get
+flutter build web --no-web-resources-cdn --no-wasm-dry-run --pwa-strategy=none
+cd ../..
+```
+ Installer Docker Desktop avec conteneurs Linux ou Docker Engine avec Compose v2. Depuis le dossier décompressé, dans PowerShell ou Bash, exécuter les mêmes commandes.
+
+```sh
+docker compose config -q
+docker compose up --build --wait
+docker compose ps
+```
+
+Ouvrir http://127.0.0.1:3000 dans deux profils de navigateur distincts. Les onglets d’un même profil partagent le cookie. Le premier affichage ouvre la démo de Mariam. Le menu de l’avatar change de compte. Pour tester l’accès par téléphone, choisir « Se déconnecter » puis le rôle, et saisir un numéro ivoirien fictif de dix chiffres commençant par 01, 05 ou 07. Le code local reste valide cinq minutes.
+
+Le serveur lance automatiquement les migrations et le peuplement idempotent. Pour les relancer, contrôler et tester séparément, utiliser les commandes suivantes.
+
+```sh
+docker compose exec api python manage.py migrate
+docker compose exec api python manage.py demo
+docker compose exec api python manage.py check
+docker compose exec api python manage.py makemigrations --check --dry-run
+docker compose exec -e MINPROF_ENV=test api python manage.py test --noinput
+docker compose restart simulator
+docker compose logs --tail 40 jobs
+docker compose stop
+```
+
+Pour repartir avec un volume **neuf** en conservant les précédents, arrêter la pile puis lancer `docker compose -p minprof2 up --build --wait`. Changer le suffixe à chaque nouvelle instance. Ne jamais utiliser les volumes du pilote pour tester. Les valeurs de .env.example sont facultatives en local. DB_PASSWORD et DJANGO_SECRET doivent rester stables après création du volume. Le chiffrement des repères et pièces dépend du secret. Utiliser WEB_PORT pour déplacer le port local.
+
+## Recompiler le client
+
+Versions utilisées avec succès sur Linux, Flutter 3.35.7, Dart 3.9.2, Python 3.12, Django 5.2.20, PostgreSQL 17 et PostGIS 3.5, Redis 7. Verrouillages dans apps/flutter/pubspec.lock et services/api/requirements.txt.
+
+```sh
+cd apps/flutter
+flutter pub get
+dart format lib test integration_test
+flutter analyze
+flutter test
+flutter build web --no-web-resources-cdn --no-wasm-dry-run --pwa-strategy=none
+cd ../..
+docker compose restart api
+```
+
+La version Web appelle l’API sur la même origine. Redémarrer le serveur après compilation pour recharger les fichiers statiques. Pour exécuter l’intégration Flutter Web sous Linux, conserver le serveur sur le port 3000, installer les dépendances Python verrouillées dans un environnement virtuel et Chromium dans /usr/bin ou définir CHROME. Le script substitue uniquement le JavaScript du test et interroge le pilote Flutter.
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r services/api/requirements.txt
+cd apps/flutter
+flutter build web -t integration_test/app_test.dart --no-web-resources-cdn --no-wasm-dry-run --pwa-strategy=none --output=/tmp/integration
+cd ../..
+.venv/bin/python tests/integration_web.py
+.venv/bin/python tests/web.py
+```
+
+Sous Windows, les commandes équivalentes de préparation Python sont `py -3.12 -m venv .venv` et `.venv\Scripts\python.exe -m pip install -r services/api/requirements.txt`. Le contrôle Chromium fourni cible Linux. Les tests API via Compose fonctionnent sans Python installé sur Windows.
+
+## Android et iOS
+
+Les projets natifs sont générés. Compilation et GPS sur appareils restent à vérifier. Prévoir Android Studio, SDK Android compatible avec flutter doctor, JDK 17 et émulateur, ou sur macOS Xcode avec outils CLI, CocoaPods, simulateur et équipe de signature pour appareil physique. Employer une API de développement accessible en HTTPS depuis le terminal. Ne pas exposer les comptes de démo sur Internet. Remplacer le domaine exemple.
+
+```sh
+cd apps/flutter
+flutter doctor -v
+flutter devices
+flutter run --dart-define=API=https://minprof.example
+flutter test integration_test/app_test.dart --dart-define=API=https://minprof.example
+flutter build apk --debug --dart-define=API=https://minprof.example
+flutter build ios --simulator --dart-define=API=https://minprof.example
+```
+
+## Dossier de livraison
+
+- [Guides des utilisateurs](docs/guides.md) et [recette détaillée](docs/recette.md)
+- [Architecture, API et exploitation](docs/architecture.md), [contrat des routes](docs/openapi.json), [plan PostGIS](docs/plan.txt)
+- [Suite des travaux et limites](docs/reprise.md) et [cahier d’origine](docs/cahier.md)
+
+Le démarrage hors local et test est volontairement verrouillé. La recette est incomplète et le pilote ne doit pas recevoir de données réelles.

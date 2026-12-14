@@ -1,0 +1,19 @@
+# Reprise du projet
+
+## État constaté le 14 décembre 2026
+
+Aucun dépôt initial. Le code a été créé dans cet espace à partir du cahier et de la démo. Le scénario local de Cocody est exécutable. Le serveur Cloud actif utilise PostgreSQL et Redis en conteneurs, avec ASGI, Celery et la simulation lancés sur l’hôte. Une seconde pile Compose de recette a été vérifiée séparément puis arrêtée. La construction derrière le proxy Cloud a nécessité le montage temporaire du certificat de confiance du système comme secret BuildKit ca, sans le copier dans l’image.
+
+Derniers contrôles réussis sur l’image Python 3.12 Debian Trixie avec GDAL 3.10 ou ultérieur, 15 tests API, zéro alerte Django et contrôle du worker et des retards. Les deux migrations ont été jouées. Les tests Flutter et l’intégration Web sont décrits dans recette.md. Une requête GET me sans cookie renvoie normalement 401 au premier lancement de la démo avant l’ouverture de la session fictive. La diffusion de fichiers statiques via WhiteNoise sous ASGI produit un avertissement de conversion de flux. Prévoir un serveur statique dédié pour les fichiers volumineux.
+
+## Prochain chantier
+
+1. Isoler l’accès de démonstration dans une distribution distincte. Remplacer le code affiché par un adaptateur SMS sous contrat. Ajouter récupération renforcée, second facteur du personnel, rotation et renouvellement de session, CSRF standard, contrôle des pièces et politique de rétention. Désactiver le simulateur avant toute expérimentation hors environnement fictif. Ne pas lever le verrou de production durant ces travaux.
+2. Fermer les écarts P0 de recette.md. En priorité, tester l’inférence de position, limiter les abonnements par origine, vérifier les points et secteurs, dédupliquer les flux GPS, ajouter une expiration de la connexion et des références privées temporaires. Implémenter un curseur versionné, la diffusion Redis par zone et le recalcul incrémental. Le WebSocket courant réutilise la session et pousse un état complet toutes les trois secondes.
+3. Compléter le routage déclaratif, la navigation arrière, les filtres d’historique, l’accessibilité, les pages de modération, d’audit, de catalogue et les demandes de confidentialité. Les vues utilisent des onglets et des feuilles modales. Le contrôle d’accès est côté serveur. Le serveur Django reste un module pilote à subdiviser avant extension. Le contrat OpenAPI par route doit être enrichi de schémas et vérifié automatiquement contre Dart.
+4. Réaliser les tests sur Android et iOS, le test de charge de 30 minutes avec 200 recherches simultanées et 35 mesures par seconde, les vérifications de perte et reprise réseau, l’exercice de sauvegarde chiffrée et le contrôle du rejeu des alertes. Prévoir authentification et chiffrement des sauvegardes, validation légale en Côte d’Ivoire et recette terrain.
+5. Les adaptateurs commerciaux SMS, routage, notification et paiement ne sont pas livrés. Les choix fournisseur, les contrats et les secrets ne sont pas connus. Les lots P1/P2 restent suspendus à la validation P0, selon le cahier. Aucun débit, transfert ou remboursement réel ne doit être tenté.
+
+## Décisions à confirmer
+
+Commune et secteurs du pilote, liste des justificatifs, vérificateurs autorisés, frais, politique d’absence et d’annulation, règles d’assistance, budget et choix des prestataires. L’exemple utilise l’annulation sans frais avant le cours et un règlement direct entre adultes.

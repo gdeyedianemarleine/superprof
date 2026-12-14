@@ -1,0 +1,10 @@
+BEGIN
+SET
+                                                           QUERY PLAN                                                           
+--------------------------------------------------------------------------------------------------------------------------------
+ Index Scan using core_presence_point_04fbb9eb_id on core_presence  (cost=0.26..45.81 rows=1 width=16)
+   Index Cond: (point && _st_expand('ORIGINE_FICTIVE'::geography, '5000'::double precision))
+   Filter: st_dwithin(point, 'ORIGINE_FICTIVE'::geography, '5000'::double precision, true)
+(3 rows)
+
+ROLLBACK

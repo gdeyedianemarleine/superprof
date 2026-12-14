@@ -1,0 +1,6 @@
+**
+!services/
+!services/api/
+!services/api/**
+**/__pycache__
+**/celerybeat*

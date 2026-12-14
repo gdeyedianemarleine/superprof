@@ -1,0 +1,105 @@
+# Recette MINPROF
+
+Périmètre local, décembre 2026. « Testé » désigne le comportement couvert, sans homologation de production. « Partiel » précise les écarts. Les noms de tests désignent les méthodes de services/api/core/tests.py sans le préfixe test_. Les routes sont relatives à /api/v1. Les modules serveur se trouvent dans services/api/core et les vues dans apps/flutter/lib/features.
+
+## Exécutions
+
+- 15 tests Django sur PostgreSQL/PostGIS et Redis, tous réussis. Vérification de la concurrence par deux connexions et du flux par deux sessions sur le consommateur ASGI.
+- 8 tests Flutter réussis. Les tests responsive_test.dart utilisent une API injectée et une police de test. Largeurs 360 avec texte doublé, 390, 768, 1024, 1440 et 844 en paysage. widget_test.dart contrôle l’ordre des paquets et le format XOF.
+- flutter analyze sans anomalie. dart format et Black exécutés. flutter build web réussi. Intégration app_test.dart avec Chromium et serveur de développement réussie jusqu’à la fiche et l’entrée du devis. Captures tests/web.py en six dimensions.
+- Non exécutés sur cette machine Linux, compilation Android faute de SDK et iOS faute de macOS/Xcode. Lecteur d’écran, vérification clavier complète, tests physiques GPS, charge simultanée pendant 30 minutes et revue juridique non exécutés.
+
+## Fonctions du pilote
+
+| ID | État | Implémentation, contrôle ou reste à faire |
+|---|---|---|
+| F01 | Partiel | main.dart, account.dart, auth/demo et auth/role. Démo parent automatique, choix du rôle après déconnexion. R19 |
+| F02 | Testé local | urls.py, auth/challenges et verify, otp. SMS simulé |
+| F03 | Non exécuté | Récupération renforcée et changement du numéro à réaliser |
+| F04 | Partiel | consents, account.dart, gps. Accords et retraits datés, texte juridique à versionner |
+| F05 | Partiel | household/learners, explorer.dart, private. Historique filtré à compléter |
+| F06 | Partiel | addresses, lessons.py, R06_R08_R10. Favori archivé et copie distincte, commune unique |
+| F07 | Partiel | addresses, account.dart. Centre de quartier et saisie manuelle, épingle mobile à ajouter |
+| F08 | Partiel | tutors/applications, application. Sauvegarde serveur, reprise hors réseau absente |
+| F09 | Partiel | documents, private et application. PDF chiffré, analyse et conservation à définir |
+| F10 | Partiel | geo.py, explorer.dart, app_test.dart. Profil de l’offre sélectionnée |
+| F11 | Testé local | me/offers, models.py, application et Cocody_R01_R02_R05_R07_R20 |
+| F12 | Partiel | me/offers, rayon et secteur, R03_R04. Prévisualisation à ajouter |
+| F13 | Partiel | me/calendar, geo.py, application. Plages et exceptions, édition visuelle limitée |
+| F14 | Partiel | me/presence, account.dart, gps. Capteur physique non testé |
+| F15 | Testé local | searches, explorer.dart, Cocody_R01_R02_R05_R07_R20. Domicile choisi, aucun GPS enfant |
+| F16 | Partiel | searches, geo.py. Combinaison absente affichée en résultat vide |
+| F17 | Partiel | searches, explorer.dart, R03_R04 et R07. Langue non testée |
+| F18 | Partiel | map.dart. Schéma illustratif et liste, sélection de zone agrégée à réaliser |
+| F19 | Testé local | geo.py, explorer.dart, Cocody_R01_R02_R05_R07_R20, R18 |
+| F20 | Partiel | asgi.py, feed.dart, stream et widget_test.dart. Annonce vocale non testée |
+| F21 | Implémenté | explorer.dart, R07 teste le retour vide. Action de reprise non testée |
+| F22 | Partiel | explorer.dart, app_test.dart. Agenda complet et retour navigateur à compléter |
+| F23 | Testé local | quotes, geo.py, lessons.py, R11_R12. Prix immuable, revérification, expiration |
+| F24 | Testé local | bookings, Receipt, network.dart, R11_R12. Pas de file hors ligne durable |
+| F25 | Partiel | bookings/{id}/actions, tasks.py, R09. Acceptation testée, refus et échéance à étendre |
+| F26 | Partiel | actions counter et delay, counter_chat. Heure convenue, aucun calcul d’itinéraire |
+| F27 | Testé local | bookings/{id}/meeting, R06_R08_R10 et R11_R12 |
+| F28 | Partiel | messages et action block, counter_chat. Signalement au niveau du fil |
+| F29 | Testé local | Reminder, tasks.py, reminders. Alertes internes, aucune notification système |
+| F30 | Testé local | actions pin et start, R11_R12. Assistance de récupération à compléter |
+| F31 | Testé local | report, finish, dispute, R11_R12, counter_chat |
+| F32 | Testé local | Booking.report, booking.dart, R11_R12 |
+| F33 | Testé local | paid et received, R11_R12. Contestation manuelle |
+| F34 | Partiel | GET bookings, booking.dart. Historique sans filtres détaillés |
+| F35 | Partiel | cancel, R06_R08_R10. Auteur, motif et annulation gratuite, chronologie à enrichir |
+| F36 | Partiel | absence, lessons.py. Délai et dossier, réponse adverse à structurer |
+| F37 | Partiel | review, R11_R12. Note unique et compteur, file de modération à ajouter |
+| F38 | Partiel | admin/tickets, counter_chat. Recours géré par agent, accès famille en lecture |
+| F39 | Partiel | admin/applications, application. Attribution automatique et motif, contrôles détaillés à ajouter |
+| F40 | Partiel | Subject.active, geo.py. Filtrage implémenté, administration catalogue absente |
+| F41 | Partiel | Block, Message.hidden, counter_chat. Décision sur le contenu et appel à réaliser |
+| F42 | Partiel | Event, alerts. Journal transactionnel, filtres opérateur et politique de conservation à ajouter |
+| F43 | Non exécuté | Export, fermeture et contrôle d’identité à réaliser |
+| F44 | Partiel | infra/check.sh, feed.dart, tasks.py. Supervision externe et alertes de rupture à brancher |
+
+## Extensions
+
+P0 non validé. Aucune activation de P1 ou P2. Aucune route d’encaissement ou de transfert. Pour chaque ligne suivante, implémentation et test non exécutés.
+
+| F45 P1 | Favoris | Retrouver les profils enregistrés sans recevoir de notification de leurs déplacements. |
+| F46 P1 | Comparaison | Comparer au plus trois offres sur une durée identique et un même lieu. |
+| F47 P1 | Répétition | Générer les occurrences hebdomadaires, signaler chaque conflit et confirmer uniquement les dates choisies. |
+| F48 P1 | Report négocié | Conserver l’ancien créneau jusqu’à l’acceptation atomique du nouveau. |
+| F49 P1 | Mobile Money | Proposer Wave, Orange Money ou MTN selon contrat et disponibilité. Un retour navigateur ne valide jamais seul un règlement. |
+| F50 P1 | Reçus | Après encaissement vérifié, produire une référence unique et un justificatif téléchargeable. |
+| F51 P1 | Remboursement | Empêcher le cumul au-delà du montant encaissé. Montrer en attente jusqu’à confirmation externe. |
+| F52 P1 | Revenus | Distinguer brut, commissions, montants contestés et net effectivement versé. |
+| F53 P1 | Rapprochement | Importer un relevé, isoler références absentes, écarts de montant et doublons, exporter les écarts. |
+| F54 P1 | Progression | Comparer des évaluations de même barème par matière, avec dates et commentaires. |
+| F55 P1 | Documents pédagogiques | Limiter formats et taille, analyser les fichiers et délivrer un lien temporaire aux participants autorisés. |
+| F56 P1 | Pilotage | Suivre recherches sans résultat et couverture par commune, période et discipline, sans points individuels. |
+| F57 P2 | Liste d’attente | Alerter une famille sur une offre compatible sans lui réserver automatiquement le créneau. |
+| F58 P2 | Forfaits | Décompter une unité par cours validé et restaurer le solde après décision de remboursement applicable. |
+| F59 P2 | Multi-ville | Activer une nouvelle ville avec catalogue, tarifs, zones et support locaux indépendants. |
+| F60 P2 | Langues | Changer la langue sans perdre la réservation en cours. Prévoir libellés longs et formats locaux. |
+
+## Scénarios
+
+| ID | Verdict local | Preuve et limite |
+|---|---|---|
+| R01 | Réussi côté serveur | Cocody_R01_R02_R05_R07_R20. Aucune position du téléphone nécessaire |
+| R02 | Réussi | Même test et stream, points projetés par PostGIS. Occupation à 400 m représentée par une exception d’agenda |
+| R03 | Réussi | R03_R04, projection à 5 000 puis 5 001 m |
+| R04 | Réussi | R03_R04, horloge simulée à 89 et 90 s |
+| R05 | Réussi | gps, séquence 9 puis 8, consentement retiré, arrêt testé dans Cocody |
+| R06 | Partiel | R06_R08_R10, sans aucune présence. Refus appareil non exécuté |
+| R07 | Partiel | Cocody, plafonds 5 000 et 4 900, seconde offre à 5 750 au lieu de 5 500 |
+| R08 | Réussi côté serveur | R06_R08_R10, agenda à J+2 indépendant du GPS |
+| R09 | Réussi | R09, deux clients concurrents, un 200, un 409, une allocation réservée |
+| R10 | Réussi | R06_R08_R10, H−61 et H−60 puis annulation |
+| R11 | Réussi | R11_R12, code faux, succès, rejet du rejeu, isolement |
+| R12 | Réussi côté serveur | reserve dans R11_R12, même clé, même résultat, un événement et conflit si corps différent |
+| R13 | Non exécuté | Paiement intégré inactif |
+| R14 | Partiel | responsive_test.dart, flux indisponible. Coupure longue complète non exécutée |
+| R15 | Partiel | responsive_test.dart, 360 à 200 %. Lecteur d’écran et clavier non exécutés |
+| R16 | Réussi côté serveur | R16 et commande suspend, séance préservée, agent attribué |
+| R17 | Partiel | pg_dump et pg_restore, 0 présence après restauration. Rejeu de notification après restauration non testé |
+| R18 | Réussi côté serveur | R18, points identiques, ordre estimatif puis prix |
+| R19 | Partiel | R19, ancienne session et recherche invalidées. Cache matériel non contrôlé |
+| R20 | Partiel | Cocody et counter_chat. Réponses inspectées, aucun audit exhaustif de l’infrastructure |

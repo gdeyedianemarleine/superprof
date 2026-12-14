@@ -1,0 +1,23 @@
+# Démonstration avec deux sessions
+
+### Parent
+
+1. Ouvrir la session de Mariam. Sélectionner explicitement Maison à Cocody, Physique-chimie, Koffi en 3e et 90 min. Le GPS du parent n’intervient pas. Utiliser Compte pour ajouter un enfant ou un lieu. Un quartier sans point confirmé sert à explorer. Avant la demande, enregistrer un lieu précis avec coordonnées et repère.
+2. Awa K. est première à moins d’un kilomètre. Jean M. suit entre un et deux kilomètres. Le troisième profil, plus proche, est indisponible dans l’agenda. Les photos ne représentent pas les titulaires fictifs. La carte est une illustration, les emplacements ne permettent pas de trouver une personne.
+3. Dans un second profil de navigateur, sélectionner Awa et toucher Me retirer. Jean passe en tête. Réactiver avec Simuler à Cocody et garder la vue au premier plan. Si le signal disparaît, utiliser Planifier pour une date future. Le moteur travaille alors sur le quartier et l’agenda.
+4. Ouvrir Voir le profil, puis Consulter le devis. Le cours revient à 4 500 F, le déplacement à 500 F et le total à 5 000 F. Envoyer la demande. Le créneau immédiat proposé commence dans 45 minutes. Suivre la réponse dans Séances. Les heures sont exprimées en heure d’Abidjan.
+5. Une fois le professeur sur place, afficher le code de six chiffres et le communiquer en présence de l’adulte responsable. Vérifier le bilan, valider ou contester. Après règlement direct, déclarer le paiement et laisser un avis. Cette déclaration n’est pas une preuve bancaire.
+
+### Répétiteur
+
+La démo démarre avec un signal synthétique. Pour une nouvelle candidature, se déconnecter, choisir Donner des cours, puis renseigner le dossier et deux PDF **fictifs** dans Compte. Préparer les offres, une semaine type et les exceptions. La validation est distincte de la disponibilité. En cas de refus GPS, l’agenda planifié reste disponible.
+
+Consulter les demandes dans Séances. Laisser le signal actif jusqu’à acceptation d’une demande immédiate. Refuser, proposer un autre horaire dans la fenêtre autorisée ou accepter après avoir vérifié le trajet. Le point privé se lit depuis Voir le rendez-vous au plus tôt une heure avant. Signaler le départ puis l’arrivée. Entrer le code du parent, déposer le bilan avec la durée réelle, attendre la validation et confirmer la réception du règlement. Une fois la réservation confirmée, le signal peut être coupé.
+
+### Vérification et assistance
+
+Sélectionner Yao pour les dossiers attribués, consulter les PDF de test et motiver la validation ou la révocation. Le contrôle antivirus est absent. Ne jamais ouvrir de pièce inconnue. Choisir Inès pour les dossiers issus de Contester ou Bloquer et signaler. Actualiser, consulter la chronologie expurgée, indiquer l’état et la décision. Le numéro et l’état sont visibles dans la séance concernée. Fatou représente le second foyer, sans accès aux séances de Mariam.
+
+### Opérateur local
+
+Redémarrer le simulateur après retrait pour rétablir la scène initiale si aucune séance ne bloque l’agenda. Le job Celery inspecte les échéances toutes les 30 secondes. Utiliser une seule instance Beat. Exécuter `bash infra/check.sh` depuis la racine pour vérifier le worker et les retards. Pour suspendre un compte fictif, utiliser `docker compose exec api python manage.py suspend UUID`. L’action révoque ses sessions et déclenche une revue. Aucun écran général de suivi GPS n’est fourni.

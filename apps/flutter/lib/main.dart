@@ -1,0 +1,526 @@
+import 'dart:async';
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:geolocator/geolocator.dart';
+import 'network.dart';
+import 'ui.dart';
+import 'features/discovery/feed.dart';
+import 'features/discovery/map.dart';
+part 'features/discovery/explorer.dart';
+part 'features/account/account.dart';
+part 'features/booking/booking.dart';
+
+final transport = Provider((ref) => Api());
+void main() => runApp(const ProviderScope(child: Minprof()));
+
+class Minprof extends StatelessWidget {
+  const Minprof({super.key});
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'MINPROF',
+    debugShowCheckedModeBanner: false,
+    theme: theme(),
+    home: const Shell(),
+  );
+}
+
+class Shell extends ConsumerStatefulWidget {
+  const Shell({super.key});
+  @override
+  ConsumerState<Shell> createState() => AppState();
+}
+
+class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
+  late final api = ref.read(transport);
+  late final feed = Feed(api);
+  Data? me, child, home;
+  List children = [], homes = [], bookings = [], admin = [], offers = [];
+  String subject = 'Physique-chimie', language = '', problem = '';
+  int duration = 90, budget = 1000000, radius = 5000, tab = 0;
+  bool showMap = false, busy = false, ready = false;
+  DateTime? start;
+  Timer? refresh, gps;
+  String? live;
+  DateTime? until;
+  Position? lastPosition;
+  int seq = 0, generation = 0;
+  String get role => me?['role'] ?? '';
+  bool get parent => role == 'parent';
+  bool get teacher => role == 'teacher';
+  bool get staff => !parent && !teacher;
+  final scroll = ScrollController();
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    boot();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    scroll.dispose();
+    refresh?.cancel();
+    feed.dispose();
+    stopGps();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed && gps != null) stopGps();
+  }
+
+  void change(VoidCallback f) {
+    if (mounted) setState(f);
+  }
+
+  void say(Object e) {
+    if (mounted)
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(e.toString())));
+  }
+
+  Future<void> run(Future<void> Function() f) async {
+    if (busy) return;
+    change(() => busy = true);
+    try {
+      await f();
+    } catch (e) {
+      say(e);
+    } finally {
+      change(() => busy = false);
+    }
+  }
+
+  Future<void> boot() async {
+    try {
+      try {
+        await load();
+      } catch (e) {
+        if (e.toString() != 'Reconnectez-vous.') rethrow;
+        await demo(0);
+      }
+    } catch (e) {
+      problem = e.toString();
+    } finally {
+      change(() => ready = true);
+    }
+  }
+
+  Future<void> reset() async {
+    generation++;
+    refresh?.cancel();
+    feed.stop();
+    await stopGps();
+    me = child = home = null;
+    tab = 0;
+    start = null;
+    children = [];
+    homes = [];
+    bookings = [];
+    offers = [];
+    admin = [];
+    live = null;
+    problem = '';
+    showMap = false;
+    subject = 'Physique-chimie';
+    language = '';
+    duration = 90;
+    budget = 1000000;
+    radius = 5000;
+    if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
+  }
+
+  Future<void> demo(int n) async {
+    await reset();
+    await api.call('auth/demo', {
+      'role': [
+        'parent',
+        'teacher',
+        'verifier',
+        'support',
+        'parent',
+        'teacher',
+      ][n],
+      'account': n,
+    });
+    await load();
+  }
+
+  Future<void> load() async {
+    final id = generation;
+    final profile = await api.call('me');
+    if (id != generation) return;
+    me = profile;
+    if (parent) {
+      children = await api.call('household/learners');
+      homes = await api.call('addresses');
+      child =
+          children.where((x) => x['id'] == child?['id']).firstOrNull ??
+          children.firstOrNull;
+      home =
+          homes.where((x) => x['id'] == home?['id']).firstOrNull ??
+          homes.firstOrNull;
+      if (child != null && home != null && tab == 0) search();
+    } else if (teacher) {
+      offers = await api.call('me/offers');
+      live = me!['presence']?['id'];
+      if (live != null) until = DateTime.parse(me!['presence']['end']);
+    } else {
+      admin = await api.call(
+        role == 'support' ? 'admin/tickets' : 'admin/applications',
+      );
+    }
+    refresh?.cancel();
+    refresh = Timer.periodic(const Duration(seconds: 5), (_) async {
+      if (!staff && (tab == 1 || tab == 2 || teacher) && !busy) {
+        try {
+          final list = await api.call('bookings');
+          if (id == generation) change(() => bookings = list);
+        } catch (_) {}
+      }
+    });
+    if (!staff) bookings = await api.call('bookings');
+    change(() {});
+  }
+
+  Future<void> visit(int i) async {
+    if (i == tab) return;
+    if (i != 0) {
+      feed.stop();
+      if (gps != null && i != 1) await stopGps();
+    }
+    change(() => tab = i);
+    if (i == 0 && parent && child != null && home != null) search();
+    if (!staff && (i == 1 || i == 2)) {
+      final list = await api.call('bookings');
+      change(() => bookings = list);
+    }
+  }
+
+  Future<T?> sheet<T>(String title, Widget Function(BuildContext) content) =>
+      showModalBottomSheet<T>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        backgroundColor: Colors.white,
+        constraints: const BoxConstraints(maxWidth: 540),
+        builder: (ctx) => Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: bold(title, 22)),
+                    IconButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      tooltip: 'Fermer',
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+                space,
+                content(ctx),
+              ],
+            ),
+          ),
+        ),
+      );
+  Future<String?> choose(String title, List values, [dynamic selected]) =>
+      sheet<String>(
+        title,
+        (ctx) => Column(
+          children: [
+            for (final x in values)
+              ListTile(
+                title: txt('$x'),
+                trailing: x == selected
+                    ? const Icon(Icons.check_circle, color: green)
+                    : null,
+                onTap: () => Navigator.pop(ctx, '$x'),
+              ),
+          ],
+        ),
+      );
+  Future<Data?> form(
+    String title,
+    Map<String, String> fields, {
+    String action = 'Enregistrer',
+    String? note,
+    Data? initial,
+  }) {
+    final data = <String, dynamic>{
+      for (final k in fields.keys) k: initial?[k]?.toString() ?? '',
+    };
+    return sheet<Data>(
+      title,
+      (ctx) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (note != null) ...[txt(note, 15, muted), space],
+          for (final k in fields.keys) ...[
+            TextFormField(
+              initialValue: data[k],
+              decoration: InputDecoration(labelText: fields[k]),
+              onChanged: (s) => data[k] = s,
+            ),
+            space,
+          ],
+          button(action, () => Navigator.pop(ctx, data)),
+        ],
+      ),
+    );
+  }
+
+  List<String> get labels => staff
+      ? [role == 'support' ? 'Litiges' : 'Dossiers', 'Compte']
+      : [
+          parent ? 'Explorer' : 'Disponibilité',
+          'Séances',
+          'Messages',
+          'Compte',
+        ];
+  List<IconData> get icons => staff
+      ? [Icons.folder_outlined, Icons.person_outline]
+      : [
+          parent ? Icons.explore_outlined : Icons.radar,
+          Icons.calendar_today_outlined,
+          Icons.chat_bubble_outline_rounded,
+          Icons.person_outline,
+        ];
+  Widget get brand => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      const Icon(Icons.school_rounded, color: green, size: 36),
+      gap,
+      RichText(
+        text: const TextSpan(
+          style: TextStyle(
+            fontFamily: 'Manrope',
+            fontVariations: [FontVariation.weight(850)],
+            fontWeight: FontWeight.w900,
+            fontSize: 23,
+            letterSpacing: -.8,
+            color: ink,
+          ),
+          children: [
+            TextSpan(text: 'MIN'),
+            TextSpan(
+              text: 'PROF',
+              style: TextStyle(color: green),
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
+  Widget header(bool desktop) => Container(
+    color: Colors.white,
+    child: Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1360),
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: desktop ? 40 : 16),
+          child: Row(
+            children: [
+              brand,
+              const Spacer(),
+              if (desktop)
+                for (int i = 0; i < labels.length - 1; i++)
+                  InkWell(
+                    onTap: () => run(() => visit(i)),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 24,
+                      ),
+                      decoration: BoxDecoration(
+                        border: Border(
+                          bottom: BorderSide(
+                            color: tab == i ? green : Colors.transparent,
+                            width: 3,
+                          ),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            icons[i],
+                            size: 20,
+                            color: tab == i ? green : muted,
+                          ),
+                          gap,
+                          bold(labels[i], 15, tab == i ? green : muted),
+                        ],
+                      ),
+                    ),
+                  ),
+              if (desktop) const Spacer(),
+              IconButton(
+                onPressed: () => run(alerts),
+                tooltip: 'Notifications',
+                icon: const Icon(Icons.notifications_none_rounded, size: 25),
+              ),
+              if (desktop)
+                const SizedBox(height: 28, child: VerticalDivider(width: 36)),
+              InkWell(
+                onTap: busy ? null : switcher,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CircleAvatar(
+                      backgroundColor: mint,
+                      child: bold(
+                        me!['name'].toString().substring(0, 1),
+                        18,
+                        green,
+                      ),
+                    ),
+                    if (desktop &&
+                        MediaQuery.sizeOf(context).width >= 1120) ...[
+                      gap,
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          bold(me!['name'], 14),
+                          txt('Démo · ${roleName()}', 12, muted),
+                        ],
+                      ),
+                    ],
+                    const Icon(Icons.keyboard_arrow_down_rounded),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+  @override
+  Widget build(BuildContext context) {
+    if (!ready)
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (me == null)
+      return Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  brand,
+                  space,
+                  bold('Cours à domicile à Abidjan', 23),
+                  space,
+                  if (problem.isNotEmpty) txt(problem),
+                  button(
+                    'Trouver un répétiteur',
+                    () => run(() => signIn('parent')),
+                  ),
+                  gap,
+                  button(
+                    'Donner des cours',
+                    () => run(() => signIn('teacher')),
+                    secondary: true,
+                  ),
+                  gap,
+                  button('Démo locale', switcher, secondary: true),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    return Scaffold(
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, c) {
+            final desktop =
+                c.maxWidth >= 1024 &&
+                MediaQuery.textScalerOf(context).scale(16) < 21;
+            final rail = !desktop && c.maxWidth >= 600;
+            final content = tab == labels.length - 1
+                ? account()
+                : staff
+                ? operations()
+                : tab == 0
+                ? (parent ? explorer(desktop) : availability())
+                : lessons(tab == 2);
+            return Column(
+              children: [
+                SizedBox(height: desktop ? 78 : 68, child: header(desktop)),
+                const Divider(height: 1, color: line),
+                if (busy) const LinearProgressIndicator(minHeight: 2),
+                Expanded(
+                  child: Row(
+                    children: [
+                      if (rail)
+                        NavigationRail(
+                          selectedIndex: tab,
+                          onDestinationSelected: (i) => run(() => visit(i)),
+                          destinations: [
+                            for (int i = 0; i < labels.length; i++)
+                              NavigationRailDestination(
+                                icon: Icon(icons[i]),
+                                label: Text(labels[i]),
+                              ),
+                          ],
+                        ),
+                      Expanded(
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 1360),
+                            child: content,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (!desktop && !rail)
+                  NavigationBar(
+                    selectedIndex: tab,
+                    onDestinationSelected: (i) => run(() => visit(i)),
+                    indicatorColor: mint,
+                    backgroundColor: Colors.white,
+                    destinations: [
+                      for (int i = 0; i < labels.length; i++)
+                        NavigationDestination(
+                          icon: Icon(icons[i]),
+                          label: labels[i],
+                        ),
+                    ],
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget page(String title, List<Widget> widgets) => Center(
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 760),
+      child: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          bold(title, 27),
+          space,
+          for (final w in widgets) ...[w, space],
+        ],
+      ),
+    ),
+  );
+}

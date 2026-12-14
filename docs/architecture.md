@@ -1,0 +1,69 @@
+# Architecture du pilote local
+
+## Décisions
+
+Un ASGI sert Flutter Web et DRF sur la même origine. La politique navigateur refuse les requêtes interorigines avec en-tête personnalisé, sans ouverture CORS. Le cookie de session HttpOnly SameSite Strict est sécurisé sur HTTPS. Le mobile envoie un Bearer en mémoire. Les sessions expirent après huit heures. La limitation Redis protège les codes simulés, les origines, les PIN et les recherches. Ce dispositif local n’a pas reçu de revue de sécurité. Prévoir CSRF standard, authentification renforcée, renouvellement protégé, gestion centralisée des secrets, quotas réseau et analyse des pièces avant ouverture.
+
+La localisation de recherche est un PointField geography SRID 4326 avec GiST. PostGIS effectue ST_DWithin et ST_Distance, en mètres, longitude avant latitude. Une base SQLite ne permettrait pas de tester les exclusions d’agenda et le comportement spatial utilisés ici. Les fenêtres hebdomadaires et exceptions sont en minutes locales. Les marges d’agenda valent dix minutes de chaque côté. L’heure immédiate proposée est maintenant + 45 minutes. Le trajet reste à confirmer, faute de fournisseur validé. L’illustration locale évite d’envoyer les lieux à un service tiers. Elle n’est pas géoréférencée.
+
+Le composant Feed gère la recherche, les générations et versions, le canal WebSocket, la péremption et le repli HTTP à 30 secondes. Channels recalcule un instantané par abonnement toutes les trois secondes. Les messages complets supportent les trous de version. Ce choix simplifie le pilote mais ne convient pas encore aux objectifs de charge. Redis gère le cache et la file Celery, sans diffusion d’une position brute. L’application consulte les événements persistés dans la transaction pour les alertes internes. Aucun connecteur de diffusion externe n’est actif.
+
+## Relations
+
+```mermaid
+erDiagram
+ Account ||--o{ Session : ouvre
+ Account ||--o{ Consent : donne
+ Account ||--o{ Child : accompagne
+ Account ||--o{ Home : choisit
+ Account ||--o{ Offer : enseigne
+ Account ||--o{ Document : soumet
+ Subject ||--o{ Offer : concerne
+ Session ||--o| Presence : active
+ Session ||--o{ Search : lance
+ Home ||--o{ Search : origine
+ Home ||--o{ Quote : lieu
+ Offer ||--o{ Quote : prix
+ Quote ||--o| Booking : fige
+ Child ||--o{ Booking : suit
+ Booking ||--o| Allocation : reserve
+ Booking ||--o{ Message : contient
+ Booking ||--o{ Ticket : signale
+ Booking ||--o{ Reminder : rappelle
+ Account ||--o{ Event : recoit
+ Account ||--o{ Receipt : rejoue
+```
+
+Les comptes portent le rôle et l’agenda. Une présence par répétiteur. Un enfant par allocation avec exclusion PostgreSQL sur [début, fin[ et une seconde exclusion sur la plage réservée du professeur, initialement nulle. La confirmation verrouille les comptes puis l’enfant. Un conflit renvoie 409. Les messages et bilans sont réservés aux deux participants. Le lieu privé est copié et chiffré dans la séance. Les points des favoris restent lisibles par le serveur PostGIS, à protéger par le chiffrement de l’infrastructure.
+
+## Contrat de développement
+
+Routes dans [openapi.json](openapi.json), exportées depuis le même registre que le serveur. Cet inventaire ne décrit pas tous les schémas. Les exemples exécutables sont dans services/api/core/tests.py. Le préfixe est /api/v1. Envoyer X-Minprof avec la valeur 1 et Content-Type application/json. X-Mobile à 1 retourne un token pour Authorization Bearer. Les écritures de séance exigent Idempotency-Key sauf génération du code. Une commande exige la version retournée par GET bookings.
+
+| Étape | Corps JSON ou résultat |
+|---|---|
+| POST auth/demo | `{"account":0,"role":"parent"}` |
+| GET addresses et household/learners | Identifiants privés du foyer |
+| POST searches | `{"home":"UUID","subject":"Physique-chimie","grade":"3e","duration":90,"budget":5000,"radius":5000,"start":null}` |
+| WS /events | Envoyer `{"id":"UUID"}` avec cookie ou propriété token mobile. Réponse `{"type":"search.snapshot","id":"UUID","version":3,"items":[],"time":"2026-12-14T15:00:00+00:00"}` |
+| POST quotes | `{"search":"UUID","offer":"UUID"}` |
+| POST bookings | `{"quote":"UUID","child":"UUID"}` |
+| POST bookings/{id}/actions | `{"action":"accept","version":1,"arrivalConfirmed":true}` |
+| GET bookings/{id}/meeting | Enseignant affecté uniquement, séance confirmée, fenêtre H−60 à la fin prévue, lecture auditée et cache interdit |
+| POST me/presence | Consentement GPS préalable et compte validé |
+| PUT me/presence/{id} | seq, measured en ISO UTC, accuracy en mètres, lon, lat, toutes les valeurs obligatoires |
+| DELETE me/presence/{id} | Retrait du point |
+
+Actions principales dans lessons.py. Les réponses incluent selon le cas code, message et request_id. 401 signifie session invalide, 403 rôle interdit, 404 objet inaccessible, 409 état ou créneau en conflit, 410 expiration, 422 saisie invalide, 429 quota. Le client du Web utilise les mêmes routes dans network.dart et les vues, sans génération automatique.
+
+## Exploitation
+
+Migrations 0001 et 0002 sur base vide, puis 0002 sur copie restaurée de 0001. Employer un compte autorisé à installer PostGIS et btree_gist en local. Le retour arrière en production n’est pas validé. Préférer restauration dans une autre base et validation des comptes, engagements et alertes avant bascule.
+
+L’exercice local a utilisé pg_dump -Fc et pg_restore -e dans minprof_restore, en excluant les données de Session, Presence et Search. Décompte de présence après restauration égal à zéro. Les scripts infra/backup.sh et infra/restore.sh ajoutent le chiffrement age, non testé ici. Garder les clés hors des archives. Les journaux de transactions, la reprise à 15 minutes et la remise en service sous 4 heures restent à valider. Vérifier les rappels en attente avant de relancer Beat après une restauration.
+
+Sur une copie locale de test avec les comptes fictifs, exécuter `docker compose exec -e MINPROF_ENV=test api python manage.py benchmark`. Le banc annule sa transaction. Une série de 30 recherches séquentielles du moteur sur 1 000 offres compatibles a donné une médiane de 333,0 ms et un p95 de 552,7 ms sur l’hôte pendant des compilations. Elle exclut transport, clients, abonnements simultanés et ingestion GPS. Le plan [plan.txt](plan.txt) force la désactivation du parcours séquentiel sur le petit jeu de données pour vérifier que l’index est utilisable.
+
+## Ressources visuelles
+
+Polices Manrope sous OFL dans apps/flutter/assets. Portraits d’illustration téléchargés depuis images.unsplash.com, identifiants photo-1531123897727-8f129e1688ce et photo-1531384441138-2736e62e0919. Remplacer les portraits de démonstration avant toute communication commerciale. Carte schématique dessinée en Flutter.
