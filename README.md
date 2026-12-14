@@ -6,7 +6,7 @@ Version de développement locale en français. Les données d’exemple, les com
 
 ## Cinquième itération
 
-- **Awa → Dossier, offres et agenda → Semaine et exceptions** permet de préparer la semaine, les pauses et les jours exceptionnels. L’application détecte un enregistrement effectué depuis un autre appareil.
+- **Awa → Dossier, offres et agenda → Semaine et exceptions** permet de [préparer la semaine](docs/agenda.png), les pauses et les jours exceptionnels. L’application détecte un enregistrement effectué depuis un autre appareil.
 - **Mariam → Voir le profil → Voir les créneaux** affiche [des propositions pour sept jours](docs/creneaux.png). Choisir un horaire relance la recherche sans envoyer de demande.
 - **Compte → Consentements** permet de consulter et de modifier séparément les choix de localisation et de communication.
 
