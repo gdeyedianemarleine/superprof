@@ -10,18 +10,28 @@ from core.models import Booking, Quote, Home, Offer, Allocation
 
 @transaction.atomic
 def prepare():
-    if connection.settings_dict["NAME"] != "minprof_ui9" or Booking.objects.exists():
-        raise RuntimeError("Utiliser une base de recette minprof_ui9 vide.")
+    db = connection.settings_dict["NAME"]
+    if db not in ("minprof_ui9", "minprof_ui11") or Booking.objects.exists():
+        raise RuntimeError(
+            "Utiliser une base de recette minprof_ui9 ou minprof_ui11 vide."
+        )
     call_command("demo")
     home = Home.objects.get(owner__name="Mariam K.")
     child = home.owner.child_set.get()
-    for offset, state, payment, title in [
+    sessions = [
         (-10, "Terminée", "Réception confirmée", "Français"),
         (-7, "Terminée", "Déclaré payé", "Mathématiques"),
         (-3, "Terminée", "", "Physique-chimie"),
         (2, "En attente", "", "Français"),
         (1, "Confirmée", "", "Physique-chimie"),
-    ]:
+    ]
+    if db == "minprof_ui11":
+        sessions = [
+            (-10, "Terminée", "", "Physique-chimie"),
+            (-3, "Terminée", "", "Physique-chimie"),
+            (2, "Confirmée", "", "Physique-chimie"),
+        ]
+    for offset, state, payment, title in sessions:
         start = (now() + mins(offset * 1440)).replace(
             hour=15, minute=0, second=0, microsecond=0
         )
@@ -33,7 +43,12 @@ def prepare():
             offer=offer,
             origin=uuid4(),
             filters=dict(
-                grade=child.grade, subject=title, duration=90, start=start.isoformat()
+                grade=child.grade,
+                subject=title,
+                duration=90,
+                start=start.isoformat(),
+                radius=5000,
+                budget=10000,
             ),
             start=start,
             expires=now() + mins(5),
@@ -66,6 +81,17 @@ def prepare():
                 else {}
             ),
         )
+        if done and db == "minprof_ui11":
+            b.assessment = dict(
+                score=12 if offset == -10 else 16,
+                scale=20,
+                comment=(
+                    "Revoir la fusion et la solidification."
+                    if offset == -10
+                    else "Les changements d’état sont bien identifiés."
+                ),
+            )
+            b.save(update_fields=["assessment"])
         if not done:
             Allocation.objects.create(
                 booking=b,

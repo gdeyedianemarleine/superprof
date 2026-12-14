@@ -1,5 +1,14 @@
 # Démonstration avec deux sessions
 
+### Organiser les semaines et suivre les résultats
+
+1. Dans **Séances**, ouvrir une séance confirmée à venir. Le parent peut choisir **Répéter chaque semaine**, cocher les dates souhaitées et vérifier le montant total avant l’envoi. Une semaine indisponible reste décochée. Chaque demande est indépendante après envoi.
+2. Pour changer le rendez-vous, le parent ou le répétiteur choisit **Proposer un report**, puis indique le jour et l’heure d’Abidjan. L’autre adulte doit confirmer le nouvel horaire. Le refus et le retrait conservent le créneau initial.
+3. Sur une séance terminée, le répétiteur choisit **Progression scolaire**, sélectionne le barème et relit la note et le commentaire avant confirmation. Une seule évaluation est acceptée par séance. Le parent peut consulter l’historique du même enfant dans la même matière.
+4. Pour un paiement Jèko vérifié par le serveur, le parent peut ouvrir **Justificatif de paiement** et télécharger le fichier texte. Les paiements directs et les comptes de démonstration ne produisent pas ce justificatif.
+
+[Voir les captures et les limites du pilote](supervision11.md).
+
 ### Comparer, retrouver un profil, récupérer ses données
 
 Depuis **Explorer**, choisir un domicile et une durée. Si au moins deux répétiteurs sont proposés, toucher **Comparer**, cocher deux ou trois profils et choisir **Comparer la sélection**. Ouvrir une fiche pour voir le détail. Le cœur enregistre le répétiteur dans **Favoris**. Pour réserver, revenir à une recherche à jour.

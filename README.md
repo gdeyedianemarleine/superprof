@@ -4,6 +4,15 @@ Version de développement locale en français. Les données d’exemple, les com
 
 ![Recherche à Cocody](docs/explorer.png)
 
+## Onzième itération
+
+- Depuis une séance confirmée à venir, la famille choisit ses [prochaines semaines](docs/v11-weekly.png) et [vérifie le total](docs/v11-review.png). Chaque nouvelle date attend l’accord du répétiteur.
+- Les deux adultes peuvent [négocier un report](docs/v11-report.png). Le créneau initial reste confirmé jusqu’à l’accord.
+- Après le cours, [Progression scolaire](docs/v11-scores.png) présente les notes et commentaires par matière et barème.
+- Un justificatif téléchargeable est prévu après confirmation serveur d’un règlement Jèko. Les encaissements réels restent désactivés.
+
+[Contrôles et limites](docs/supervision11.md) · [Guide des séances](docs/guides.md) · [Migrations](docs/reprise.md)
+
 ## Dixième itération
 
 - **Explorer** permet de [comparer deux ou trois offres](docs/v10-compare.png) à domicile et durée identiques. Le cœur enregistre un profil dans les [favoris privés](docs/v10-favorites.png).

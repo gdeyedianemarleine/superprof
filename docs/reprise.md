@@ -1,5 +1,9 @@
 # Reprise du projet
 
+## Passage à la V11
+
+Sauvegarder PostgreSQL. Dans `services/api`, lancer `python manage.py migrate` pour appliquer `0016_reschedule` et `0017_assessment`. Les réservations existantes commencent sans proposition de report et sans évaluation chiffrée. Relancer ASGI, Celery et le planificateur unique, servir la compilation Flutter, puis vérifier `python manage.py check_services` après le premier nettoyage. La génération d’un justificatif relit une confirmation existante. Elle n’active aucun connecteur de paiement. [Recette des séances](supervision11.md).
+
 ## Passage à la V10
 
 Sauvegarder la base, puis lancer `python manage.py migrate` dans `services/api`. Les migrations `0014_favorites` et `0015_coverage` créent des tables vides. Relancer ASGI, le worker et son planificateur unique. Servir le nouveau client Flutter. Après le premier passage de la tâche périodique, vérifier `python manage.py check_services`. En Compose, `bash infra/check.sh` intègre ce contrôle. Voir [les alertes et la recette V10](supervision10.md).
