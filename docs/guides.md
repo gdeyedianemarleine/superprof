@@ -1,5 +1,13 @@
 # Démonstration avec deux sessions
 
+### Comparer, retrouver un profil, récupérer ses données
+
+Depuis **Explorer**, choisir un domicile et une durée. Si au moins deux répétiteurs sont proposés, toucher **Comparer**, cocher deux ou trois profils et choisir **Comparer la sélection**. Ouvrir une fiche pour voir le détail. Le cœur enregistre le répétiteur dans **Favoris**. Pour réserver, revenir à une recherche à jour.
+
+Dans **Compte → Mes données**, demander un export puis confirmer le premier code. Après la réponse de l’assistance, ouvrir **Accéder à mes données** et demander un nouveau code. Choisir **Préparer mon export**. Sur le Web, télécharger le JSON uniquement sur un appareil privé. Sur mobile, la copie vers le presse-papiers nécessite une confirmation.
+
+Dans **Administration → Couverture**, choisir la période, la commune et la matière. Un écran vide peut signifier que le seuil de cinq parents distincts par jour et par groupe n’est pas atteint. [Interpréter les résultats et les alertes](supervision10.md).
+
 ### Tableaux de bord et confidentialité
 
 Dans chaque session, ouvrir **Bilan**. Filtrer par mois et par matière, puis par enfant côté famille. Pour revenir au détail, choisir **Toutes les séances**. Une famille sans historique peut commencer par **Trouver un répétiteur**. Le répétiteur peut ouvrir **Mes disponibilités**.

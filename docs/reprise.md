@@ -1,5 +1,9 @@
 # Reprise du projet
 
+## Passage à la V10
+
+Sauvegarder la base, puis lancer `python manage.py migrate` dans `services/api`. Les migrations `0014_favorites` et `0015_coverage` créent des tables vides. Relancer ASGI, le worker et son planificateur unique. Servir le nouveau client Flutter. Après le premier passage de la tâche périodique, vérifier `python manage.py check_services`. En Compose, `bash infra/check.sh` intègre ce contrôle. Voir [les alertes et la recette V10](supervision10.md).
+
 ## Mise à jour des tableaux de bord
 
 Sauvegarder la base. Dans `services/api`, exécuter `python manage.py migrate` jusqu’à `0013_home_lessons`. Relancer ASGI, le worker Celery et le planificateur périodique, puis servir la nouvelle compilation Flutter. Garder une seule instance du planificateur. Vérifier le passage de `core.tasks.cleanup` pour la réattribution des dossiers.

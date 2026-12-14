@@ -4,6 +4,14 @@ Version de développement locale en français. Les données d’exemple, les com
 
 ![Recherche à Cocody](docs/explorer.png)
 
+## Dixième itération
+
+- **Explorer** permet de [comparer deux ou trois offres](docs/v10-compare.png) à domicile et durée identiques. Le cœur enregistre un profil dans les [favoris privés](docs/v10-favorites.png).
+- **Compte → Mes données** permet de récupérer une copie JSON du compte après réponse de l’assistance et vérification par un nouveau code.
+- **Administration → Couverture** indique les [recherches sans résultat](docs/v10-coverage.png) pour les groupes suffisamment nombreux. La synthèse signale les incidents détectés.
+
+[Parcours, confidentialité et contrôles V10](docs/supervision10.md) · [Migration](docs/reprise.md)
+
 ## Neuvième itération
 
 - **Bilan** rassemble les prochaines séances, les actions à effectuer, les dépenses de la famille ou les montants bruts du répétiteur et les progrès de l’élève.

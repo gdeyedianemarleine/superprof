@@ -4,8 +4,8 @@ Périmètre local, décembre 2026. « Testé » désigne le comportement couvert
 
 ## Exécutions
 
-- 186 tests Django, dont 9 contrôles transversaux de la [neuvième itération](supervision9.md), sur PostgreSQL/PostGIS et Redis, tous réussis. Vérification de la concurrence par deux connexions et du flux par deux sessions sur le consommateur ASGI.
-- 89 tests Flutter réussis. Les tests responsive_test.dart utilisent une API injectée et une police de test. Largeurs 360 avec texte doublé, 390, 768, 1024, 1152, 1320, 1440 et 844 en paysage. widget_test.dart contrôle l’ordre des paquets et le format XOF.
+- 205 tests Django, dont 4 contrôles transversaux de la [dixième itération](supervision10.md), sur PostgreSQL/PostGIS et Redis, tous réussis. Vérification de la concurrence par deux connexions et du flux par deux sessions sur le consommateur ASGI.
+- 97 tests Flutter réussis. Les tests responsive_test.dart utilisent une API injectée et une police de test. Largeurs 360 avec texte doublé, 390, 768, 1024, 1152, 1320, 1440 et 844 en paysage. widget_test.dart contrôle l’ordre des paquets et le format XOF.
 - flutter analyze sans anomalie. dart format et Black exécutés. flutter build web réussi. Intégration app_test.dart avec Chromium et serveur de développement réussie sur une base isolée jusqu’à la [demande en attente](demande.png), objectif saisi au clavier, total de 5 000 F CFA et relecture après enregistrement. Captures tests/web.py en six dimensions.
 - Les compilations mobiles sont confiées à [GitHub Actions](ci.md). L’environnement Linux local ne dispose ni du SDK Android ni de Xcode. Voir les [contrôles mobiles](android.md). Lecteur d’écran, vérification clavier complète, tests physiques GPS, charge simultanée pendant 30 minutes et revue juridique non exécutés.
 
@@ -67,15 +67,17 @@ Voir la [huitième supervision](supervision8.md) pour les essais SMTP, SMS, Jèk
 | F40 | Testé local | operations.py et operations.dart. Désactivation versionnée, nouvelles offres bloquées, engagements conservés |
 | F41 | Partiel | Avis et messages signalés, décision motivée, recours unique, quarantaine et réattribution. Délais de conservation à fixer |
 | F42 | Testé local | Journal pseudonymisé par jour, agent et opération. 100 entrées par réponse, conservation à définir |
-| F43 | Partiel | privacy.py et privacy.dart. Sessions révocables, demande par code simulé et réponse de l’assistance. Export effectif et suppression à réaliser |
-| F44 | Partiel | infra/check.sh, feed.dart, tasks.py. Supervision externe et alertes de rupture à brancher |
+| F43 | Partiel | privacy.py et privacy.dart. Sessions révocables, demande par code simulé et réponse de l’assistance. Export JSON vérifié après traitement et nouveau code. Effacement effectif non automatisé |
+| F44 | Partiel | infra/check.sh, feed.dart, tasks.py. Alertes internes, contrôle des retards et incidents de flux. Supervision externe à raccorder |
 
 ## Extensions
 
-P0 non validé. Aucune activation de P1 ou P2. Les premières fonctions de F49 et de vérification des règlements sont développées derrière une option désactivée. Les autres extensions restent à réaliser.
+Validation de production en attente. F45, F46 et F56 sont accessibles dans le pilote. Les premières fonctions de F49 sont développées derrière une option désactivée.
 
-| F45 P1 | Favoris | Retrouver les profils enregistrés sans recevoir de notification de leurs déplacements. |
-| F46 P1 | Comparaison | Comparer au plus trois offres sur une durée identique et un même lieu. |
+| Module | Fonction | État ou objectif restant |
+|---|---|---|
+| F45 P1 | Favoris | [Testé localement](supervision10.md).  Retrouver les profils enregistrés sans recevoir de notification de leurs déplacements. |
+| F46 P1 | Comparaison | [Testé localement](supervision10.md).  Comparer au plus trois offres sur une durée identique et un même lieu. |
 | F47 P1 | Répétition | Générer les occurrences hebdomadaires, signaler chaque conflit et confirmer uniquement les dates choisies. |
 | F48 P1 | Report négocié | Conserver l’ancien créneau jusqu’à l’acceptation atomique du nouveau. |
 | F49 P1 | Mobile Money | Intégration partielle Jèko, tests sans appel marchand. Activation et validation contractuelle restantes. Un retour navigateur ne valide jamais seul un règlement. |
@@ -85,7 +87,7 @@ P0 non validé. Aucune activation de P1 ou P2. Les premières fonctions de F49 e
 | F53 P1 | Rapprochement | Importer un relevé, isoler références absentes, écarts de montant et doublons, exporter les écarts. |
 | F54 P1 | Progression | Comparer des évaluations de même barème par matière, avec dates et commentaires. |
 | F55 P1 | Documents pédagogiques | Limiter formats et taille, analyser les fichiers et délivrer un lien temporaire aux participants autorisés. |
-| F56 P1 | Pilotage | Suivre recherches sans résultat et couverture par commune, période et discipline, sans points individuels. |
+| F56 P1 | Pilotage | [Testé localement](supervision10.md).  Suivre recherches sans résultat et couverture par commune, période et discipline, sans points individuels. |
 | F57 P2 | Liste d’attente | Alerter une famille sur une offre compatible sans lui réserver automatiquement le créneau. |
 | F58 P2 | Forfaits | Décompter une unité par cours validé et restaurer le solde après décision de remboursement applicable. |
 | F59 P2 | Multi-ville | Activer une nouvelle ville avec catalogue, tarifs, zones et support locaux indépendants. |
