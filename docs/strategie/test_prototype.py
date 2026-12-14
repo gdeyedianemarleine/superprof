@@ -1,0 +1,35 @@
+from playwright.sync_api import sync_playwright
+from pathlib import Path
+with sync_playwright() as w:
+ b=w.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+ for width in [360,390,768,1024,1440]:
+  p=b.new_page(viewport=dict(width=width,height=800),offline=True)
+  p.set_content(Path('prototype.html').read_text())
+  def check():
+   assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
+  check()
+  assert p.locator('#compact').bounding_box()['y']<800
+  p.fill('#budget','4900')
+  assert p.is_hidden('#go')
+  p.click('#limit button')
+  assert '3 500' in p.inner_text('#total')
+  p.fill('#budget','2000')
+  assert p.is_hidden('#go') and not p.locator('#limit button').count()
+  p.fill('#budget','5000')
+  p.locator('#times button').nth(1).click()
+  p.click('#go')
+  check()
+  p.select_option('#q0',index=2)
+  p.select_option('#q1',index=3)
+  p.click('#summary')
+  check()
+  assert 'sans aide' in p.inner_text('#report')
+  p.click('footer button')
+  assert p.is_visible('#choose')
+  p.select_option('#topic',index=1)
+  p.click('#go')
+  p.click('#summary')
+  assert 'Aucune conclusion' in p.inner_text('#reading')
+  print(width,'OK')
+  p.close()
+ b.close()
