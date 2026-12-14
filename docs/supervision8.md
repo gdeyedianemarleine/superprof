@@ -29,3 +29,16 @@ flutter test --no-pub test/education_test.dart
 ## Limites d’interprétation
 
 L’indicateur de scolarisation compte les inscriptions de tous âges dans le secondaire. Les taux d’achèvement portent sur l’entrée en dernière classe de chaque cycle. Leur différence ne mesure pas les abandons. La statistique nationale peut contextualiser le besoin d’accompagnement au secondaire. Pour dimensionner une offre dans une commune, il faut des observations locales distinctes. Aucune série n’intervient dans le classement des enseignants ou la tarification des familles.
+
+## Intégration des contacts et paiements
+
+Le contrôle complet a exécuté 159 tests Django sur PostgreSQL, PostGIS et Redis, puis 74 tests Flutter. Les deux suites ont réussi. Les migrations 0011 et 0012 ont été appliquées sur la base du pilote et rejouées lors de la création des bases de test. `makemigrations --check --dry-run` n’a détecté aucun écart.
+
+| Fonction | Contrôle | Limite |
+|---|---|---|
+| E-mail | Un véritable échange SMTP local avec Mailpit a permis de confirmer une adresse fictive, refuser la réutilisation du code et retirer l’adresse. | Aucun relais Internet utilisé |
+| Téléphone | Connexion, changement de ligne et demande de confidentialité avec serveur HTTPS simulé. Un code local ne valide pas une session SMS réelle. | Aucun appareil Android ni opérateur sollicité |
+| Jèko | Tests du format d’API, des montants, des droits, de la création unique, de la perte de réponse et des succès reçus pendant un litige. | Aucun appel marchand ni transfert |
+| Web | Les octets servis correspondent à la compilation locale. Chromium a sélectionné la série de scolarisation secondaire après affichage mobile, puis vérifié les zones et le dossier du vérificateur dans des sessions séparées. | Les comptes et positions sont simulés |
+
+L’audit a conduit à séparer les variables du simulateur et des connecteurs, à invalider l’accès direct aux comptes fictifs en mode externe et à vérifier de nouveau la session après verrouillage pour l’adresse et le paiement. Les services externes refusent de démarrer avec les valeurs de développement de la clé Django. L’activation de ces mesures ne remplace pas une recette de production.

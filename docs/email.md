@@ -31,3 +31,14 @@ Les envois distants exigent également une passerelle SMS configurée en mode `g
 Le code expire après cinq minutes et reste lié au compte, à la session et au numéro. Cinq essais maximum sont permis. Un compte peut demander un code par minute, avec un plafond de quatre par heure par compte et par destinataire. Les limites s’appliquent même si le transport échoue. Les erreurs incluent 422 pour saisie invalide ou code périmé, 429 pour limite atteinte, 403 pour compte exclu et 503 si l’envoi est indisponible.
 
 L’adresse est chiffrée en base. Redis conserve temporairement la demande chiffrée avec une empreinte HMAC du code. Les événements d’audit ne contiennent ni adresse ni code. Protéger la clé Django et les sauvegardes. Éviter la journalisation des corps HTTP et des échanges SMTP.
+
+## Test SMTP local reproductible
+
+Le service Compose `mailpit` reçoit les courriels de développement, sans relais. Son interface reste sur `127.0.0.1:8025`. L’essai automatisé séparé ci-dessous utilise des ports différents avec Django sur l’hôte, PostgreSQL et Redis du pilote déjà démarrés. Il annule la transaction de test et détruit le conteneur éphémère à l’arrêt. Son code temporaire ne figure pas dans les sorties.
+
+```bash
+docker run -d --rm --name minprof-mailpit-test -p 127.0.0.1:11025:1025 -p 127.0.0.1:18025:8025 axllent/mailpit:v1.27.8
+cd services/api
+python manage.py shell < ../../tests/mailpit_smoke.py
+docker stop minprof-mailpit-test
+```

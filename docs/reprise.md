@@ -38,13 +38,21 @@ Appliquer la migration 0010 avec `python manage.py migrate`, puis redémarrer AS
 
 Consulter [la supervision](supervision7.md) et [les parcours](guides.md). Les frais d’annulation nuls et le délai de grâce de quinze minutes relèvent du pilote. Confirmer leur application sur le terrain avant tout déploiement.
 
+## Huitième itération
+
+Appliquer les migrations 0011 et 0012, puis redémarrer ASGI et Celery avec Beat. Le contrat OpenAPI expose 58 chemins. Compose ajoute Mailpit et transmet les variables de connexion au serveur concerné. Le simulateur ne reçoit ni clé marchande ni identifiants de passerelle. Les paramètres par défaut n’envoient rien à l’extérieur.
+
+Depuis le dossier `services/api`, exécuter `python manage.py check_integrations` dans l’environnement du serveur API. Avec Compose, utiliser `docker compose exec api python manage.py check_integrations`. Cette commande vérifie les modes et la présence des paramètres nécessaires. Elle ne révèle aucun identifiant, ne teste pas la validité des clés et ne contacte aucun prestataire. Une configuration demandée mais incomplète produit un code de sortie non nul.
+
+Toute connexion externe exige un environnement isolé des comptes de démonstration, des bases et caches distincts, une clé `DJANGO_SECRET` générée aléatoirement et conservée dans un gestionnaire de secrets. Le serveur rejette les clés courtes ou manifestement faibles en mode externe. La clé protège aussi les données chiffrées du pilote. Ne jamais la remplacer sur une base existante sans procédure de migration des données et de révocation des sessions. Les comptes fictifs et leurs sessions sont refusés en mode externe. Ne pas utiliser les commandes de peuplement ou le simulateur pour un essai réel.
+
 ## Prochain chantier
 
-1. Isoler l’accès de démonstration dans une distribution distincte. Remplacer le code affiché par un adaptateur SMS sous contrat. Prévoir une procédure en cas de perte de la ligne, puis ajouter un second facteur pour le personnel, rotation et renouvellement de session, CSRF standard, contrôle des pièces et politique de rétention. Désactiver le simulateur avant toute expérimentation hors environnement fictif. Ne pas lever le verrou de production durant ces travaux.
+1. Isoler l’accès de démonstration dans une distribution distincte. Tester la passerelle SMS avec une ligne dédiée et confirmer la livraison avec l’opérateur. Prévoir une procédure en cas de perte de la ligne, puis ajouter un second facteur pour le personnel, rotation et renouvellement de session, CSRF standard, contrôle des pièces et politique de rétention. Désactiver le simulateur avant toute expérimentation hors environnement fictif. Ne pas lever le verrou de production durant ces travaux.
 2. Fermer les écarts P0 de recette.md. En priorité, tester l’inférence de position, limiter les abonnements par origine, vérifier les points et secteurs, dédupliquer les flux GPS, évaluer le renouvellement du flux après expiration et les références privées temporaires. Évaluer le curseur sous changements simultanés, la diffusion Redis par zone et le recalcul incrémental. Le WebSocket courant réutilise la session et pousse un état complet toutes les trois secondes.
 3. Compléter le routage déclaratif, la navigation arrière, les essais d’historique long, l’accessibilité, les pages de modération, la pagination du journal, la gestion des zones et le traitement effectif des demandes de confidentialité. Les vues utilisent des onglets et des feuilles modales. Le contrôle d’accès est côté serveur. Le serveur Django reste un module pilote à subdiviser avant extension. Le contrat OpenAPI par route doit être enrichi de schémas et vérifié automatiquement contre Dart.
 4. Réaliser les tests sur Android et iOS, le test de charge de 30 minutes avec 200 recherches simultanées et 35 mesures par seconde, les vérifications de perte et reprise réseau, l’exercice de sauvegarde chiffrée et le contrôle du rejeu des alertes. Prévoir authentification et chiffrement des sauvegardes, validation légale en Côte d’Ivoire et recette terrain.
-5. Les adaptateurs commerciaux SMS, routage, notification et paiement ne sont pas livrés. Les choix fournisseur, les contrats et les secrets ne sont pas connus. Les lots P1/P2 restent suspendus à la validation P0, selon le cahier. Aucun débit, transfert ou remboursement réel ne doit être tenté.
+5. Les connecteurs SMS et Jèko sont livrés sans accès marchand, matériel dédié ni validation en conditions réelles. Le routage et les notifications système restent à intégrer. Les lots P1/P2 restent suspendus à la validation P0, selon le cahier. Aucun débit, transfert ou remboursement réel ne doit être tenté.
 
 ## Décisions à confirmer
 

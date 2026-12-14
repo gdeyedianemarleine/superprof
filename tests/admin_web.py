@@ -38,10 +38,15 @@ with sync_playwright() as engine:
         with page.expect_response("**/api/v1/admin/education", timeout=15000) as data:
             page.get_by_role("button", name="Éducation").click(timeout=10000)
         assert data.value.ok and data.value.json()["country"] == "CIV"
+        indicators = data.value.json()["indicators"]
+        secondary = next(item for item in indicators if item["code"] == "SE.SEC.ENRR")
+        assert secondary["year"] >= 2024 and secondary["value"] > 0
         page.wait_for_timeout(900)
         page.screenshot(path="/tmp/education-mobile.png")
         page.set_viewport_size({"width": 1440, "height": 1040})
         page.wait_for_timeout(900)
+        page.get_by_role("button", name=secondary["label"]).first.click(timeout=10000)
+        page.wait_for_timeout(700)
         page.screenshot(path="/tmp/education-web.png")
         assert not errors, errors
         print(

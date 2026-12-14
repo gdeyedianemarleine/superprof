@@ -38,3 +38,11 @@ Depuis `services/api`, exécuter `python -m unittest core.test_jeko`. Les tests 
 - [Parcours hébergé](https://developer.jeko.africa/docs/payments/checkout)
 - [Création d’une demande](https://developer.jeko.africa/api-reference/payment-requests/PaymentRequests_createPaymentRequest)
 - [Consultation d’une demande](https://developer.jeko.africa/api-reference/payment-requests/PaymentRequests_getPaymentRequest)
+
+## Règlement d’une séance
+
+L’API et le worker doivent partager les mêmes paramètres Jèko et la même base. La disponibilité de l’option dans Flutter suppose un compte parent personnel connecté par SMS, une passerelle SMS configurée côté API et un cours terminé avec un répétiteur non fictif. En l’absence de ces conditions, le règlement direct du pilote reste disponible selon les règles de la séance.
+
+Après confirmation, `POST payments/{id}/jeko` reçoit l’identifiant de séance dans le chemin et les champs `method`, `version`, `confirm` dans le corps. Le serveur refuse un montant fourni par le client. Une contrainte unique limite la séance à une demande, même si plusieurs appareils tentent la commande. `GET payments/{id}/jeko` fournit son état au parent. Le lien n’est disponible que pour une opération en attente encore autorisée.
+
+Le worker traite jusqu’à dix demandes par passage, avec un déclenchement toutes les quinze secondes. Une création trop ancienne est annulée avant envoi. Une création dont la réponse a été perdue passe à `uncertain` sans réémission. Une confirmation reçue après un litige passe à `review` sans valider le paiement de la séance. Ces situations exigent un rapprochement manuel avec le compte marchand, qui doit rester accessible à l’exploitant. Aucune procédure de résolution automatique, relance après refus ou répartition des fonds entre professeurs n’est livrée. Ne pas activer la collecte réelle tant que les contrats, les scénarios de reprise, les remboursements et la recette marchande ne sont pas validés.

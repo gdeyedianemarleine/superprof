@@ -4,6 +4,16 @@ Version de développement locale en français. Les données d’exemple, les com
 
 ![Recherche à Cocody](docs/explorer.png)
 
+## Huitième itération
+
+- [GitHub Actions](https://github.com/gdeyedianemarleine/superprof/actions/workflows/flutter.yml) vérifie le client, puis compile le Web, Android et iOS. Voir [les cibles et la configuration mobile](docs/ci.md).
+- **Compte → Adresse e-mail** permet de vérifier une adresse sur un compte personnel. Le serveur libre [Mailpit](https://github.com/axllent/mailpit) capture les messages locaux. [Configuration SMTP](docs/email.md).
+- La [passerelle SMS Android auto-hébergée](docs/sms.md) prend en charge les codes de connexion, le changement de numéro et les demandes de confidentialité. La SIM et les SMS restent soumis au tarif de l’opérateur.
+- Le [paiement Jèko](docs/jeko.md) reste désactivé. Le serveur calcule le montant depuis le devis et interroge le prestataire pour vérifier un règlement. Aucun bac à sable Jèko n’est disponible.
+- [Trois séries éducatives de Côte d’Ivoire](docs/supervision8.md) sont disponibles sous **Administration → Éducation** avec les données de l’UNESCO publiées par la Banque mondiale.
+
+Conserver le pilote en simulation. Les paramètres de [.env.example](.env.example) ne contiennent aucun identifiant marchand. Lire [les précautions de reprise](docs/reprise.md) avant de changer le mode de fonctionnement.
+
 ## Septième itération
 
 - **Familles** — Choisir une zone de recherche, repérer les offres correspondantes et modifier les critères en cas de résultat vide.

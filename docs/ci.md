@@ -1,6 +1,6 @@
 # Vérifier et compiler le client Flutter
 
-Le workflow [Flutter](../.github/workflows/flutter.yml) démarre sur les demandes d’intégration et les envois vers `main` qui modifient le client, le workflow ou l’un des scripts associés. Une exécution manuelle est possible depuis **Actions → Flutter → Run workflow** lorsque le fichier est présent sur la branche par défaut. Une nouvelle exécution sur la même référence annule celle en cours.
+Le workflow [Flutter](../.github/workflows/flutter.yml) démarre sur les demandes d’intégration et les envois vers `main` qui modifient le client, le fichier de données éducatives testé, le workflow ou l’un des scripts associés. Une exécution manuelle est possible depuis **Actions → Flutter → Run workflow** lorsque le fichier est présent sur la branche par défaut. Une nouvelle exécution sur la même référence annule celle en cours.
 
 Le job `check` examine les permissions natives, résout les dépendances avec `pubspec.lock`, puis lance l’analyse Dart et les tests unitaires et de widgets. Après leur réussite, les trois compilations démarrent en parallèle. Un échec sur une cible laisse les autres continuer. Chaque sortie validée est téléchargeable pendant sept jours depuis la page de l’exécution, sous le nom `minprof-<cible>-<commit>-<tentative>`.
 
