@@ -1,0 +1,180 @@
+import 'package:flutter/services.dart';
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:minprof/main.dart';
+import 'package:minprof/network.dart';
+import 'package:web_socket_channel/web_socket_channel.dart';
+
+class _Sink extends Fake implements WebSocketSink {
+  @override
+  Future<void> close([int? closeCode, String? closeReason]) async {}
+}
+
+class _Channel extends Fake implements WebSocketChannel {
+  @override
+  final stream = StreamController<dynamic>().stream;
+  @override
+  final sink = _Sink();
+  @override
+  Future<void> get ready => Future.value();
+}
+
+class _Api extends Api {
+  final List<Data> searches = [];
+  Data? quote;
+  @override
+  WebSocketChannel subscribe(String id) => _Channel();
+  @override
+  Future<dynamic> call(String route, [Data? body, String? method]) async {
+    final start = DateTime.now()
+        .toUtc()
+        .add(const Duration(minutes: 45))
+        .toIso8601String();
+    final price = {
+      'duration': 90,
+      'hourly': 3000,
+      'course': 4500,
+      'travel': 500,
+      'total': 5000,
+    };
+    switch (route) {
+      case 'me':
+        return {
+          'name': 'Mariam K.',
+          'role': 'parent',
+          'subjects': ['Physique-chimie'],
+        };
+      case 'household/learners':
+        return [
+          {
+            'id': 'child',
+            'grade': '3e',
+            'nickname': 'Koffi',
+            'goal': 'Objectif privé',
+          },
+        ];
+      case 'addresses':
+        return [
+          {
+            'id': 'home',
+            'confirmed': true,
+            'label': 'Maison',
+            'area': 'Cocody',
+          },
+        ];
+      case 'searches':
+        searches.add(body!);
+        return {
+          'id': 's',
+          'version': 1,
+          'items': [
+            if (body['budget'] >= 5000)
+              {
+                'id': 'offer',
+                'name': 'Awa K.',
+                'subject': 'Physique-chimie',
+                'grade': '3e',
+                'age': 3,
+                'start': start,
+                'band': 'Moins de 1 km',
+                'language': 'Français',
+                'bio': 'Cours à domicile',
+                'reviews': [],
+                'count': 0,
+                'price': price,
+              },
+          ],
+        };
+      case 'quotes':
+        quote = body;
+        return {
+          'id': 'q',
+          'objective': 'Objectif validé par le serveur',
+          'price': price,
+          'expires': start,
+          'start': start,
+        };
+      default:
+        return [];
+    }
+  }
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async {
+    final font = FontLoader('Manrope')
+      ..addFont(rootBundle.load('assets/manrope.ttf'));
+    await font.load();
+  });
+  Future<_Api> setup(WidgetTester tester, Size size) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final api = _Api();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [transport.overrideWithValue(api)],
+        child: const Minprof(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return api;
+  }
+
+  Future<void> tap(WidgetTester tester, String label) async {
+    await tester.ensureVisible(find.text(label).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(label).first);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets(
+    'La recherche compacte présente le tarif et son action sans défilement',
+    (tester) async {
+      await setup(tester, const Size(360, 800));
+      expect(find.text('5 000 F').hitTestable(), findsOneWidget);
+      expect(find.text('Voir le profil').hitTestable(), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+  testWidgets(
+    'Aucun objectif privé transmis sans choix et devis renvoyé visible',
+    (tester) async {
+      final api = await setup(tester, const Size(390, 844));
+      await tap(tester, 'Voir le profil');
+      await tap(tester, 'Consulter le devis');
+      expect(api.quote, isNull);
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        isEmpty,
+      );
+      await tap(tester, 'À préciser avec le répétiteur');
+      expect(api.quote?['child'], 'child');
+      expect(api.quote?['objective'], 'À préciser avec le répétiteur');
+      expect(api.quote.toString(), isNot(contains('Objectif privé')));
+      expect(find.text('Objectif validé par le serveur'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+  testWidgets(
+    'La durée ne change que sur action, à plafond et rayon constants',
+    (tester) async {
+      final api = await setup(tester, const Size(390, 844));
+      await tap(tester, 'Filtres');
+      await tester.enterText(find.byType(TextFormField).first, '4 900');
+      await tester.pumpAndSettle();
+      await tap(tester, 'Appliquer');
+      expect(api.searches.last['duration'], 90);
+      expect(api.searches.last['budget'], 4900);
+      final previous = api.searches.last;
+      await tap(tester, 'Rechercher pour 60 min');
+      expect(api.searches.last, {...previous, 'duration': 60});
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+}

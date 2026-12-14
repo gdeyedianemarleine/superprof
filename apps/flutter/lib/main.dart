@@ -6,10 +6,12 @@ import 'package:file_picker/file_picker.dart';
 import 'package:geolocator/geolocator.dart';
 import 'network.dart';
 import 'ui.dart';
+import 'features/account/location_picker.dart';
 import 'features/discovery/feed.dart';
 import 'features/discovery/map.dart';
 part 'features/discovery/explorer.dart';
 part 'features/account/account.dart';
+part 'features/account/privacy.dart';
 part 'features/booking/booking.dart';
 
 final transport = Provider((ref) => Api());
@@ -71,6 +73,22 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed && gps != null) stopGps();
+    if (state == AppLifecycleState.resumed && me != null && !busy)
+      unawaited(verifySession());
+  }
+
+  Future<void> verifySession() async {
+    final current = generation;
+    try {
+      await api.call('me');
+    } on SessionExpired {
+      if (current != generation || !mounted) return;
+      await reset();
+      api.clearIdentity();
+      say('Session terminée. Reconnectez-vous.');
+    } catch (_) {
+      /* La reprise réseau est assurée par Feed. */
+    }
   }
 
   void change(VoidCallback f) {
@@ -89,6 +107,10 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
     change(() => busy = true);
     try {
       await f();
+    } on SessionExpired {
+      await reset();
+      api.clearIdentity();
+      say('Session terminée. Reconnectez-vous.');
     } catch (e) {
       say(e);
     } finally {
@@ -115,7 +137,7 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
     generation++;
     refresh?.cancel();
     feed.stop();
-    await stopGps();
+    final stopping = stopGps();
     me = child = home = null;
     tab = 0;
     start = null;
@@ -132,7 +154,12 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
     duration = 90;
     budget = 1000000;
     radius = 5000;
-    if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
+    if (mounted) {
+      Navigator.of(context).popUntil((r) => r.isFirst);
+      ScaffoldMessenger.of(context).clearSnackBars();
+      change(() {});
+    }
+    await stopping;
   }
 
   Future<void> demo(int n) async {
@@ -176,12 +203,25 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
       );
     }
     refresh?.cancel();
-    refresh = Timer.periodic(const Duration(seconds: 5), (_) async {
+    bool fetching = false;
+    refresh = Timer.periodic(const Duration(seconds: 5), (timer) async {
+      if (fetching || busy || id != generation) return;
+      if (timer.tick % 6 == 0) await verifySession();
+      if (id != generation || !mounted) return;
       if (!staff && (tab == 1 || tab == 2 || teacher) && !busy) {
         try {
+          fetching = true;
           final list = await api.call('bookings');
-          if (id == generation) change(() => bookings = list);
-        } catch (_) {}
+          if (id == generation && !busy) change(() => bookings = list);
+        } on SessionExpired {
+          if (id == generation) {
+            await reset();
+            api.clearIdentity();
+          }
+        } catch (_) {
+        } finally {
+          fetching = false;
+        }
       }
     });
     if (!staff) bookings = await api.call('bookings');

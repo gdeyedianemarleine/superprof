@@ -87,27 +87,12 @@ extension AccountView on AppState {
   }
 
   Future<void> newAddress() async {
-    final area = await choose('Où aura lieu le cours ?', ['Cocody', 'Angré']);
-    if (area == null) return;
-    final d = await form(
-      'Ajouter un lieu',
-      {
-        'label': 'Nom du lieu',
-        'instructions': 'Repère pour le rendez-vous',
-        'lat': 'Latitude',
-        'lon': 'Longitude',
-      },
-      note:
-          'Votre téléphone est peut-être loin du lieu du cours. Confirmez le quartier. Sans point précis, la recherche partira du centre du quartier. Un repère et un point sont requis pour réserver.',
-      action: 'Confirmer ce lieu',
-    );
-    if (d == null) return;
-    await api.call('addresses', {
-      ...d,
-      'area': area,
-      'confirmed': d['lat'] != '' || d['lon'] != '',
-    });
+    final data = await pickHome(context);
+    if (data == null) return;
+    final added = await api.call('addresses', data);
+    home = {'id': added['id']};
     await load();
+    say('Lieu enregistré.');
   }
 
   Future<void> profile() async {
@@ -236,6 +221,8 @@ extension AccountView on AppState {
         ],
       ),
     ),
+    button('Sessions ouvertes', () => run(sessionsPanel), secondary: true),
+    if (!staff) button('Mes données', () => run(privacyPanel), secondary: true),
     if (parent) ...[
       bold('Enfants', 20),
       for (final c in children)
@@ -300,6 +287,7 @@ extension AccountView on AppState {
                       false,
                   onChanged: (v) async {
                     Navigator.pop(ctx);
+                    if (!v && kind == 'gps') await stopGps();
                     await api.call('consents', {'purpose': kind, 'granted': v});
                     await load();
                   },
@@ -459,6 +447,12 @@ extension AccountView on AppState {
     role == 'support' ? 'Litiges attribués' : 'Dossiers attribués',
     [
       button('Actualiser', () => run(load), secondary: true),
+      if (role == 'support')
+        button(
+          'Demandes de confidentialité',
+          () => run(privacyQueue),
+          secondary: true,
+        ),
       if (admin.isEmpty) txt('Aucun dossier attribué.'),
       for (final x in admin)
         panel(
@@ -466,33 +460,42 @@ extension AccountView on AppState {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (role == 'support') ...[
+                if (x['priority'] == true)
+                  badge('Prioritaire · Protection', bg: warm, fg: ink),
                 bold(x['state']),
+                SelectableText(x['id']),
                 txt(x['reason']),
                 for (final h in x['history'])
                   txt("${dateStr(h['created'])} · ${actionName(h['action'])}"),
                 space,
-                button(
-                  'Traiter',
-                  () => run(() async {
-                    final state = await choose('État', [
-                      'En cours',
-                      'Décision',
-                      'Recours',
-                      'Clôturé',
-                    ]);
-                    if (state == null) return;
-                    final d = await form('Motivation', {
-                      'decision': 'Décision',
-                    });
-                    if (d != null) {
-                      await api.call("admin/tickets/${x['id']}", {
-                        ...d,
-                        'state': state,
-                      });
-                      await load();
-                    }
-                  }),
-                ),
+                if (x['state'] != 'Clôturé')
+                  button(
+                    'Traiter',
+                    () => run(() async {
+                      final state = await choose('État', [
+                        'En cours',
+                        'Décision',
+                        'Recours',
+                        'Clôturé',
+                      ]);
+                      if (state == null) return;
+                      final d = await form(
+                        'Motivation',
+                        {'decision': 'Décision visible par le demandeur'},
+                        note: state == 'Clôturé' && x['priority'] == true
+                            ? 'La clôture du signalement libère les créneaux concernés sans rouvrir le contact ni modifier les règlements.'
+                            : null,
+                      );
+                      if (d != null) {
+                        await api.call("admin/tickets/${x['id']}", {
+                          ...d,
+                          'state': state,
+                          'version': x['version'],
+                        });
+                        await load();
+                      }
+                    }),
+                  ),
               ] else ...[
                 bold(x['name']),
                 txt(x['bio']),

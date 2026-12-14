@@ -1,0 +1,323 @@
+import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
+import '../../network.dart';
+import '../../ui.dart';
+
+Future<Data?> pickHome(BuildContext context) => showModalBottomSheet<Data>(
+  context: context,
+  useSafeArea: true,
+  isScrollControlled: true,
+  backgroundColor: Colors.white,
+  constraints: const BoxConstraints(maxWidth: 540),
+  builder: (_) => const _LocationPicker(),
+);
+
+enum _Method { approximate, landmark, manual, gps }
+
+class _LocationPicker extends StatefulWidget {
+  const _LocationPicker();
+  @override
+  State<_LocationPicker> createState() => _LocationPickerState();
+}
+
+class _LocationPickerState extends State<_LocationPicker> {
+  final form = GlobalKey<FormState>();
+  String label = 'Maison',
+      area = 'Cocody',
+      instructions = '',
+      lat = '',
+      lon = '';
+  String? landmark, error;
+  _Method method = _Method.approximate;
+  Position? fix;
+  bool waiting = false;
+  int request = 0;
+  void clearPoint() {
+    request++;
+    waiting = false;
+    fix = null;
+    error = null;
+    lat = lon = instructions = '';
+    landmark = null;
+    method = _Method.approximate;
+  }
+
+  Future<void> locate() async {
+    final version = ++request;
+    setState(() {
+      waiting = true;
+      fix = null;
+      error = null;
+    });
+    try {
+      var permission = await Geolocator.checkPermission();
+      if (!mounted || version != request) return;
+      if (permission == LocationPermission.denied)
+        permission = await Geolocator.requestPermission();
+      if (!mounted || version != request) return;
+      if (permission != LocationPermission.whileInUse &&
+          permission != LocationPermission.always)
+        throw 'Permission refusée';
+      final result = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 15),
+        ),
+      );
+      if (!mounted || version != request) return;
+      if (result.accuracy <= 0 ||
+          result.accuracy > 150 ||
+          DateTime.now().difference(result.timestamp).inSeconds.abs() > 45) {
+        setState(
+          () => error =
+              'Signal trop ancien ou imprécis. Réessayez ou choisissez un repère.',
+        );
+      } else if (!inRange(result.latitude, true) ||
+          !inRange(result.longitude, false)) {
+        setState(
+          () => error =
+              'Position hors de la zone pilote. Choisissez un autre point.',
+        );
+      } else {
+        setState(() => fix = result);
+      }
+    } catch (_) {
+      if (mounted && version == request)
+        setState(
+          () => error =
+              'Position indisponible. Vérifiez la permission GPS ou choisissez une autre méthode.',
+        );
+    } finally {
+      if (mounted && version == request) setState(() => waiting = false);
+    }
+  }
+
+  bool inRange(double n, bool latitude) =>
+      latitude ? n > 4 && n < 11 : n > -9 && n < -2;
+  double? value(String s) => double.tryParse(s.trim().replaceAll(',', '.'));
+  Widget coordinate(bool latitude) => TextFormField(
+    keyboardType: const TextInputType.numberWithOptions(
+      decimal: true,
+      signed: true,
+    ),
+    decoration: InputDecoration(labelText: latitude ? 'Latitude' : 'Longitude'),
+    validator: (s) {
+      final n = value(s ?? '');
+      return n != null && inRange(n, latitude)
+          ? null
+          : 'Vérifiez cette coordonnée.';
+    },
+    onChanged: (s) {
+      if (latitude) {
+        lat = s;
+      } else {
+        lon = s;
+      }
+    },
+  );
+  void save() {
+    if (!form.currentState!.validate()) return;
+    final exact = method != _Method.approximate;
+    Navigator.pop<Data>(context, {
+      'label': label.trim(),
+      'area': area,
+      'confirmed': exact,
+      'instructions': !exact
+          ? ''
+          : method == _Method.landmark && instructions.trim().isEmpty
+          ? 'Rendez-vous au repère choisi'
+          : instructions.trim(),
+      if (method == _Method.landmark)
+        'landmark': "${area == 'Cocody' ? 'cocody' : 'angre'}-$landmark",
+      if (method == _Method.gps) ...{
+        'lat': fix!.latitude,
+        'lon': fix!.longitude,
+      },
+      if (method == _Method.manual) ...{'lat': value(lat), 'lon': value(lon)},
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final valid = method == _Method.landmark
+        ? landmark != null
+        : method != _Method.gps || fix != null;
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 26),
+        child: Form(
+          key: form,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(child: bold('Où aura lieu le cours ?', 22)),
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    tooltip: 'Fermer',
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ),
+              gap,
+              txt(
+                'Votre téléphone est peut-être loin du lieu du cours. Confirmez le quartier.',
+                14,
+                muted,
+              ),
+              space,
+              TextFormField(
+                decoration: const InputDecoration(labelText: 'Nom du lieu'),
+                initialValue: label,
+                maxLength: 40,
+                validator: (s) =>
+                    s == null || s.trim().isEmpty ? 'Nommez ce lieu.' : null,
+                onChanged: (s) => label = s,
+              ),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final item in ['Cocody', 'Angré'])
+                    ChoiceChip(
+                      label: Text(item),
+                      selected: area == item,
+                      onSelected: (_) {
+                        if (area != item)
+                          setState(() {
+                            area = item;
+                            clearPoint();
+                          });
+                      },
+                    ),
+                ],
+              ),
+              space,
+              bold('Précision du lieu'),
+              gap,
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  for (final entry in const {
+                    _Method.approximate: 'Quartier seul',
+                    _Method.landmark: 'Repère fictif',
+                    _Method.manual: 'Point manuel',
+                    _Method.gps: 'GPS ponctuel',
+                  }.entries)
+                    ChoiceChip(
+                      label: Text(entry.value),
+                      selected: method == entry.key,
+                      onSelected: (_) {
+                        if (method != entry.key)
+                          setState(() {
+                            clearPoint();
+                            method = entry.key;
+                          });
+                      },
+                    ),
+                ],
+              ),
+              space,
+              if (method == _Method.approximate)
+                panel(
+                  txt(
+                    'Recherche depuis le centre de $area. Vous devrez confirmer un point précis avant de réserver.',
+                    14,
+                  ),
+                  color: paper,
+                  padding: 14,
+                ),
+              if (method == _Method.landmark) ...[
+                txt(
+                  'Démonstration uniquement. Ces repères fictifs ne correspondent pas à des lieux de rendez-vous réels.',
+                  14,
+                  muted,
+                ),
+                gap,
+                for (final entry in const {
+                  'marche': 'Marché du quartier',
+                  'place': 'Place du quartier',
+                }.entries)
+                  ListTile(
+                    leading: Icon(
+                      landmark == entry.key
+                          ? Icons.radio_button_checked
+                          : Icons.radio_button_off,
+                      color: green,
+                    ),
+                    title: Text(entry.value),
+                    selected: landmark == entry.key,
+                    onTap: () => setState(() => landmark = entry.key),
+                  ),
+              ],
+              if (method == _Method.manual) ...[
+                txt(
+                  'Vérifiez que le point correspond bien à $area. Le rayon pilote est de 5 km autour du centre du quartier.',
+                  14,
+                  muted,
+                ),
+                space,
+                coordinate(true),
+                space,
+                coordinate(false),
+              ],
+              if (method == _Method.gps) ...[
+                txt(
+                  'Uniquement si vous êtes sur le lieu du cours. Une seule mesure, sans suivi. Le quartier choisi reste à vérifier.',
+                  14,
+                  muted,
+                ),
+                gap,
+                button(
+                  waiting
+                      ? 'Recherche en cours…'
+                      : 'Je suis sur le lieu du cours',
+                  waiting ? null : locate,
+                  secondary: true,
+                  icon: Icons.my_location,
+                ),
+                if (error != null)
+                  Semantics(
+                    liveRegion: true,
+                    child: txt(error!, 14, const Color(0xffa12a34)),
+                  ),
+                if (fix != null) ...[
+                  gap,
+                  txt(
+                    "Vérifiez le point à $area · ${fix!.latitude.toStringAsFixed(5)}, ${fix!.longitude.toStringAsFixed(5)} · précision ${fix!.accuracy.ceil()} m",
+                  ),
+                ],
+              ],
+              if (method != _Method.approximate) ...[
+                space,
+                TextFormField(
+                  key: ValueKey(method),
+                  maxLength: 100,
+                  decoration: InputDecoration(
+                    labelText: method == _Method.landmark
+                        ? 'Indications facultatives'
+                        : 'Indications de rendez-vous',
+                  ),
+                  validator: (v) =>
+                      method != _Method.landmark && (v ?? '').trim().isEmpty
+                      ? 'Ajoutez une indication de rendez-vous.'
+                      : null,
+                  onChanged: (v) => instructions = v,
+                ),
+              ],
+              space,
+              button(
+                method == _Method.approximate
+                    ? 'Enregistrer le quartier'
+                    : 'Confirmer ce point à $area',
+                valid ? save : null,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

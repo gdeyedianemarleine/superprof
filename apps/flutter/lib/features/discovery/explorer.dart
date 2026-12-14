@@ -48,6 +48,7 @@ extension Discovery on AppState {
   Future<void> filters() async {
     int km = radius, limit = budget;
     String lang = language;
+    String? budgetError;
     final ok = await sheet<bool>(
       'Filtres',
       (ctx) => StatefulBuilder(
@@ -72,11 +73,25 @@ extension Discovery on AppState {
             ],
             TextFormField(
               initialValue: limit == 1000000 ? '' : '$limit',
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'Budget total maximal (F CFA)',
+                helperText: 'Déplacement compris',
+                errorText: budgetError,
               ),
               keyboardType: TextInputType.number,
-              onChanged: (s) => limit = int.tryParse(s) ?? 1000000,
+              onChanged: (s) => set(() {
+                final input = s.replaceAll(RegExp(r'[\s\u00a0\u202f]'), '');
+                final parsed = int.tryParse(input);
+                if (input.isEmpty) {
+                  limit = 1000000;
+                  budgetError = null;
+                } else if (parsed == null || parsed <= 0 || parsed > 1000000) {
+                  budgetError = 'Saisissez un montant de 1 à 1 000 000 F CFA.';
+                } else {
+                  limit = parsed;
+                  budgetError = null;
+                }
+              }),
             ),
             space,
             TextFormField(
@@ -85,7 +100,10 @@ extension Discovery on AppState {
               onChanged: (s) => lang = s,
             ),
             space,
-            button('Appliquer', () => Navigator.pop(ctx, true)),
+            button(
+              'Appliquer',
+              budgetError == null ? () => Navigator.pop(ctx, true) : null,
+            ),
             gap,
             button('Réinitialiser', () {
               km = 5000;
@@ -101,7 +119,7 @@ extension Discovery on AppState {
       change(() {
         radius = km;
         budget = limit;
-        language = lang;
+        language = lang.trim();
       });
       search();
     }
@@ -135,7 +153,7 @@ extension Discovery on AppState {
     search();
   }
 
-  Widget selector(int i) {
+  Widget selector(int i, {VoidCallback? onTap}) {
     final label = ['Lieu du cours', 'Matière', 'Élève · Classe', 'Durée'][i];
     final value = [
       "${home!['label']} · ${home!['area']}",
@@ -144,7 +162,7 @@ extension Discovery on AppState {
       "$duration min",
     ][i];
     return InkWell(
-      onTap: () => select(i),
+      onTap: onTap ?? () => select(i),
       borderRadius: BorderRadius.circular(12),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 10),
@@ -233,16 +251,14 @@ extension Discovery on AppState {
           () => run(child == null ? newChild : newAddress),
         ),
       ]);
-    final heading = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        bold('Trouver un répétiteur', desktop ? 32 : 26),
-        const SizedBox(height: 5),
-        txt('Des cours à domicile à ${home!['area']}, Abidjan', 16, muted),
-      ],
-    );
+    final filtered =
+        budget != 1000000 ||
+        language.isNotEmpty ||
+        (start == null && radius != 5000);
     final filterBtn = button(
-      budget != 1000000 || language != '' || radius != 5000
+      budget != 1000000
+          ? '≤ ${money(budget)}'
+          : filtered
           ? 'Filtres •'
           : 'Filtres',
       filters,
@@ -250,110 +266,179 @@ extension Discovery on AppState {
       icon: Icons.tune,
     );
     final top = <Widget>[
-      if (desktop)
+      if (desktop) ...[
         Row(
           children: [
-            Expanded(child: heading),
-            modes(),
-          ],
-        )
-      else ...[
-        heading,
-        space,
-        modes(),
-      ],
-      space,
-      panel(
-        desktop
-            ? Row(
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  for (int i = 0; i < 4; i++) ...[
-                    Expanded(flex: [12, 12, 10, 8][i], child: selector(i)),
-                    if (i < 3)
-                      const SizedBox(
-                        height: 42,
-                        child: VerticalDivider(width: 14, color: line),
-                      ),
-                  ],
-                  gap,
-                  filterBtn,
-                  gap,
-                ],
-              )
-            : Column(
-                children: [
-                  for (int i = 0; i < 4; i++) selector(i),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      filterBtn,
-                      button(
-                        showMap ? 'Liste' : 'Carte',
-                        () => change(() => showMap = !showMap),
-                        secondary: true,
-                        icon: Icons.map_outlined,
-                      ),
-                    ],
+                  bold('Trouver un répétiteur', 32),
+                  const SizedBox(height: 5),
+                  txt(
+                    'Des cours à domicile à ${home!['area']}, Abidjan',
+                    16,
+                    muted,
                   ),
                 ],
               ),
-        padding: desktop ? 12 : 8,
-      ),
-      if (!home!['confirmed'])
-        txt('Depuis le centre du quartier · Point approximatif'),
-      const SizedBox(height: 24),
+            ),
+            modes(),
+          ],
+        ),
+        space,
+        panel(
+          Row(
+            children: [
+              for (int i = 0; i < 4; i++) ...[
+                Expanded(flex: [12, 12, 10, 8][i], child: selector(i)),
+                if (i < 3)
+                  const SizedBox(
+                    height: 42,
+                    child: VerticalDivider(width: 14, color: line),
+                  ),
+              ],
+              gap,
+              filterBtn,
+              gap,
+            ],
+          ),
+          padding: 12,
+        ),
+      ] else ...[
+        bold('Trouver un répétiteur', 24),
+        gap,
+        modes(),
+        gap,
+        panel(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              InkWell(
+                onTap: () async {
+                  final index = await sheet<int>(
+                    'Votre cours',
+                    (ctx) => Column(
+                      children: [
+                        for (int i = 0; i < 4; i++)
+                          selector(i, onTap: () => Navigator.pop(ctx, i)),
+                      ],
+                    ),
+                  );
+                  if (index != null && mounted) await select(index);
+                },
+                borderRadius: BorderRadius.circular(12),
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.location_on_outlined, color: green),
+                      gap,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            bold("${home!['label']} · ${home!['area']}"),
+                            txt(
+                              "$subject · ${child!['grade']} · $duration min",
+                              14,
+                              muted,
+                            ),
+                          ],
+                        ),
+                      ),
+                      gap,
+                      const Icon(
+                        Icons.edit_outlined,
+                        color: green,
+                        size: 20,
+                        semanticLabel: 'Modifier le cours',
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const Divider(color: line, height: 10),
+              Wrap(
+                spacing: 4,
+                alignment: WrapAlignment.spaceBetween,
+                children: [
+                  filterBtn,
+                  TextButton.icon(
+                    onPressed: () => change(() => showMap = !showMap),
+                    icon: Icon(
+                      showMap ? Icons.view_list_outlined : Icons.map_outlined,
+                      size: 20,
+                    ),
+                    label: Text(showMap ? 'Liste' : 'Carte'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          padding: 8,
+        ),
+      ],
+      if (!home!['confirmed']) ...[
+        gap,
+        txt(
+          'Depuis le centre du quartier · Point à confirmer avant la demande',
+          14,
+          muted,
+        ),
+      ],
+      SizedBox(height: desktop ? 24 : 16),
     ];
     return ListenableBuilder(
       listenable: feed,
       builder: (context, _) {
         final list = feed.items;
         final results = <Widget>[
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            children: [
-              bold(
-                '${list.length} répétiteur${list.length == 1 ? '' : 's'}',
-                21,
-              ),
-              if (start == null)
-                badge(
-                  feed.offline ? 'Mise à jour interrompue' : 'En direct',
-                  icon: Icons.circle,
-                  bg: feed.offline ? warm : mint,
-                  fg: feed.offline ? ink : green,
+          Semantics(
+            liveRegion: true,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                bold(
+                  feed.loading
+                      ? 'Recherche…'
+                      : '${list.length} répétiteur${list.length == 1 ? '' : 's'}',
+                  20,
                 ),
-            ],
+                if (!feed.loading)
+                  if (feed.offline || feed.error.isNotEmpty)
+                    badge(
+                      'Mise à jour interrompue',
+                      icon: Icons.wifi_off_rounded,
+                      bg: warm,
+                      fg: ink,
+                    )
+                  else if (start == null)
+                    badge('En direct', icon: Icons.circle),
+              ],
+            ),
           ),
-          space,
+          if (feed.offline || feed.error.isNotEmpty && list.isNotEmpty)
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                txt('Disponibilités à vérifier.', 14, muted),
+                TextButton(onPressed: search, child: const Text('Actualiser')),
+              ],
+            ),
+          SizedBox(height: desktop ? 16 : 10),
           if (feed.loading)
             const LinearProgressIndicator()
           else if (list.isEmpty)
-            panel(
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  bold(
-                    feed.error.isEmpty ? 'Aucune offre compatible' : feed.error,
-                    18,
-                  ),
-                  space,
-                  txt(
-                    'Modifiez la matière, le budget ou le rayon, ou choisissez une autre date.',
-                  ),
-                  space,
-                  button('Réessayer', search),
-                  gap,
-                  button('Planifier', plan, secondary: true),
-                ],
-              ),
-            ),
+            emptyResults(),
           for (int i = 0; i < list.length; i++) ...[
             card(list[i], i == 0),
             space,
           ],
-          if (list.isNotEmpty)
+          if (list.isNotEmpty && start == null)
             txt(
               'Distances à vol d’oiseau, ordre estimé. Arrivée à confirmer avec le répétiteur.',
               14,
@@ -400,6 +485,66 @@ extension Discovery on AppState {
     );
   }
 
+  Widget emptyResults() {
+    final failed = feed.error.isNotEmpty || feed.offline;
+    final shorter = duration == 120 ? 90 : 60;
+    return panel(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Icon(
+              failed ? Icons.cloud_off_outlined : Icons.manage_search_rounded,
+              size: 32,
+              color: green,
+            ),
+          ),
+          gap,
+          bold(
+            failed ? 'Recherche interrompue' : 'Aucune offre compatible',
+            18,
+          ),
+          gap,
+          if (failed) ...[
+            txt(
+              feed.error.isNotEmpty && !feed.error.contains("Exception")
+                  ? feed.error
+                  : 'Les offres ne sont plus à jour. Vos critères sont conservés.',
+              14,
+              muted,
+            ),
+            space,
+            button('Réessayer', search),
+          ] else ...[
+            txt(
+              "Pour $duration min${budget == 1000000 ? '' : ' et un total de ${money(budget)} maximum'}, aucune offre ne correspond à vos critères.",
+              15,
+              muted,
+            ),
+            if (duration > 60) ...[
+              gap,
+              txt(
+                'Vous pouvez essayer une séance plus courte au même plafond. Seule la durée changera.',
+                14,
+                muted,
+              ),
+              space,
+              button('Rechercher pour $shorter min', () {
+                change(() => duration = shorter);
+                search();
+              }),
+            ],
+            gap,
+            button('Modifier les filtres', filters, secondary: duration > 60),
+            gap,
+            button('Choisir une autre date', plan, secondary: true),
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget card(Data r, bool first) {
     final live = r['band'] != null;
     final roomy =
@@ -411,7 +556,7 @@ extension Discovery on AppState {
         children: [
           Row(
             children: [
-              avatar(r['name'], 60),
+              avatar(r['name'], roomy ? 60 : 48),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
@@ -492,7 +637,7 @@ extension Discovery on AppState {
               ),
             ],
           ),
-          const Divider(height: 30, color: line),
+          Divider(height: roomy ? 30 : 18, color: line),
           SizedBox(
             width: double.infinity,
             child: Wrap(
@@ -503,7 +648,11 @@ extension Discovery on AppState {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    bold(money(r['price']['total']), 23),
+                    Semantics(
+                      label: "${r['price']['total']} francs CFA",
+                      excludeSemantics: true,
+                      child: bold(money(r['price']['total']), 23),
+                    ),
                     txt('$duration min · Trajet inclus', 13, muted),
                   ],
                 ),
@@ -518,12 +667,15 @@ extension Discovery on AppState {
           ),
         ],
       ),
+      padding: roomy ? 20 : 14,
       edge: first ? green : line,
     );
   }
 
   Future<void> detail(Data r) async {
     final id = r['id'];
+    final searchId = feed.id;
+    final learner = child!['id'];
     final selected = await sheet<bool>(
       'Profil du répétiteur',
       (ctx) => ListenableBuilder(
@@ -573,44 +725,94 @@ extension Discovery on AppState {
                   muted,
                 ),
                 space,
-                button('Consulter le devis', () => Navigator.pop(ctx, true)),
+                if (home!['confirmed'])
+                  button('Consulter le devis', () => Navigator.pop(ctx, true))
+                else
+                  button('Préciser le lieu', () => Navigator.pop(ctx, false)),
               ],
             ],
           );
         },
       ),
     );
-    if (selected == true) {
+    if (selected == false && mounted) {
+      await run(newAddress);
+      return;
+    }
+    if (selected == true && mounted) {
+      final objective = await sheet<String>(
+        'Objectif de la séance',
+        (ctx) => _ObjectiveChoice(
+          suggestion: child?['goal']?.toString().trim() ?? '',
+          teacher: r['name'],
+        ),
+      );
+      if (objective == null || !mounted) return;
+      if (searchId != feed.id ||
+          child?['id'] != learner ||
+          !feed.items.any((e) => e['id'] == id)) {
+        say('Cette offre n’est plus disponible. Vérifiez votre recherche.');
+        return;
+      }
+      Data? response;
       await run(() async {
-        final q = await api.call('quotes', {'search': feed.id, 'offer': id});
-        final confirm = await sheet<bool>(
-          'Votre devis',
-          (ctx) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              bold("${r['name']} · ${r['subject']}"),
-              txt(
-                "${child!['nickname']} · ${home!['label']} à ${home!['area']}",
-              ),
-              txt(dateStr(q['start'])),
-              space,
-              breakdown(q['price']),
-              space,
-              txt(
-                'Valable jusqu’au ${dateStr(q['expires'])}. Paiement direct après la séance. Annulation gratuite avant le démarrage. Un adulte doit être présent. Après confirmation, le répétiteur pourra consulter et mémoriser votre adresse.',
-                14,
-                muted,
-              ),
-              space,
-              button('Envoyer la demande', () => Navigator.pop(ctx, true)),
-            ],
-          ),
-        );
-        if (confirm == true) {
-          await api.call('bookings', {'quote': q['id'], 'child': child!['id']});
-          await visit(1);
-        }
+        response = await api.call('quotes', {
+          'search': searchId,
+          'offer': id,
+          'child': learner,
+          'objective': objective,
+        });
       });
+      final q = response;
+      if (q == null) return;
+      if (!mounted || searchId != feed.id || child?['id'] != learner) return;
+      final confirm = await sheet<bool>(
+        'Votre devis',
+        (ctx) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            bold("${r['name']} · ${r['subject']}"),
+            txt("${child!['nickname']} · ${home!['label']} à ${home!['area']}"),
+            txt(dateStr(q['start'])),
+            space,
+            panel(
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  bold('Objectif partagé après confirmation', 14, green),
+                  gap,
+                  txt(q['objective'] ?? objective),
+                ],
+              ),
+              color: mint,
+              padding: 14,
+            ),
+            space,
+            breakdown(q['price']),
+            space,
+            txt(
+              'Valable jusqu’au ${dateStr(q['expires'])}. Paiement direct après la séance. Annulation gratuite avant le démarrage. Un adulte doit être présent. Après confirmation et au plus tôt une heure avant le cours, le répétiteur pourra consulter et mémoriser votre adresse.',
+              14,
+              muted,
+            ),
+            space,
+            button('Envoyer la demande', () => Navigator.pop(ctx, true)),
+          ],
+        ),
+      );
+      if (confirm == true &&
+          mounted &&
+          searchId == feed.id &&
+          child?['id'] == learner) {
+        if (!feed.items.any((e) => e['id'] == id)) {
+          say('Cette offre n’est plus disponible. Relancez la recherche.');
+          return;
+        }
+        await run(() async {
+          await api.call('bookings', {'quote': q['id'], 'child': learner});
+          await visit(1);
+        });
+      }
     }
   }
 
@@ -618,13 +820,80 @@ extension Discovery on AppState {
     Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        txt("${money(p['hourly'])}/h × ${p['duration']} min"),
+        txt("${p['duration']} min à ${money(p['hourly'])} CFA par heure"),
         txt("Cours · ${money(p['course'])}"),
         txt("Déplacement · ${money(p['travel'])}"),
         const Divider(),
-        bold("Total · ${money(p['total'])}", 21, green),
+        bold("Total · ${money(p['total'])} CFA", 21, green),
       ],
     ),
     color: paper,
   );
+}
+
+class _ObjectiveChoice extends StatefulWidget {
+  const _ObjectiveChoice({required this.suggestion, required this.teacher});
+  final String suggestion, teacher;
+  @override
+  State<_ObjectiveChoice> createState() => _ObjectiveChoiceState();
+}
+
+class _ObjectiveChoiceState extends State<_ObjectiveChoice> {
+  final input = TextEditingController();
+  static const undecided = 'À préciser avec le répétiteur';
+  @override
+  void dispose() {
+    input.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = input.text.trim();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        txt('Que souhaitez-vous travailler avec ${widget.teacher} ?', 16),
+        gap,
+        txt(
+          'Seul le texte choisi sera partagé avec le répétiteur après confirmation du cours. Évitez les noms, les adresses et les coordonnées.',
+          14,
+          muted,
+        ),
+        space,
+        TextField(
+          controller: input,
+          maxLength: 160,
+          minLines: 2,
+          maxLines: 4,
+          onChanged: (_) => setState(() {}),
+          decoration: const InputDecoration(
+            labelText: 'Objectif du cours',
+            hintText: 'Ex. Calculer une puissance électrique',
+          ),
+        ),
+        if (widget.suggestion.isNotEmpty && input.text != widget.suggestion)
+          TextButton.icon(
+            onPressed: () {
+              setState(() => input.text = widget.suggestion);
+            },
+            icon: const Icon(Icons.edit_note),
+            label: const Text('Relire l’objectif du foyer'),
+          ),
+        gap,
+        button(
+          'Utiliser cet objectif',
+          text.isEmpty || input.text.runes.length > 160
+              ? null
+              : () => Navigator.pop(context, text),
+        ),
+        gap,
+        button(
+          undecided,
+          () => Navigator.pop(context, undecided),
+          secondary: true,
+        ),
+      ],
+    );
+  }
 }
