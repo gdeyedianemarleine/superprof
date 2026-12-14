@@ -56,3 +56,13 @@ def cleanup():
     assign_pending()
     message_cases.assign_pending()
     assign_tickets()
+
+
+@app.task
+def check_payments():
+    from .checkout import reconcile
+
+    reconcile()
+
+
+app.conf.beat_schedule["jeko"] = {"task": "core.tasks.check_payments", "schedule": 15.0}

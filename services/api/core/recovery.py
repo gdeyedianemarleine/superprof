@@ -1,4 +1,4 @@
-"""Changement de numéro dans le pilote local, sans passerelle SMS."""
+"""Changement de numéro par double vérification."""
 
 import re
 import secrets
@@ -7,6 +7,7 @@ import uuid
 from django.core.cache import cache
 from django.db import transaction
 
+from . import sms
 from .common import audit, digest, limit, mins, now, open_box, require, seal
 from .models import Account, Session
 
@@ -37,6 +38,7 @@ def handle(r, route, identifier, s, data):
         401,
     )
     key = f"phone:{s.pk}"
+    local = sms.simulated()
     if route.endswith("/challenge"):
         phone = normalize(data["phone"])
         require(phone != owner.phone, "Saisissez un autre numéro.")
@@ -48,7 +50,8 @@ def handle(r, route, identifier, s, data):
             409,
         )
         token = str(uuid.uuid4())
-        old, new = (f"{secrets.randbelow(1000000):06}" for _ in range(2))
+        old = sms.code_for(owner.phone, "Changement de numero, ancien contact", local)
+        new = sms.code_for(phone, "Changement de numero, nouveau contact", local)
         expires = now() + mins(5)
         cache.set(
             key,
@@ -57,12 +60,15 @@ def handle(r, route, identifier, s, data):
                     id=token,
                     source=digest(owner.phone),
                     target=phone,
-                    proof=digest(f"{token}:{old}:{new}"),
+                    proof=sms.proof(token, f"{old}:{new}", local),
                 )
             ),
             300,
         )
-        return dict(id=token, oldCode=old, newCode=new, expires=expires)
+        result = dict(id=token, expires=expires)
+        if local:
+            return dict(result, oldCode=old, newCode=new)
+        return dict(result, delivery="sms")
     packed = cache.get(key)
     error = "Codes invalides ou expirés."
     require(packed, error)
@@ -77,7 +83,7 @@ def handle(r, route, identifier, s, data):
         challenge["id"] == data["id"]
         and challenge["source"] == digest(owner.phone)
         and secrets.compare_digest(
-            challenge["proof"], digest(f"{data['id']}:{old}:{new}")
+            challenge["proof"], sms.proof(challenge["id"], f"{old}:{new}", local)
         )
         and cache.delete(key),
         error,
@@ -85,13 +91,20 @@ def handle(r, route, identifier, s, data):
     old_phone = owner.phone
     owner.phone = challenge["target"]
     owner.save(update_fields=["phone"])
+    Session.objects.filter(pk=s.pk).update(sms_verified=False)
     _, counts = Session.objects.filter(owner=owner).exclude(pk=s.pk).delete()
     cache.delete_many(["otp" + digest(phone) for phone in (old_phone, owner.phone)])
-    audit(owner, "Numéro modifié · avis simulé à l’ancien contact", owner, owner)
-    # Boîte de simulation éphémère. Aucun numéro en clair ni dans le journal.
-    transaction.on_commit(
-        lambda: cache.set("notice:" + digest(old_phone), "Numéro MINPROF modifié.", 600)
+    audit(
+        owner,
+        (
+            "Numéro modifié · avis simulé à l’ancien contact"
+            if local
+            else "Numéro modifié"
+        ),
+        owner,
+        owner,
     )
+    transaction.on_commit(lambda: sms.notify_change(old_phone, local))
     return dict(
-        changed=True, simulatedNotice=True, revoked=counts.get(Session._meta.label, 0)
+        changed=True, simulatedNotice=local, revoked=counts.get(Session._meta.label, 0)
     )

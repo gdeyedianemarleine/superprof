@@ -54,10 +54,10 @@ class EducationDataTests(SimpleTestCase):
             self.assertEqual(item["history"][-1]["value"], item["value"])
 
     @patch.object(edu, "cache")
-    def test_cache_only_after_both_downloads(self, cache):
+    def test_cache_only_after_all_downloads(self, cache):
         cache.get.return_value = None
         fixture = edu.overview()["indicators"]
-        with patch.object(edu, "download", side_effect=[fixture[0], TimeoutError()]):
+        with patch.object(edu, "download", side_effect=[*fixture[:-1], TimeoutError()]):
             with self.assertRaises(CommandError):
                 call_command("refresh_education")
         cache.set.assert_not_called()
@@ -66,6 +66,19 @@ class EducationDataTests(SimpleTestCase):
         cache.set.assert_called_once()
         cache.get.return_value = cache.set.call_args.args[1]
         self.assertTrue(edu.overview()["cached"])
+
+    @patch.object(edu, "cache")
+    def test_incomplete_cache_never_hides_enrolment_series(self, cache):
+        cache.get.return_value = None
+        original = edu.overview()
+        cache.get.return_value = dict(original, indicators=original["indicators"][:2])
+        snapshot = edu.overview()
+        self.assertFalse(snapshot["cached"])
+        item = next(i for i in snapshot["indicators"] if i["code"] == "SE.SEC.ENRR")
+        self.assertEqual(item["unit"], "%")
+        self.assertEqual(item["url"], edu.PAGE.format("SE.SEC.ENRR"))
+        years = {row["year"]: row["value"] for row in item["history"]}
+        self.assertAlmostEqual(years[2024], 65.3065056618336)
 
     @patch.object(edu, "cache")
     def test_reject_regression(self, cache):

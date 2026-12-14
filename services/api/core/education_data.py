@@ -19,9 +19,10 @@ PAGE = "https://data.worldbank.org/indicator/{}?locations=CI"
 SERIES = {
     "SE.PRM.CMPT.ZS": "Achèvement du primaire",
     "SE.SEC.CMPT.LO.ZS": "Achèvement du premier cycle secondaire",
+    "SE.SEC.ENRR": "Taux brut de scolarisation au secondaire",
 }
 FALLBACK = Path(__file__).with_name("education_civ.json")
-CACHE_KEY = "education:civ:wdi:v1"
+CACHE_KEY = "education:civ:wdi:v2"
 MAX_BYTES = 2_000_000
 
 
@@ -106,8 +107,9 @@ def compose(indicators):
 
 def refresh():
     report = compose([download(code) for code in SERIES])
-    old = overview()
-    for item, prior in zip(report["indicators"], old["indicators"]):
+    previous = {item["code"]: item for item in overview()["indicators"]}
+    for item in report["indicators"]:
+        prior = previous[item["code"]]
         if item["year"] < prior["year"] or item["updated_at"] < prior["updated_at"]:
             raise ValueError("Version antérieure aux données disponibles")
     cache.set(CACHE_KEY, report, timeout=30 * 86400)
@@ -119,6 +121,10 @@ def overview():
         current = cache.get(CACHE_KEY)
     except (RedisError, OSError):
         current = None
-    if current:
+    if (
+        isinstance(current, dict)
+        and current.get("country") == COUNTRY
+        and [row["code"] for row in current.get("indicators", [])] == list(SERIES)
+    ):
         return dict(current, cached=True)
     return dict(json.loads(FALLBACK.read_text(encoding="utf8")), cached=False)

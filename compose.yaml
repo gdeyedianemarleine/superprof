@@ -2,7 +2,7 @@ x-common: &common
   build:
     context: .
     dockerfile: services/api/Dockerfile
-  environment:
+  environment: &base
     DB_HOST: db
     DB_PASSWORD: ${DB_PASSWORD:-local}
     MINPROF_ENV: ${MINPROF_ENV:-local}
@@ -12,6 +12,12 @@ x-common: &common
     db: {condition: service_healthy}
     redis: {condition: service_healthy}
 services:
+  mailpit:
+    image: axllent/mailpit:v1.27.8@sha256:6abc8e633df15eaf785cfcf38bae48e66f64beecdc03121e249d0f9ec15f0707
+    ports: ["127.0.0.1:${MAILPIT_PORT:-8025}:8025"]
+    environment:
+      MP_MAX_MESSAGES: "30"
+      MP_MAX_AGE: "15m"
   db:
     image: postgis/postgis:17-3.5
     environment:
@@ -30,6 +36,25 @@ services:
       retries: 25
   api:
     <<: *common
+    environment:
+      <<: *base
+      MINPROF_SMTP_HOST: "${MINPROF_SMTP_HOST:-mailpit}"
+      MINPROF_SMTP_SECURITY: "${MINPROF_SMTP_SECURITY:-local}"
+      MINPROF_SMTP_PORT: "${MINPROF_SMTP_PORT:-1025}"
+      MINPROF_EMAIL_FROM: "${MINPROF_EMAIL_FROM:-noreply@minprof.test}"
+      MINPROF_SMTP_USER: "${MINPROF_SMTP_USER:-}"
+      MINPROF_SMTP_PASSWORD: "${MINPROF_SMTP_PASSWORD:-}"
+      MINPROF_SMTP_EXTERNAL: "${MINPROF_SMTP_EXTERNAL:-false}"
+      SMS_MODE: "${SMS_MODE:-simulation}"
+      SMS_GATEWAY_URL: "${SMS_GATEWAY_URL:-}"
+      SMS_GATEWAY_USER: "${SMS_GATEWAY_USER:-}"
+      SMS_GATEWAY_PASSWORD: "${SMS_GATEWAY_PASSWORD:-}"
+      JEKO_ENABLED: "${JEKO_ENABLED:-0}"
+      JEKO_API_KEY: "${JEKO_API_KEY:-}"
+      JEKO_API_KEY_ID: "${JEKO_API_KEY_ID:-}"
+      JEKO_STORE_ID: "${JEKO_STORE_ID:-}"
+      JEKO_SUCCESS_URL: "${JEKO_SUCCESS_URL:-}"
+      JEKO_ERROR_URL: "${JEKO_ERROR_URL:-}"
     volumes: ["./apps/flutter/build/web:/app/apps/flutter/build/web:ro"]
     ports: ["127.0.0.1:${WEB_PORT:-3000}:3000"]
     command: sh -c 'python manage.py migrate && python manage.py demo && exec uvicorn core.asgi:application --host 0.0.0.0 --port 3000 --no-access-log'
@@ -39,6 +64,14 @@ services:
       retries: 30
   jobs:
     <<: *common
+    environment:
+      <<: *base
+      JEKO_ENABLED: "${JEKO_ENABLED:-0}"
+      JEKO_API_KEY: "${JEKO_API_KEY:-}"
+      JEKO_API_KEY_ID: "${JEKO_API_KEY_ID:-}"
+      JEKO_STORE_ID: "${JEKO_STORE_ID:-}"
+      JEKO_SUCCESS_URL: "${JEKO_SUCCESS_URL:-}"
+      JEKO_ERROR_URL: "${JEKO_ERROR_URL:-}"
     depends_on:
       api: {condition: service_healthy}
     command: celery -A core.worker:app worker -B -c 2

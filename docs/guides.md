@@ -50,7 +50,7 @@ Si l’assistance est indisponible, le contenu reste retiré. Le traitement pér
 
 ### Données éducatives nationales
 
-Dans la session d’Aminata, sélectionner **Administration → Éducation**. Toucher le primaire ou le premier cycle secondaire pour comparer leurs historiques successifs. Vérifier les années affichées et consulter les liens sources. La vue présente les données nationales de l’ISU via la Banque mondiale. Elle ne compare pas les familles, les élèves, les établissements ou les répétiteurs.
+Dans la session d’Aminata, sélectionner **Administration → Éducation**. Sélectionner un taux d’achèvement ou le taux brut de scolarisation au secondaire pour consulter son historique. Les trois indicateurs utilisent des populations de référence différentes. Vérifier les années affichées et consulter les liens sources. La vue présente les données nationales de l’ISU via la Banque mondiale. Elle ne compare pas les familles, les élèves, les établissements ou les répétiteurs.
 
 ### Modifier la semaine type
 

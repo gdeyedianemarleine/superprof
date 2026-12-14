@@ -86,6 +86,8 @@ def candidates(a, h, f, start, t, skip=None, *, page_size=None, offer_id=None):
         )
         .exclude(tutor=a)
     )
+    if settings.EXTERNAL:
+        offers = offers.filter(tutor__fixture=False)
     # Une demande déjà envoyée garde son offre lorsque la matière est retirée
     # du catalogue. Seul recheck fournit l'identifiant de la séance à exclure.
     if skip is None:

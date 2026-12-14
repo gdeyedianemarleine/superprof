@@ -174,6 +174,8 @@ def schemas():
             result=OPTIONAL_LEVEL,
             report=obj(REPORT, optional=REPORT),
             payment=TEXT,
+            checkout=TEXT,
+            online_eligible=BOOL,
             cancel_reason=TEXT,
             cancelled_by=dict(TEXT, enum=["", "parent", "teacher"]),
             absence=dict(
@@ -296,6 +298,32 @@ def schemas():
         "ConsentChoice": obj(
             dict(purpose=dict(TEXT, enum=["gps", "marketing"]), granted=BOOL)
         ),
+        "ContactEmail": obj(
+            dict(
+                email=dict(TEXT, nullable=True),
+                verified_at=dict(STAMP, nullable=True),
+                available=BOOL,
+                local=BOOL,
+            )
+        ),
+        "EmailRequest": obj(dict(email=dict(TEXT, format="email", maxLength=254))),
+        "EmailProof": obj(dict(id=UUID, code=CODE)),
+        "PhoneLogin": obj(
+            dict(phone=TEXT, code=CODE, role=dict(TEXT, enum=["parent", "teacher"]))
+        ),
+        "CheckoutRequest": dict(
+            obj(
+                dict(
+                    version=VERSION,
+                    method=dict(
+                        TEXT, enum=["wave", "orange", "mtn", "moov", "djamo", "jeko"]
+                    ),
+                    confirm=dict(BOOL, enum=[True]),
+                )
+            ),
+            additionalProperties=False,
+        ),
+        "Checkout": obj(dict(state=TEXT, amount=VERSION, method=TEXT, redirect=TEXT)),
         "PhoneTarget": obj(dict(phone=TEXT)),
         "PhoneProof": obj(dict(id=UUID, oldCode=CODE, newCode=CODE)),
         "Subject": obj(dict(id=UUID, title=TEXT, active=BOOL, version=VERSION)),
@@ -376,7 +404,46 @@ def schemas():
     }
 
 
+SMS_RESPONSE = {
+    "oneOf": [obj(dict(localCode=CODE)), obj(dict(delivery=dict(TEXT, enum=["sms"])))]
+}
 OPERATIONS = {
+    ("auth/challenges", "post"): (
+        "Demander un code par téléphone",
+        "PhoneTarget",
+        SMS_RESPONSE,
+    ),
+    ("auth/verify", "post"): (
+        "Confirmer le numéro de téléphone",
+        "PhoneLogin",
+        obj(dict(role=TEXT, token=TEXT), optional=("token",)),
+    ),
+    ("me/email", "get"): ("Lire son adresse de contact", None, ref("ContactEmail")),
+    ("me/email", "delete"): (
+        "Retirer son adresse de contact",
+        None,
+        ref("ContactEmail"),
+    ),
+    ("me/email/challenge", "post"): (
+        "Envoyer un code par courriel",
+        "EmailRequest",
+        obj(dict(id=UUID, expires=STAMP)),
+    ),
+    ("me/email/verify", "post"): (
+        "Vérifier son adresse de contact",
+        "EmailProof",
+        ref("ContactEmail"),
+    ),
+    ("payments/{id}/jeko", "post"): (
+        "Créer la demande de paiement de cette séance",
+        "CheckoutRequest",
+        ref("Checkout"),
+    ),
+    ("payments/{id}/jeko", "get"): (
+        "Relire le statut vérifié sur le serveur",
+        None,
+        ref("Checkout"),
+    ),
     ("admin/applications/{id}/decision", "post"): (
         "Décider sur les pièces à jour après consultation",
         "VerificationDecision",
@@ -573,9 +640,14 @@ OPERATIONS = {
         ),
     ),
     ("me/phone/challenge", "post"): (
-        "Simuler deux codes de changement de numéro",
+        "Demander deux codes de changement de numéro",
         "PhoneTarget",
-        obj(dict(id=UUID, oldCode=CODE, newCode=CODE, expires=STAMP)),
+        {
+            "oneOf": [
+                obj(dict(id=UUID, oldCode=CODE, newCode=CODE, expires=STAMP)),
+                obj(dict(id=UUID, delivery=dict(TEXT, enum=["sms"]), expires=STAMP)),
+            ]
+        },
     ),
     ("me/phone", "post"): (
         "Confirmer le changement et révoquer les autres sessions",
@@ -619,7 +691,7 @@ OPERATIONS = {
     ("me/privacy/challenge", "post"): (
         "Obtenir un code local de cinq minutes lié à la session et au motif",
         "PrivacyKind",
-        obj(dict(localCode=CODE)),
+        SMS_RESPONSE,
     ),
     ("me/privacy", "post"): (
         "Déposer une demande sans suppression automatique",

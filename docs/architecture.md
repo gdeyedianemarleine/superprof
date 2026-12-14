@@ -76,7 +76,7 @@ Polices Manrope sous OFL dans apps/flutter/assets. Portraits d’illustration t�
 
 - GET `me` retourne `public_places` pour le parent. POST `addresses` accepte par exemple `{"near":"chu-cocody","area":"Cocody","label":"Près du CHU","confirmed":false}`. Le serveur résout le repère localement, contrôle la distance dans PostGIS et refuse toute combinaison avec des coordonnées ou une confirmation. Les requêtes des familles restent sur MINPROF. [Sources des repères](reperes.md).
 - POST `reviews/{id}/report` utilise l’identifiant de séance et sa version. POST `reviews/{id}/appeal` utilise l’identifiant et la version du dossier. GET `admin/reviews` et POST `admin/reviews/{id}` sont réservés à l’assistance affectée. Les versions périmées entraînent un refus 409. Le journal administratif ne reproduit aucun commentaire ni motif.
-- GET `admin/education` requiert le rôle admin. La lecture utilise Redis ou le fichier embarqué. La commande explicite `refresh_education` télécharge les deux archives publiques HTTPS et remplace le cache après validation des deux séries. Aucune donnée d’utilisateur ne figure dans les requêtes. [Données et conditions](donnees-education.md).
+- GET `admin/education` requiert le rôle admin. La lecture utilise Redis ou le fichier embarqué. La commande explicite `refresh_education` télécharge les trois archives publiques HTTPS et remplace le cache après validation de toutes les séries. Aucune donnée d’utilisateur ne figure dans les requêtes. [Données et conditions](donnees-education.md).
 
 ## Agenda et disponibilité
 

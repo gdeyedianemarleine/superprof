@@ -113,6 +113,17 @@ def summary(b, role="teacher"):
         version=b.version,
         report=b.report if show_name else {},
         payment=b.payment,
+        checkout=(
+            b.checkout.state
+            if parent and not blocked and hasattr(b, "checkout")
+            else ""
+        ),
+        online_eligible=parent
+        and not blocked
+        and b.state == DONE
+        and not b.tutor.fixture
+        and not b.payment
+        and not b.ticket_set.exclude(state="Clôturé").exists(),
         cancelled_by=b.cancelled_by,
         cancel_reason=b.cancel_reason if role == b.cancelled_by else "",
         absence=None if blocked or b.state == REVIEW else absence_summary(b, role),
@@ -217,6 +228,11 @@ def command(s, b, d):
         require(test, "Action indisponible.", 409)
 
     if x in ("paid", "received"):
+        allowed(
+            not Checkout.objects.filter(booking=b)
+            .exclude(state__in=["error", "cancelled"])
+            .exists()
+        )
         require(
             not b.ticket_set.filter(kind="absence").exclude(state="Clôturé").exists(),
             "Paiement suspendu pendant l’examen de l’absence.",

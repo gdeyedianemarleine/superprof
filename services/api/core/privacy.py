@@ -1,7 +1,6 @@
 """Demandes d’exercice des droits et sessions de l’utilisateur connecté."""
 
-import secrets
-from django.core.cache import cache
+from . import sms
 
 from .models import Account, PrivacyRequest, Session
 from .common import audit, clean, digest, limit, now, one, require
@@ -72,17 +71,13 @@ def handle(r, route, identifier, s, data):
         )
     kind = data["kind"]
     require(kind in ["export", "fermeture"])
-    challenge = f"privacy:{s.id}:{kind}"
+    challenge = f"privacy:{s.id}:{kind}:{digest(owner.phone)}"
     if route.endswith("challenge"):
         limit(f"rights:{owner.pk}", 4, 600)
-        code = f"{secrets.randbelow(1000000):06}"
-        cache.set(challenge, digest(code), 300)
-        return {"localCode": code}
+        purpose = "Export des donnees" if kind == "export" else "Fermeture du compte"
+        return sms.challenge(challenge, owner.phone, purpose)
     limit("verify:" + challenge, 5, 300)
-    require(
-        cache.get(challenge) == digest(data["code"]) and cache.delete(challenge),
-        "Code invalide ou expiré.",
-    )
+    sms.verify(challenge, data["code"])
     Account.objects.select_for_update().get(pk=owner.pk)
     case = owner.privacy_requests.filter(
         kind=kind, state__in=["Reçue", "En cours"]

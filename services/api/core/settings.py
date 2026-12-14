@@ -7,6 +7,15 @@ if ENV not in ("local", "test"):
         "Production verrouillée : prestataires et contrôles du pilote non validés"
     )
 SECRET_KEY = os.getenv("DJANGO_SECRET", "minprof-local-development-only")
+EXTERNAL = (
+    os.getenv("JEKO_ENABLED") == "1"
+    or os.getenv("MINPROF_SMTP_EXTERNAL") == "true"
+    or os.getenv("SMS_MODE") == "gateway"
+)
+if EXTERNAL and (len(SECRET_KEY) < 40 or len(set(SECRET_KEY)) < 12):
+    raise RuntimeError(
+        "Configurez un secret Django aléatoire et privé avant toute connexion externe."
+    )
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", "testserver", ".preview.chatgpt.site", "api"]
 ROOT_URLCONF = "core.urls"
 INSTALLED_APPS = [

@@ -37,6 +37,7 @@ class Account(Entity):
 
 
 class Session(Entity):
+    sms_verified = m.BooleanField(default=False)
     owner = ref(Account)
     digest = m.TextField(unique=True)
     role = txt()
@@ -275,3 +276,19 @@ class MessageModeration(Entity):
 class ApplicationDraft(Entity):
     owner = m.OneToOneField(Account, on_delete=m.CASCADE)
     payload = txt()
+
+
+class VerifiedEmail(Entity):
+    owner = m.OneToOneField(Account, related_name="verified_email", on_delete=m.CASCADE)
+    address = m.TextField()  # chiffré via common.seal
+    verified_at = m.DateTimeField()
+
+
+class Checkout(Entity):
+    booking = m.OneToOneField(Booking, on_delete=m.PROTECT)
+    amount = m.PositiveIntegerField()
+    method = m.CharField(max_length=20)
+    state = m.CharField(max_length=16, default="queued")
+    request_id = m.UUIDField(null=True, unique=True)
+    redirect = txt()
+    next_check = m.DateTimeField()

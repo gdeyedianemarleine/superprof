@@ -10,6 +10,7 @@ from . import (
     pedagogy,
     privacy,
     recovery,
+    sms,
     operations,
     public_places,
     moderation,
@@ -17,11 +18,15 @@ from . import (
     schedule,
     applications,
     verification,
+    email_verification,
+    checkout,
     profiles,
     message_cases,
 )
 
 routes = {
+    **email_verification.ROUTES,
+    **checkout.ROUTES,
     **privacy.ROUTES,
     **recovery.ROUTES,
     **operations.ROUTES,
@@ -62,18 +67,22 @@ routes = {
 }
 
 
-def login(a, role):
+def login(a, role, sms_verified=False):
     require(a.active and role in a.roles, "Accès refusé.", 403)
     token = secrets.token_urlsafe(32)
     Session.objects.create(
-        owner=a, digest=digest(token), role=role, expires=now() + mins(480)
+        owner=a,
+        digest=digest(token),
+        role=role,
+        expires=now() + mins(480),
+        sms_verified=sms_verified,
     )
     return {"token": token, "role": role}
 
 
 def authenticate(r, p, d):
     if p == "auth/demo":
-        require(settings.ENV in ["test", "local"])
+        require(not settings.EXTERNAL, "Connexion par téléphone requise.", 403)
         return login(
             one(
                 Account.objects, fixture=True, phone="+225070000000" + str(d["account"])
@@ -85,20 +94,15 @@ def authenticate(r, p, d):
     if p == "auth/challenges":
         limit("sms" + key, 3, 600)
         limit("delay" + key, 1, 30)
-        code = f"{secrets.randbelow(1000000):06}"
-        cache.set(key, digest(code), 300)
-        return {"localCode": code}
+        return sms.challenge(key, phone, "Connexion")
     limit("try" + key, 5, 300)
-    require(
-        cache.get(key) == digest(d["code"]) and cache.delete(key),
-        "Code invalide ou expiré.",
-    )
+    verified = sms.verify(key, d["code"])
     role = d["role"]
     require(role in ["parent", "teacher"])
     a, _ = Account.objects.get_or_create(
         phone=phone, defaults=dict(name="Mon compte", roles=[role])
     )
-    return login(a, role)
+    return login(a, role, sms_verified=verified)
 
 
 def dispatch(r, p, id, s, d):
@@ -109,6 +113,10 @@ def dispatch(r, p, id, s, d):
     def only(role):
         require(s.role == role, "Rôle interdit.", 403)
 
+    if p in email_verification.ROUTES:
+        return email_verification.handle(r, p, id, s, d)
+    if p in checkout.ROUTES:
+        return checkout.handle(r, p, id, s, d)
     if p == "admin/education":
         only("admin")
         from .education_data import overview
@@ -136,6 +144,7 @@ def dispatch(r, p, id, s, d):
     if p == "me":
         return dict(
             session_id=str(s.pk),
+            jeko_methods=list(checkout.jeko.METHODS) if checkout.allowed(s) else [],
             public_places=public_places.options() if s.role == "parent" else [],
             name=a.name,
             role=s.role,
@@ -480,7 +489,12 @@ def dispatch(r, p, id, s, d):
                 summary(b, s.role)
                 for b in visible(s)
                 .select_related(
-                    "quote__home", "child", "tutor", "quote__parent", "moderation"
+                    "quote__home",
+                    "child",
+                    "tutor",
+                    "quote__parent",
+                    "moderation",
+                    "checkout",
                 )
                 .order_by("-created")
             ]
@@ -516,6 +530,7 @@ def process(r, p, id):
         .filter(digest=digest(token), expires__gt=now(), owner__active=True)
         .first()
     )
+    require(not (s and settings.EXTERNAL and s.owner.fixture), "Reconnectez-vous.", 401)
     require(s and s.role in s.owner.roles, "Reconnectez-vous.", 401)
     require(
         r.headers.get("X-Minprof-Session", str(s.pk)) == str(s.pk),

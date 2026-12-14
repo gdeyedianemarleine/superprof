@@ -4,7 +4,7 @@ from core.education_data import refresh
 
 
 class Command(BaseCommand):
-    help = "Actualiser explicitement les deux séries nationales UNESCO via la Banque mondiale."
+    help = "Actualiser les séries nationales de l’UNESCO via la Banque mondiale."
 
     def handle(self, **options):
         try:
