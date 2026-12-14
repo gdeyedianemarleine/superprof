@@ -1,3 +1,4 @@
+from . import message_cases
 from .moderation import assign_pending
 from .pedagogy import LABEL as FOLLOWUP_LABEL
 from celery import Celery
@@ -28,7 +29,7 @@ def cleanup():
     closed.update(meeting="")
     Message.objects.filter(
         booking__in=closed, booking__closed__lt=t - mins(90 * 1440)
-    ).delete()
+    ).exclude(moderation__state__in=["Signalé", "Réexamen", "Masqué"]).delete()
     for reminder in Reminder.objects.select_for_update().filter(due__lte=t):
         b = reminder.booking
         if banned(b.quote.parent, b.tutor):
@@ -52,3 +53,4 @@ def cleanup():
         reminder.delete()
 
     assign_pending()
+    message_cases.assign_pending()

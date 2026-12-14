@@ -3,6 +3,7 @@ from django.contrib.gis.measure import D
 from django.db.models import BigIntegerField, F, Count, Window
 from django.db.models.functions import Cast, RowNumber
 from .common import *
+from .profiles import public_name
 
 BANDS = ["Moins de 1 km", "1 à 2 km", "2 à 5 km", "5 à 10 km", "10 km ou plus"]
 
@@ -146,7 +147,7 @@ def candidates(a, h, f, start, t, skip=None, *, page_size=None, offer_id=None):
         item = dict(
             id=str(o.id),
             tutor=str(o.tutor_id),
-            name=o.tutor.name,
+            name=public_name(o.tutor.name),
             bio=o.tutor.bio,
             language=o.tutor.language,
             area=h.area,

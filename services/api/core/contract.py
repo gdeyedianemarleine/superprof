@@ -124,6 +124,25 @@ SERIES = obj(
 )
 
 
+REVISION = {"type": "integer", "minimum": 0}
+DRAFT = dict(
+    name=dict(TEXT, maxLength=40),
+    bio=dict(TEXT, maxLength=500),
+    language=dict(TEXT, maxLength=100),
+)
+NUMBER = {"type": "integer", "minimum": 0}
+OFFER = dict(
+    subject=TEXT,
+    grade=TEXT,
+    area=dict(TEXT, enum=["Cocody", "Angré"]),
+    hourly=VERSION,
+    travel=NUMBER,
+    durations=many({"type": "integer", "enum": [60, 90, 120]}),
+)
+RADIUS = {"type": "integer", "enum": [2000, 5000, 10000]}
+PRICES = many(obj(dict(duration=VERSION, total=NUMBER)))
+
+
 def schemas():
     booking = obj(
         dict(
@@ -181,6 +200,14 @@ def schemas():
     return {
         "ReviewReason": obj(dict(reason=REVIEW_TEXT, version=VERSION)),
         "ReviewDecision": obj(dict(decision=REVIEW_TEXT, hide=BOOL, version=VERSION)),
+        "ApplicationDraft": obj(dict(**DRAFT, version=REVISION)),
+        "ApplicationSubmission": obj(
+            dict(**DRAFT, draft_version=REVISION), optional=("draft_version",)
+        ),
+        "OfferInput": obj(
+            dict(**OFFER, radius=RADIUS, version=VERSION, active=BOOL),
+            optional=("version", "active"),
+        ),
         "CalendarChange": obj(
             dict(
                 version=VERSION,
@@ -267,6 +294,9 @@ def schemas():
             dict(
                 id=UUID,
                 mine=BOOL,
+                version=VERSION,
+                hidden=BOOL,
+                moderation=dict(REVIEW_CASE, nullable=True),
                 text=TEXT,
                 read=dict(STAMP, nullable=True),
                 created=STAMP,
@@ -284,6 +314,76 @@ def schemas():
 
 
 OPERATIONS = {
+    ("me/application-draft", "get"): (
+        "Relire son brouillon enseignant privé",
+        None,
+        ref("ApplicationDraft"),
+    ),
+    ("me/application-draft", "put"): (
+        "Sauvegarder les trois rubriques sans modifier le profil",
+        "ApplicationDraft",
+        ref("ApplicationDraft"),
+    ),
+    ("tutors/applications", "post"): (
+        "Envoyer la version relue au vérificateur",
+        "ApplicationSubmission",
+        obj({}),
+    ),
+    ("searches/{id}/profile", "get"): (
+        "Consulter le catalogue public d’une offre visible",
+        None,
+        obj(
+            dict(
+                offer=UUID,
+                tutor=UUID,
+                name=TEXT,
+                bio=TEXT,
+                language=TEXT,
+                badges=many(obj(dict(label=TEXT, scope=TEXT))),
+                offers=many(obj(dict(**OFFER, id=UUID, prices=PRICES))),
+            )
+        ),
+    ),
+    ("me/offers/preview", "post"): (
+        "Simuler les tarifs par durée sans publier",
+        "OfferInput",
+        obj(
+            dict(
+                **OFFER,
+                prices=PRICES,
+                radius=RADIUS,
+                published=dict(BOOL, enum=[False])
+            )
+        ),
+    ),
+    ("me/offers", "put"): ("Enregistrer une offre", "OfferInput", obj(dict(id=UUID))),
+    ("messages/cases", "get"): (
+        "Relire les décisions concernant ses propres messages",
+        None,
+        many(REVIEW_CASE),
+    ),
+    ("messages/{id}/report", "post"): (
+        "Signaler le message reçu",
+        "ReviewReason",
+        REVIEW_CASE,
+    ),
+    ("messages/{id}/appeal", "post"): (
+        "Demander le réexamen du dossier de son message",
+        "ReviewReason",
+        REVIEW_CASE,
+    ),
+    ("admin/messages", "get"): (
+        "Lire uniquement les messages signalés attribués à l’agent",
+        None,
+        many(
+            obj(dict(**REVIEW_CASE["properties"], text=TEXT, reason=TEXT, appeal=TEXT))
+        ),
+    ),
+    ("admin/messages/{id}", "post"): (
+        "Statuer sur un message ou son recours",
+        "ReviewDecision",
+        REVIEW_CASE,
+    ),
     ("me/calendar", "put"): (
         "Remplacer son agenda avec la version calendar_version de GET me",
         "CalendarChange",
@@ -496,7 +596,7 @@ def enrich(schema: dict) -> dict:
                     "schema": dict(TEXT, enum=["1"]),
                 }
             )
-            if route == "searches/{id}/slots":
+            if route in ("searches/{id}/slots", "searches/{id}/profile"):
                 op["parameters"].append(
                     {"in": "query", "name": "offer", "required": True, "schema": UUID}
                 )

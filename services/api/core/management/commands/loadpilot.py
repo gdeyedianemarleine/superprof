@@ -84,6 +84,7 @@ def seed():
     with connection.cursor() as c:
         for table in ("core_account", "core_offer", "core_presence", "core_session"):
             c.execute("ANALYZE " + table)
+    return [str(t.id) for t in teachers[:20]]
 
 
 def family():
@@ -111,7 +112,7 @@ def family():
     )
 
 
-def request(client, data):
+def request(client, data, expected):
     try:
         response = client.post(
             "/api/v1/searches", data, content_type="application/json"
@@ -120,7 +121,7 @@ def request(client, data):
             return str(response.status_code)
         rows = response.json()["items"]
         if len(rows) != 20 or any(
-            row["price"]["total"] != 5000 or row["name"] != f"Prof {i}"
+            row["price"]["total"] != 5000 or row["tutor"] != expected[i]
             for i, row in enumerate(rows)
         ):
             return "unexpected_results"
@@ -128,7 +129,7 @@ def request(client, data):
         return type(exc).__name__
 
 
-def level(count, db):
+def level(count, db, expected):
     families = [family() for _ in range(count)]
     t = now()
     Presence.objects.update(measured=t, expires=t + sec(90))
@@ -143,7 +144,7 @@ def level(count, db):
                 raise CommandError("Base incorrecte")
             token, data = pair
             client = Client(HTTP_AUTHORIZATION="Bearer " + token, HTTP_X_MINPROF="1")
-            error = request(client, data)
+            error = request(client, data, expected)
             if error:
                 gate.abort()
                 raise CommandError("Échauffement en échec " + error)
@@ -152,7 +153,7 @@ def level(count, db):
             failures = Counter()
             for _ in range(REQUESTS):
                 before = time.perf_counter()
-                error = request(client, data)
+                error = request(client, data, expected)
                 elapsed = (time.perf_counter() - before) * 1000
                 if error:
                     failures[error] += 1
@@ -200,10 +201,10 @@ class Command(BaseCommand):
             connection.creation.create_test_db(
                 verbosity=0, autoclobber=False, serialize=False
             )
-            seed()
+            expected = seed()
             failures = 0
             for n in LEVELS:
-                result = level(n, unique)
+                result = level(n, unique, expected)
                 self.stdout.write(json.dumps(result))
                 failures += sum(result["errors"].values())
             if failures:

@@ -15,6 +15,9 @@ from . import (
     moderation,
     slots,
     schedule,
+    applications,
+    profiles,
+    message_cases,
 )
 
 routes = {
@@ -34,7 +37,9 @@ routes = {
     "household/learners": "GET POST",
     "addresses": "GET POST",
     "addresses/<uuid:id>": "DELETE",
-    "tutors/applications": "POST",
+    **applications.ROUTES,
+    **message_cases.ROUTES,
+    **profiles.ROUTES,
     "documents": "POST",
     "documents/<uuid:id>": "GET",
     "admin/applications": "GET",
@@ -108,6 +113,12 @@ def dispatch(r, p, id, s, d):
         from .education_data import overview
 
         return overview()
+    if p in message_cases.ROUTES:
+        return message_cases.handle(r, p, id, s, d)
+    if p in profiles.ROUTES:
+        return profiles.handle(r, p, id, s, d)
+    if p in applications.ROUTES:
+        return applications.handle(r, p, id, s, d)
     if p in slots.ROUTES:
         return slots.handle(r, p, id, s, d)
     if p in moderation.ROUTES:
@@ -246,32 +257,6 @@ def dispatch(r, p, id, s, d):
         h.save()
         h.search_set.all().delete()
         return {}
-    if p == "tutors/applications":
-        only("teacher")
-        a.name = clean(d["name"], 40)
-        a.bio = clean(d["bio"], 500)
-        a.language = clean(d["language"])
-        a.approved = False
-        a.reviewer = (
-            Account.objects.filter(roles__contains=["verifier"], active=True)
-            .exclude(pk=a.pk)
-            .first()
-        )
-        a.reason = "En vérification"
-        a.version += 1
-        a.save(
-            update_fields=[
-                "name",
-                "bio",
-                "language",
-                "approved",
-                "reviewer",
-                "reason",
-                "version",
-            ]
-        )
-        Presence.objects.filter(tutor=a).delete()
-        return {}
     if p == "documents":
         only("teacher")
         data = base64.b64decode(d["data"], validate=True)
@@ -395,28 +380,7 @@ def dispatch(r, p, id, s, d):
                     "active",
                 )
             )
-        require(
-            d["radius"] in [2000, 5000, 10000]
-            and 0 < d["hourly"] <= 1000000
-            and 0 <= d["travel"] <= 100000
-            and d["durations"]
-            and set(d["durations"]) <= {60, 90, 120}
-        )
-        o, _ = Offer.objects.select_for_update().get_or_create(
-            tutor=a,
-            subject=one(
-                Subject.objects.select_for_update(), title=d["subject"], active=True
-            ),
-            grade=clean(d["grade"]),
-            area=clean(d["area"]),
-            defaults={k: d[k] for k in ["hourly", "travel", "radius", "durations"]},
-        )
-        require(o.version == d.get("version", 1), "Offre modifiée.", 409)
-        for k in ["hourly", "travel", "radius", "durations", "active"]:
-            setattr(o, k, d.get(k, True))
-        o.version += 1
-        o.save()
-        return {"id": o.pk}
+        return profiles.save_offer(a, d)
     if p == "me/calendar":
         return schedule.update_schedule(a, d)
     if p == "me/presence":
@@ -540,18 +504,7 @@ def dispatch(r, p, id, s, d):
                 "Discussion suspendue.",
                 403,
             )
-            messages = b.message_set.filter(hidden=False).order_by("created")
-            messages.exclude(sender=a).filter(read=None).update(read=t)
-            return [
-                dict(
-                    id=m.id,
-                    mine=m.sender == a,
-                    text=m.text,
-                    read=m.read,
-                    created=m.created,
-                )
-                for m in messages
-            ]
+            return message_cases.thread(b, a, t)
         d["action"] = "message"
     return command(s, b, d)
 

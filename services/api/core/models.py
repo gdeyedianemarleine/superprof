@@ -245,3 +245,20 @@ class ReviewModeration(Entity):
     decision = txt()
     appeal = txt()
     final_decision = txt()
+
+
+class MessageModeration(Entity):
+    message = m.OneToOneField(Message, related_name="moderation", on_delete=m.CASCADE)
+    agent = m.ForeignKey(
+        Account, null=True, related_name="message_cases", on_delete=m.PROTECT
+    )
+    state = m.CharField(max_length=32, default="Signalé")
+    reason = txt()
+    decision = txt()
+    appeal = txt()
+    final_decision = txt()
+
+
+class ApplicationDraft(Entity):
+    owner = m.OneToOneField(Account, on_delete=m.CASCADE)
+    payload = txt()

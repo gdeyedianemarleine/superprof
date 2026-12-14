@@ -1,3 +1,4 @@
+from .profiles import public_name
 from .geo import *
 from . import pedagogy, moderation
 
@@ -84,7 +85,7 @@ def summary(b, role="teacher"):
         ),
         grade=b.quote.filters["grade"],
         **learning,
-        tutor=b.tutor.name,
+        tutor=public_name(b.tutor.name),
         area=b.quote.home.area,
         subject=b.quote.filters["subject"],
         price=b.quote.price,
