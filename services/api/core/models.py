@@ -132,6 +132,7 @@ class Quote(Entity):
 
 
 class Booking(Entity):
+    reschedule = m.JSONField(default=dict)
     online_request = m.CharField(max_length=12, default="")
     quote = m.OneToOneField(Quote, on_delete=m.PROTECT)
     tutor = ref(Account)
@@ -144,6 +145,7 @@ class Booking(Entity):
     pin_end = m.DateTimeField(null=True)
     attempts = m.IntegerField(default=0)
     report = m.JSONField(default=dict)
+    assessment = m.JSONField(default=dict)
     observation = m.CharField(max_length=16, default="")
     exercise = m.CharField(max_length=400, default="")
     correction = m.CharField(max_length=400, default="")

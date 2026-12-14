@@ -53,6 +53,9 @@ routes = {
     **admin_dashboard.ROUTES,
     **favorites.ROUTES,
     **coverage.ROUTES,
+    "bookings/<uuid:id>/weekly": "GET POST",
+    "bookings/<uuid:id>/reschedule": "POST",
+    "bookings/<uuid:id>/assessment": "GET POST",
     "bookings/<uuid:id>/contact": "GET",
     **profiles.ROUTES,
     "documents": "POST",
@@ -545,6 +548,18 @@ def dispatch(r, p, id, s, d):
     if p.endswith("/actions") and d.get("action") == "block":
         lock_pair_bookings(s, id)
     b = one(visible(s).select_for_update(of=("self",)), pk=id)
+    if p.endswith("/weekly"):
+        from . import weekly
+
+        return weekly.handle(r, s, b, d)
+    if p.endswith("/reschedule"):
+        from . import reschedule
+
+        return reschedule.handle(r, s, b, d)
+    if p.endswith("/assessment"):
+        from . import assessment
+
+        return assessment.handle(r, s, b, d)
     if p.endswith("contact"):
         return teacher_contact(s, b)
     if p.endswith("meeting"):

@@ -89,6 +89,31 @@ class Payments(TransactionTestCase):
         self.assertEqual(Booking.objects.get().payment, "Confirmé par Jèko")
         self.assertEqual(tests.api(self.p, self.path)["redirect"], "")
 
+    def test_receipt_needs_reconciliation_and_belongs_to_parent(self):
+        path = f"payments/{self.b.pk}/receipt"
+        tests.api(self.p, path, status=403)
+        response = self.pending()
+        tests.api(self.p, path, status=409)
+        with patch("core.jeko.retrieve", return_value=response):
+            checkout.reconcile()
+        result = tests.api(self.p, path)
+        self.assertEqual(result, tests.api(self.p, path))
+        self.assertEqual(
+            set(result),
+            {"reference", "confirmed_at", "lesson_at", "method", "amount", "currency"},
+        )
+        self.assertEqual(
+            result["reference"], "MP-" + Checkout.objects.get().pk.hex.upper()
+        )
+        self.assertEqual((result["amount"], result["currency"]), (5000, "XOF"))
+        tests.api(self.teacher, path, status=403)
+        tests.api(self.other, path, status=403)
+        Checkout.objects.update(amount=5001)
+        tests.api(self.p, path, status=409)
+        Checkout.objects.update(amount=5000)
+        Ticket.objects.create(author=self.b.tutor, booking=self.b, reason="Litige")
+        tests.api(self.p, path, status=409)
+
     def test_disputed_payment_is_held(self):
         result = self.pending()
         Ticket.objects.create(author=self.b.tutor, booking=self.b, reason="Litige")

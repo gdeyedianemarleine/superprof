@@ -182,6 +182,23 @@ ADMIN_FILTERS = {
 }
 
 
+MOVE = dict(
+    obj(
+        dict(start=STAMP, author=dict(TEXT, enum=["parent", "teacher"]), can_reply=BOOL)
+    ),
+    nullable=True,
+)
+GRADE = obj(
+    dict(
+        date=STAMP,
+        score={"type": "number", "minimum": 0, "maximum": 100},
+        scale=dict(VERSION, enum=[10, 20, 100]),
+        comment=dict(TEXT, minLength=1, maxLength=400),
+        delta={"type": "number", "nullable": True},
+    )
+)
+
+
 def schemas():
     booking = obj(
         dict(
@@ -195,6 +212,8 @@ def schemas():
             tutor=TEXT,
             mode=dict(TEXT, enum=["home"]),
             can_contact=BOOL,
+            can_repeat=BOOL,
+            reschedule=MOVE,
             can_request_online=BOOL,
             can_reply_online=BOOL,
             online_request=dict(
@@ -518,6 +537,27 @@ def schemas():
         ),
         "BookingRequest": obj(dict(quote=UUID, child=UUID)),
         "BookingReceipt": obj(dict(id=UUID, deadline=STAMP)),
+        "WeeklySelection": obj(
+            dict(
+                version=VERSION,
+                total=NUMBER,
+                starts=dict(many(STAMP), minItems=1, maxItems=4, uniqueItems=True),
+            )
+        ),
+        "MoveRequest": {
+            "oneOf": [
+                action("propose", start=STAMP),
+                action("accept"),
+                action("decline"),
+                action("withdraw"),
+            ]
+        },
+        "AssessmentInput": obj(
+            dict(
+                version=VERSION,
+                **{k: GRADE["properties"][k] for k in ("score", "scale", "comment")}
+            )
+        ),
         "Booking": booking,
         "BookingAction": action_schema(),
         "ActionReceipt": {
@@ -555,6 +595,64 @@ SMS_RESPONSE = {
     "oneOf": [obj(dict(localCode=CODE)), obj(dict(delivery=dict(TEXT, enum=["sms"])))]
 }
 OPERATIONS = {
+    ("payments/{id}/receipt", "get"): (
+        "Justificatif du parent après confirmation serveur Jèko",
+        None,
+        obj(
+            dict(
+                reference=dict(TEXT, pattern="^MP-[A-F0-9]{32}$"),
+                confirmed_at=STAMP,
+                lesson_at=STAMP,
+                amount=VERSION,
+                currency=dict(TEXT, enum=["XOF"]),
+                method=TEXT,
+            )
+        ),
+    ),
+    ("bookings/{id}/weekly", "get"): (
+        "Prévisualiser les quatre semaines suivantes",
+        None,
+        obj(
+            dict(
+                version=VERSION,
+                price=ref("Price"),
+                items=many(obj(dict(start=STAMP, available=BOOL, reason=TEXT))),
+            )
+        ),
+    ),
+    ("bookings/{id}/weekly", "post"): (
+        "Envoyer uniquement les demandes hebdomadaires choisies",
+        "WeeklySelection",
+        obj(
+            dict(
+                items=many(obj(dict(id=UUID, start=STAMP, deadline=STAMP))),
+                total=NUMBER,
+            )
+        ),
+    ),
+    ("bookings/{id}/reschedule", "post"): (
+        "Proposer, accepter, refuser ou retirer un report",
+        "MoveRequest",
+        obj(dict(version=VERSION, start=STAMP, state=TEXT, reschedule=MOVE)),
+    ),
+    ("bookings/{id}/assessment", "get"): (
+        "Historique autorisé des notes par matière et barème",
+        None,
+        obj(
+            dict(
+                subject=TEXT,
+                version=VERSION,
+                can_record=BOOL,
+                current=dict(GRADE, nullable=True),
+                history=many(GRADE),
+            )
+        ),
+    ),
+    ("bookings/{id}/assessment", "post"): (
+        "Enregistrer une évaluation après le cours",
+        "AssessmentInput",
+        obj(dict(version=VERSION, recorded=BOOL)),
+    ),
     ("bookings/{id}/contact", "get"): (
         "Coordonnées du répétiteur réservées au parent pendant un engagement confirmé",
         None,

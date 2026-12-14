@@ -115,6 +115,8 @@ def teacher_contact(s, b):
 
 
 def summary(b, role="teacher"):
+    from . import reschedule
+
     parent = role == "parent"
     blocked = banned(b.tutor, b.quote.parent)
     t = now()
@@ -137,6 +139,8 @@ def summary(b, role="teacher"):
         id=b.pk,
         mode="home",
         can_contact=parent and contact,
+        can_repeat=parent and upcoming,
+        reschedule=reschedule.status(b, role) if upcoming and b.reschedule else None,
         online_request=b.online_request if not blocked else "",
         can_request_online=parent and upcoming and not b.online_request,
         can_reply_online=not parent and upcoming and b.online_request == "requested",
@@ -185,6 +189,7 @@ def summary(b, role="teacher"):
 
 
 def cancel(b, state):
+    b.reschedule = {}
     b.reminder_set.all().delete()
     b.state = state
     b.closed = now()
@@ -240,6 +245,7 @@ def protect(b, actor, other, reason, message_id=None):
             Allocation.objects.filter(booking=item).delete()
         audit(actor, "Signalement · " + item.state, item)
         item.state = REVIEW
+        item.reschedule = {}
         item.pin = ""
         item.pin_end = None
         item.followup_reminder = False
@@ -359,6 +365,7 @@ def command(s, b, d):
     elif x == "depart":
         allowed(not parent and b.state == OK)
         b.state = WAY
+        b.reschedule = {}
     elif x == "arrive":
         allowed(not parent and b.state == WAY)
         b.state = HERE
