@@ -173,6 +173,43 @@ def candidates(a, h, f, start, t, skip=None, *, page_size=None, offer_id=None):
     return rows
 
 
+def group_zones(items, area):
+    """Partition only visible offers, using their already public distance bands."""
+    if not items:
+        return []
+    near = [item for item in items if item.get("band") in BANDS[:2]]
+    middle = [item for item in items if item.get("band") == BANDS[2]]
+    far = [item for item in items if item.get("band") in BANDS[3:]]
+    # Never split a sector if doing so would isolate a single tutor.
+    groups = []
+    if len(near) + len(middle) + len(far) == len(items):
+        if min(len(near), len(middle), len(far)) >= 2:
+            groups = [
+                ("near", "Moins de 2 km", near),
+                ("middle", "2 à 5 km", middle),
+                ("far", "5 km et plus", far),
+            ]
+        elif len(near) >= 2 and len(middle) + len(far) >= 2:
+            groups = [
+                ("near", "Moins de 2 km", near),
+                ("outer", "2 km et plus", middle + far),
+            ]
+        elif len(near) + len(middle) >= 2 and len(far) >= 2:
+            groups = [
+                ("inner", "Moins de 5 km", near + middle),
+                ("far", "5 km et plus", far),
+            ]
+    if not groups:
+        prefix = "Secteur d’" if area[:1].lower() in "aeiouyéèêôï" else "Secteur de "
+        groups = [("sector", prefix + area, items)]
+    zones = []
+    for key, label, members in groups:
+        for item in members:
+            item["zone"] = key
+        zones.append(dict(id=key, label=label, count=len(members)))
+    return zones
+
+
 def snapshot(s, *, renew=True):
     t = now()
     require(s.expires > t and not s.home.archived, "Recherche expirée.", 410)
@@ -205,8 +242,10 @@ def snapshot(s, *, renew=True):
         item = profiles[str(uid)]
         item["count"] = count
         item["reviews"].append(dict(rating=rating, review=text))
+    zones = group_zones(items, s.home.area)
     return dict(
         type="search.snapshot",
+        zones=zones,
         id=str(s.id),
         version=s.version,
         items=items,

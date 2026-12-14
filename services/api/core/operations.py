@@ -28,6 +28,8 @@ OPERATIONS = {
     "Matière désactivée": "Matière désactivée",
     "Lecture pièce": "Consultation d’un justificatif",
     "Justificatif validé": "Validation d’un justificatif",
+    "Présentation contrôlée": "Contrôle de la présentation",
+    "Refus du dossier": "Refus du dossier",
     "Validation": "Validation d’un profil",
     "Révocation": "Révocation d’un profil",
     "En cours": "Prise en charge d’un dossier",

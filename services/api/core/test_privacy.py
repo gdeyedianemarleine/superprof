@@ -1,7 +1,7 @@
 from django.core.management import call_command
 from django.test import TransactionTestCase
 from .tests import api, login
-from .models import PrivacyRequest, Home, Account, Presence
+from .models import PrivacyRequest, Home, Account, Presence, Document
 from .common import open_box
 import base64
 
@@ -65,12 +65,14 @@ class Rights(TransactionTestCase):
         t = login(1, "teacher")
         teacher = Account.objects.get(name="Awa K.")
         previous = teacher.version
+        old = Document.objects.create(owner=teacher, kind="Identité", data=b"obsolete")
         api(
             t,
             "documents",
             dict(kind="Identité", data=base64.b64encode(b"%PDF-fictif").decode()),
         )
         teacher.refresh_from_db()
+        api(login(2, "verifier"), f"documents/{old.pk}", status=409)
         self.assertFalse(teacher.approved)
         self.assertFalse(Presence.objects.filter(tutor=teacher).exists())
         api(

@@ -16,6 +16,7 @@ from . import (
     slots,
     schedule,
     applications,
+    verification,
     profiles,
     message_cases,
 )
@@ -267,12 +268,11 @@ def dispatch(r, p, id, s, d):
             "PDF requis, maximum 2 Mo.",
         )
         a = Account.objects.select_for_update().get(pk=a.pk)
-        if a.document_set.filter(kind=d["kind"]).exists() or a.approved:
-            a.approved = False
-            a.reason = "Nouvelle pièce en vérification"
-            a.version += 1
-            a.save(update_fields=["approved", "reason", "version"])
-            Presence.objects.filter(tutor=a).delete()
+        a.approved = False
+        a.reason = "Nouvelle pièce en vérification"
+        a.version += 1
+        a.save(update_fields=["approved", "reason", "version"])
+        Presence.objects.filter(tutor=a).delete()
         doc = Document.objects.create(
             owner=a, data=cipher.encrypt(data), kind=d["kind"]
         )
@@ -280,51 +280,24 @@ def dispatch(r, p, id, s, d):
         return {}
     if p.startswith("documents/"):
         only("verifier")
-        doc = one(Document.objects, pk=id, owner__reviewer=a)
+        doc = one(Document.objects.exclude(owner=a), pk=id, owner__reviewer=a)
+        require(
+            verification.latest(doc.owner).filter(kind=doc.kind).first().pk == doc.pk,
+            "Pièce remplacée, actualisez le dossier.",
+            409,
+        )
         audit(a, "Lecture pièce", doc)
         return dict(data=base64.b64encode(cipher.decrypt(bytes(doc.data))).decode())
     if p.startswith("admin/applications"):
         only("verifier")
-        qs = Account.objects.filter(reviewer=a).exclude(pk=a.pk)
-        if get:
-            return [
-                dict(
-                    id=u.pk,
-                    name=u.name,
-                    bio=u.bio,
-                    approved=u.approved,
-                    version=u.version,
-                    docs=list(
-                        u.document_set.order_by("kind", "-created")
-                        .distinct("kind")
-                        .values("id", "kind", "created")
-                    ),
-                )
-                for u in qs
-            ]
-        u = one(qs.select_for_update(), pk=id)
-        require(u.version == d["version"], "Dossier modifié.", 409)
-        if d["approve"]:
-            require(
-                set(u.document_set.values_list("kind", flat=True))
-                == {"Identité", "Diplôme"}
-                and d["checked"] is True,
-                "Contrôlez les deux justificatifs.",
-            )
-            for doc in u.document_set.order_by("kind", "-created").distinct("kind"):
-                audit(a, "Justificatif validé", doc)
-        u.approved = d["approve"] is True
-        u.reason = clean(d["reason"], 400)
-        u.version += 1
-        u.save()
-        if not u.approved:
-            Presence.objects.filter(tutor=u).delete()
-        audit(a, "Validation" if u.approved else "Révocation", u, u)
-        return {}
+        return verification.review(a, None if get else id, d)
     if p.startswith("admin/tickets"):
         only("support")
         qs = (
             Ticket.objects.filter(agent=a)
+            .exclude(author=a)
+            .exclude(booking__tutor=a)
+            .exclude(booking__quote__parent=a)
             .select_related("booking")
             .order_by("-created")
         )
@@ -333,6 +306,9 @@ def dispatch(r, p, id, s, d):
                 dict(
                     id=x.id,
                     reason=x.reason,
+                    kind=x.kind,
+                    reply=x.reply,
+                    replied_at=x.replied_at,
                     version=x.version,
                     priority=x.booking.state == REVIEW,
                     state=x.state,
@@ -352,6 +328,12 @@ def dispatch(r, p, id, s, d):
             "Dossier modifié, actualisez.",
             409,
         )
+        if ticket.kind == "absence":
+            require(
+                type(d.get("version")) is int,
+                "Actualisez la déclaration avant de décider.",
+                409,
+            )
         ticket.version += 1
         ticket.state = d["state"]
         ticket.decision = clean(d["decision"], 500)
@@ -435,8 +417,20 @@ def dispatch(r, p, id, s, d):
             and type(f["radius"]) is int
             and type(f["duration"]) is int
         )
-        clean(f["subject"])
-        clean(f["grade"], 20)
+        f["subject"] = clean(f["subject"])
+        f["grade"] = clean(f["grade"], 20)
+        require(
+            Offer.objects.filter(
+                subject__title=f["subject"],
+                subject__active=True,
+                active=True,
+                grade=f["grade"],
+                durations__contains=[f["duration"]],
+                tutor__active=True,
+                tutor__approved=True,
+            ).exists(),
+            "Cette matière n’est pas proposée pour cette classe et cette durée. Modifiez votre sélection.",
+        )
         require(isinstance(f.get("language", ""), str))
         if f.get("start"):
             require(date(f["start"]) > t, "Choisissez une date future.")

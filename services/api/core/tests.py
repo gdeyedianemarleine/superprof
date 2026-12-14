@@ -368,6 +368,15 @@ class Pilot(TransactionTestCase):
                 "documents",
                 dict(kind=kind, data=base64.b64encode(b"%PDF-fictif").decode()),
             )
+        u.refresh_from_db()
+        decision.update(version=u.version)
+        api(reviewer, path, decision, 422)
+        checks = {"profile": True}
+        for doc in u.document_set.all():
+            checks["identity" if doc.kind == "Identité" else "diploma"] = str(doc.pk)
+            api(reviewer, "documents/" + str(doc.pk))
+        decision.pop("checked")
+        decision.update(checks=checks)
         api(reviewer, path, decision)
         assert len(self.search(start=(now() + mins(3600)).isoformat())["items"]) == 4
         api(reviewer, path, decision | dict(approve=False, version=u.version + 1))

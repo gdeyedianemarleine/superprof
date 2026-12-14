@@ -1,3 +1,4 @@
+from .ticket_assignment import initial_agent
 from .profiles import public_name
 from .geo import *
 from . import pedagogy, moderation
@@ -60,6 +61,23 @@ def visible(s):
     return q.none()
 
 
+def absence_summary(b, role):
+    ticket = b.ticket_set.filter(kind="absence").first()
+    if not ticket:
+        return None
+    author = "teacher" if ticket.author_id == b.tutor_id else "parent"
+    return dict(
+        author=author,
+        reason=ticket.reason if role == author else "",
+        reply=ticket.reply if role != author else "",
+        can_reply=role != author
+        and ticket.state != "Clôturé"
+        and ticket.replied_at is None,
+        state=ticket.state,
+        decision=ticket.decision,
+    )
+
+
 def summary(b, role="teacher"):
     parent = role == "parent"
     blocked = banned(b.tutor, b.quote.parent)
@@ -95,7 +113,9 @@ def summary(b, role="teacher"):
         version=b.version,
         report=b.report if show_name else {},
         payment=b.payment,
-        cancel_reason=b.cancel_reason if parent else "",
+        cancelled_by=b.cancelled_by,
+        cancel_reason=b.cancel_reason if role == b.cancelled_by else "",
+        absence=None if blocked or b.state == REVIEW else absence_summary(b, role),
         rating=b.rating,
         **moderation.review_fields(b, parent, blocked),
         tickets=list(tickets.values("id", "state", "decision")),
@@ -116,11 +136,12 @@ def cancel(b, state):
     Allocation.objects.filter(booking=b).delete()
 
 
-def issue(b, a, reason):
+def issue(b, a, reason, kind=""):
     return Ticket.objects.create(
         booking=b,
         author=a,
-        agent=Account.objects.filter(roles__contains=["support"], active=True).first(),
+        kind=kind,
+        agent=initial_agent(b, a),
         reason=clean(reason, 500),
     )
 
@@ -195,6 +216,13 @@ def command(s, b, d):
     def allowed(test):
         require(test, "Action indisponible.", 409)
 
+    if x in ("paid", "received"):
+        require(
+            not b.ticket_set.filter(kind="absence").exclude(state="Clôturé").exists(),
+            "Paiement suspendu pendant l’examen de l’absence.",
+            409,
+        )
+
     if x == "accept":
         allowed((parent and b.state == ALT) or (not parent and b.state == WAIT))
         require(d.get("arrivalConfirmed") is True, "Confirmez l’heure d’arrivée.")
@@ -251,6 +279,7 @@ def command(s, b, d):
         cancel(b, "Refusée")
     elif x == "cancel":
         allowed(b.state in BEFORE or (parent and b.state in OPEN))
+        b.cancelled_by = s.role
         b.cancel_reason = clean(d["reason"])
         cancel(b, "Annulée")
     elif x == "depart":
@@ -325,10 +354,25 @@ def command(s, b, d):
         require(type(d["rating"]) is int and d["rating"] in range(1, 6))
         b.rating = d["rating"]
         b.review = clean(d["text"], 400)
-    elif x in ["dispute", "absence"]:
-        if x == "absence":
-            allowed(b.state in [OK, HERE] and t >= b.start + mins(15))
+    elif x == "dispute":
         issue(b, a, d["reason"])
+    elif x == "absence":
+        allowed(b.state in [OK, HERE] and t >= b.start + mins(15))
+        allowed(not b.ticket_set.filter(kind="absence").exists())
+        issue(b, a, d.get("reason"), kind="absence")
+    elif x == "absence_reply":
+        ticket = b.ticket_set.select_for_update().filter(kind="absence").first()
+        allowed(
+            ticket
+            and ticket.author_id == other.pk
+            and ticket.state != "Clôturé"
+            and ticket.replied_at is None
+        )
+        ticket.reply = clean(d.get("reason"), 500)
+        ticket.replied_at = t
+        ticket.version += 1
+        ticket.save(update_fields=["reply", "replied_at", "version"])
+        audit(a, "Réponse à une absence", ticket, ticket.agent)
     elif x == "message":
         allowed(not b.closed or t < b.closed + mins(90 * 1440))
         Message.objects.create(booking=b, sender=a, text=clean(d["text"], 1500))

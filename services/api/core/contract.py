@@ -96,7 +96,7 @@ def action_schema():
             action("message", text=dict(TEXT, minLength=1, maxLength=1500)),
             *(
                 action(name, reason=dict(TEXT, minLength=1, maxLength=500))
-                for name in ("dispute", "absence")
+                for name in ("dispute", "absence", "absence_reply")
             ),
             action(
                 "block",
@@ -175,6 +175,20 @@ def schemas():
             report=obj(REPORT, optional=REPORT),
             payment=TEXT,
             cancel_reason=TEXT,
+            cancelled_by=dict(TEXT, enum=["", "parent", "teacher"]),
+            absence=dict(
+                obj(
+                    dict(
+                        author=dict(TEXT, enum=["parent", "teacher"]),
+                        reason=TEXT,
+                        reply=TEXT,
+                        can_reply=BOOL,
+                        state=TEXT,
+                        decision=TEXT,
+                    )
+                ),
+                nullable=True,
+            ),
             rating={"type": "integer", "nullable": True, "minimum": 1, "maximum": 5},
             review=TEXT,
             moderation=dict(REVIEW_CASE, nullable=True),
@@ -200,6 +214,55 @@ def schemas():
     return {
         "ReviewReason": obj(dict(reason=REVIEW_TEXT, version=VERSION)),
         "ReviewDecision": obj(dict(decision=REVIEW_TEXT, hide=BOOL, version=VERSION)),
+        "SearchFilters": obj(
+            dict(
+                home=UUID,
+                subject=TEXT,
+                grade=TEXT,
+                duration={"type": "integer", "enum": [60, 90, 120]},
+                radius=RADIUS,
+                budget=NUMBER,
+                language=TEXT,
+                start=dict(STAMP, nullable=True),
+            ),
+            optional=("language", "start"),
+        ),
+        "SearchSnapshot": obj(
+            dict(
+                id=UUID,
+                version=VERSION,
+                time=STAMP,
+                zones=many(obj(dict(id=TEXT, label=TEXT, count=VERSION))),
+                items=many(
+                    obj(dict(id=UUID, zone=TEXT, name=TEXT, price=ref("Price")))
+                ),
+            )
+        ),
+        "VerificationDecision": {
+            "oneOf": [
+                obj(
+                    dict(
+                        approve=dict(BOOL, enum=[False]),
+                        version=VERSION,
+                        reason=dict(TEXT, minLength=1, maxLength=400),
+                    )
+                ),
+                obj(
+                    dict(
+                        approve=dict(BOOL, enum=[True]),
+                        version=VERSION,
+                        reason=dict(TEXT, minLength=1, maxLength=400),
+                        checks=obj(
+                            dict(
+                                identity=UUID,
+                                diploma=UUID,
+                                profile=dict(BOOL, enum=[True]),
+                            )
+                        ),
+                    )
+                ),
+            ]
+        },
         "ApplicationDraft": obj(dict(**DRAFT, version=REVISION)),
         "ApplicationSubmission": obj(
             dict(**DRAFT, draft_version=REVISION), optional=("draft_version",)
@@ -314,6 +377,58 @@ def schemas():
 
 
 OPERATIONS = {
+    ("admin/applications/{id}/decision", "post"): (
+        "Décider sur les pièces à jour après consultation",
+        "VerificationDecision",
+        obj({}),
+    ),
+    ("admin/applications", "get"): (
+        "Dossiers du vérificateur",
+        None,
+        many(
+            obj(
+                dict(
+                    id=UUID,
+                    name=TEXT,
+                    bio=TEXT,
+                    reason=TEXT,
+                    language=TEXT,
+                    approved=BOOL,
+                    version=VERSION,
+                    docs=many(obj(dict(id=UUID, kind=TEXT, created=STAMP))),
+                )
+            )
+        ),
+    ),
+    ("admin/tickets", "get"): (
+        "Dossiers attribués et réponses aux absences",
+        None,
+        many(
+            obj(
+                dict(
+                    id=UUID,
+                    reason=TEXT,
+                    kind=TEXT,
+                    reply=TEXT,
+                    replied_at=dict(STAMP, nullable=True),
+                    version=VERSION,
+                    priority=BOOL,
+                    state=TEXT,
+                    history=many(obj(dict(action=TEXT, created=STAMP))),
+                )
+            )
+        ),
+    ),
+    ("searches", "post"): (
+        "Chercher une combinaison enseignée",
+        "SearchFilters",
+        ref("SearchSnapshot"),
+    ),
+    ("searches/{id}", "get"): (
+        "Actualiser les offres et les zones visibles",
+        None,
+        ref("SearchSnapshot"),
+    ),
     ("me/application-draft", "get"): (
         "Relire son brouillon enseignant privé",
         None,

@@ -150,6 +150,7 @@ class Booking(Entity):
     followup_recorded = m.DateTimeField(null=True)
     payment = txt()
     cancel_reason = txt()
+    cancelled_by = txt()
     rating = m.PositiveSmallIntegerField(null=True)
     review = txt()
     closed = m.DateTimeField(null=True)
@@ -191,6 +192,18 @@ class Ticket(Entity):
     reason = txt()
     state = m.TextField(default="Ouvert")
     decision = txt()
+    kind = txt()
+    reply = txt()
+    replied_at = m.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(
+                fields=["booking"],
+                condition=m.Q(kind="absence"),
+                name="one_absence_per_booking",
+            )
+        ]
 
 
 class Event(Entity):

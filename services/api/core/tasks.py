@@ -1,3 +1,4 @@
+from .ticket_assignment import assign_tickets
 from . import message_cases
 from .moderation import assign_pending
 from .pedagogy import LABEL as FOLLOWUP_LABEL
@@ -54,3 +55,4 @@ def cleanup():
 
     assign_pending()
     message_cases.assign_pending()
+    assign_tickets()

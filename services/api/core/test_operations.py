@@ -31,7 +31,7 @@ class OperationsTests(TransactionTestCase):
         self.assertEqual(response["version"], 2)
         self.assertFalse(response["active"])
         self.assertNotIn(self.subject.title, tests.api(self.p, "me")["subjects"])
-        self.assertEqual(self.search()["items"], [])
+        tests.api(self.p, "searches", self.filters, 422)
         offer = dict(
             subject=self.subject.title,
             area="Cocody",
