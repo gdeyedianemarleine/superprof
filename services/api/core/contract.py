@@ -1,0 +1,367 @@
+"""Contrat OpenAPI des devis et du cycle de vie des séances."""
+
+from .pedagogy import LEVELS
+
+TEXT = {"type": "string"}
+UUID = dict(TEXT, format="uuid")
+STAMP = dict(TEXT, format="date-time")
+BOOL = {"type": "boolean"}
+VERSION = {"type": "integer", "minimum": 1}
+CODE = dict(TEXT, pattern="^[0-9]{6}$")
+KIND = dict(TEXT, enum=["export", "fermeture"])
+LEVEL = dict(TEXT, enum=list(LEVELS))
+OPTIONAL_LEVEL = dict(TEXT, enum=["", *LEVELS])
+REPORT = {
+    name: dict(TEXT, minLength=1, maxLength=800)
+    for name in ("acquis", "difficultés", "devoirs", "suite", "durée")
+}
+
+
+def ref(name):
+    return {"$ref": "#/components/schemas/" + name}
+
+
+def obj(fields, optional=()):
+    required = [k for k in fields if k not in optional]
+    return {
+        "type": "object",
+        "properties": fields,
+        **({"required": required} if required else {}),
+    }
+
+
+def many(item):
+    return {"type": "array", "items": item}
+
+
+def content(value):
+    return {"application/json": {"schema": value}}
+
+
+def action(name, optional=(), **fields):
+    return obj(
+        dict(action=dict(TEXT, enum=[name]), version=VERSION, **fields), optional
+    )
+
+
+def action_schema():
+    exercise = dict(TEXT, minLength=1, maxLength=400)
+    report = action("report", **REPORT)
+    report["description"] = (
+        "Le bilan seul reste accepté. Pour proposer le défi, renseigner ensemble observation, exercise et correction."
+    )
+    report["oneOf"] = [
+        {
+            "not": {
+                "anyOf": [
+                    {"required": [k]} for k in ("observation", "exercise", "correction")
+                ]
+            }
+        },
+        obj(dict(observation=LEVEL, exercise=exercise, correction=exercise)),
+    ]
+    return {
+        "oneOf": [
+            *(action(name) for name in ("depart", "arrive", "pin", "paid", "received")),
+            action("accept", arrivalConfirmed=dict(BOOL, enum=[True])),
+            action("counter", start=STAMP),
+            action(
+                "refuse", reason=dict(TEXT, enum=["Indisponible", "Trajet impossible"])
+            ),
+            action("cancel", reason=dict(TEXT, minLength=1, maxLength=100)),
+            action("start", code=CODE),
+            action("delay", minutes={"type": "integer", "minimum": 1, "maximum": 120}),
+            report,
+            action(
+                "finish",
+                optional=("reminder",),
+                reminder=dict(
+                    BOOL,
+                    default=False,
+                    description="Rappel interne facultatif, uniquement si un exercice existe.",
+                ),
+            ),
+            action(
+                "followup",
+                result=dict(
+                    LEVEL,
+                    description="Retour du parent une seule fois à partir de J+7 après validation du bilan.",
+                ),
+            ),
+            action(
+                "review",
+                rating={"type": "integer", "minimum": 1, "maximum": 5},
+                text=exercise,
+            ),
+            action("message", text=dict(TEXT, minLength=1, maxLength=1500)),
+            *(
+                action(name, reason=dict(TEXT, minLength=1, maxLength=500))
+                for name in ("dispute", "absence")
+            ),
+            action(
+                "block",
+                optional=("message_id",),
+                reason=dict(TEXT, minLength=1, maxLength=500),
+                message_id=UUID,
+            ),
+        ]
+    }
+
+
+def schemas():
+    booking = obj(
+        dict(
+            id=UUID,
+            child=dict(
+                UUID, nullable=True, description="Identifiant réservé au parent."
+            ),
+            blocked=BOOL,
+            nickname=TEXT,
+            grade=TEXT,
+            tutor=TEXT,
+            area=TEXT,
+            subject=TEXT,
+            price=ref("Price"),
+            start=STAMP,
+            deadline=STAMP,
+            state=TEXT,
+            version=VERSION,
+            objective=dict(
+                TEXT,
+                maxLength=160,
+                description="Masqué au répétiteur avant confirmation ou si le contact est bloqué.",
+            ),
+            observation=OPTIONAL_LEVEL,
+            exercise=dict(TEXT, maxLength=400),
+            correction=dict(TEXT, maxLength=400),
+            followup_at=dict(STAMP, nullable=True),
+            reminder=BOOL,
+            result=OPTIONAL_LEVEL,
+            report=obj(REPORT, optional=REPORT),
+            payment=TEXT,
+            cancel_reason=TEXT,
+            rating={"type": "integer", "nullable": True, "minimum": 1, "maximum": 5},
+            tickets=many(obj(dict(id=UUID, state=TEXT, decision=TEXT))),
+            history=many(obj(dict(action=TEXT, created=STAMP))),
+        )
+    )
+    quote = obj(
+        dict(search=UUID, offer=UUID, child=UUID, objective=dict(TEXT, maxLength=160)),
+        optional=("child", "objective"),
+    )
+    quote["description"] = (
+        "Un objectif non vide exige l’enfant du foyer. Ce choix lie le devis à cet enfant."
+    )
+    quote["anyOf"] = [
+        {"required": ["child"]},
+        {"properties": {"objective": {"enum": [""]}}},
+    ]
+    amounts = {
+        k: {"type": "integer", "minimum": 0}
+        for k in ("hourly", "course", "travel", "total", "fee", "discount")
+    }
+    return {
+        "PrivacyCase": obj(
+            dict(
+                id=UUID,
+                kind=KIND,
+                state=TEXT,
+                version=VERSION,
+                decision=TEXT,
+                created=STAMP,
+            ),
+            optional=("version",),
+        ),
+        "PrivacyKind": obj(dict(kind=KIND)),
+        "PrivacyRequest": obj(dict(kind=KIND, code=CODE)),
+        "PrivacyDecision": obj(
+            dict(
+                state=dict(TEXT, enum=["En cours", "Réponse transmise"]),
+                version=VERSION,
+                decision=dict(TEXT, minLength=1, maxLength=500),
+            )
+        ),
+        "Price": dict(
+            obj(
+                dict(
+                    **amounts,
+                    rule=VERSION,
+                    offer_version=VERSION,
+                    duration={"type": "integer", "enum": [60, 90, 120]}
+                )
+            ),
+            description="Montants en francs CFA (XOF), durée en minutes.",
+        ),
+        "QuoteRequest": quote,
+        "Quote": obj(
+            dict(
+                id=UUID,
+                objective=dict(TEXT, maxLength=160),
+                price=ref("Price"),
+                start=STAMP,
+                expires=STAMP,
+            )
+        ),
+        "BookingRequest": obj(dict(quote=UUID, child=UUID)),
+        "BookingReceipt": obj(dict(id=UUID, deadline=STAMP)),
+        "Booking": booking,
+        "BookingAction": action_schema(),
+        "ActionReceipt": {
+            "oneOf": [
+                obj(dict(code=CODE)),
+                obj(
+                    dict(state=TEXT, version=VERSION, ticket=UUID), optional=("ticket",)
+                ),
+            ]
+        },
+        "Message": obj(
+            dict(
+                id=UUID,
+                mine=BOOL,
+                text=TEXT,
+                read=dict(STAMP, nullable=True),
+                created=STAMP,
+            )
+        ),
+        "MessageRequest": obj(
+            dict(version=VERSION, text=dict(TEXT, minLength=1, maxLength=1500))
+        ),
+        "Meeting": obj(
+            dict(lat={"type": "number"}, lon={"type": "number"}, instructions=TEXT)
+        ),
+        "Error": obj(dict(code=TEXT, message=TEXT, request_id=UUID)),
+        "InvalidCode": obj(dict(error=TEXT)),
+    }
+
+
+OPERATIONS = {
+    ("me/sessions", "get"): (
+        "Lister ses sessions actives",
+        None,
+        many(obj(dict(id=UUID, role=TEXT, current=BOOL, created=STAMP, expires=STAMP))),
+    ),
+    ("me/sessions/{id}", "delete"): ("Révoquer une autre session", None, obj({})),
+    ("me/privacy/challenge", "post"): (
+        "Obtenir un code local de cinq minutes lié à la session et au motif",
+        "PrivacyKind",
+        obj(dict(localCode=CODE)),
+    ),
+    ("me/privacy", "post"): (
+        "Déposer une demande sans suppression automatique",
+        "PrivacyRequest",
+        obj(dict(id=UUID, state=TEXT)),
+    ),
+    ("me/privacy", "get"): (
+        "Lire les règles de conservation et ses demandes",
+        None,
+        obj(dict(retention=TEXT, requests=many(ref("PrivacyCase")))),
+    ),
+    ("admin/privacy", "get"): (
+        "Lister les demandes attribuées à l’agent",
+        None,
+        many(ref("PrivacyCase")),
+    ),
+    ("admin/privacy/{id}", "post"): (
+        "Consigner la décision de l’agent",
+        "PrivacyDecision",
+        obj(dict(state=TEXT)),
+    ),
+    ("quotes", "post"): (
+        "Créer un devis privé valable cinq minutes",
+        "QuoteRequest",
+        ref("Quote"),
+    ),
+    ("bookings", "post"): (
+        "Demander une séance pour l’enfant du devis",
+        "BookingRequest",
+        ref("BookingReceipt"),
+    ),
+    ("bookings", "get"): (
+        "Lister ses séances selon le rôle actif",
+        None,
+        many(ref("Booking")),
+    ),
+    ("bookings/{id}/actions", "post"): (
+        "Appliquer une transition à la version courante",
+        "BookingAction",
+        ref("ActionReceipt"),
+    ),
+    ("bookings/{id}/meeting", "get"): (
+        "Lire le rendez-vous dans la fenêtre autorisée au répétiteur affecté",
+        None,
+        ref("Meeting"),
+    ),
+    ("bookings/{id}/messages", "get"): (
+        "Lire le fil entre adultes",
+        None,
+        many(ref("Message")),
+    ),
+    ("bookings/{id}/messages", "post"): (
+        "Envoyer un message privé",
+        "MessageRequest",
+        ref("ActionReceipt"),
+    ),
+}
+ERRORS = {
+    401: "Session expirée ou absente",
+    403: "Accès interdit",
+    404: "Objet privé introuvable",
+    409: "Conflit de version, créneau ou commande",
+    410: "Échéance dépassée",
+    422: "Données invalides",
+    429: "Limite de tentatives atteinte",
+    503: "Service indisponible",
+}
+
+
+def enrich(schema: dict) -> dict:
+    schema["security"] = [{"CookieSession": []}, {"MobileBearer": []}]
+    schema["components"] = {
+        "securitySchemes": {
+            "CookieSession": {"type": "apiKey", "in": "cookie", "name": "minprof"},
+            "MobileBearer": {"type": "http", "scheme": "bearer"},
+        },
+        "schemas": schemas(),
+    }
+    for path, methods in schema["paths"].items():
+        route = path.removeprefix("/api/v1/")
+        for method, op in methods.items():
+            if route in ("auth/demo", "auth/challenges", "auth/verify"):
+                op["security"] = []
+            op["parameters"].append(
+                {
+                    "in": "header",
+                    "name": "X-Minprof",
+                    "required": True,
+                    "schema": dict(TEXT, enum=["1"]),
+                }
+            )
+            if (route, method) not in OPERATIONS:
+                continue
+            summary, body, output = OPERATIONS[route, method]
+            op["summary"] = summary
+            if body:
+                op["requestBody"] = {"required": True, "content": content(ref(body))}
+            if body and route.startswith("bookings"):
+                op["parameters"].append(
+                    {
+                        "in": "header",
+                        "name": "Idempotency-Key",
+                        "required": body != "BookingAction",
+                        "schema": dict(TEXT, minLength=1, maxLength=100),
+                        "description": "Obligatoire sauf pour pin. Réutiliser la même clé pour rejouer la même commande.",
+                    }
+                )
+            op["responses"]["200"].update(
+                content=content(output),
+                headers={"Cache-Control": {"schema": dict(TEXT, enum=["no-store"])}},
+            )
+            for status, description in ERRORS.items():
+                error = ref("Error")
+                if body == "BookingAction" and status == 422:
+                    error = {"oneOf": [error, ref("InvalidCode")]}
+                op["responses"][str(status)] = {
+                    "description": description,
+                    "content": content(error),
+                }
+    return schema

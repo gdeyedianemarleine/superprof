@@ -6,8 +6,10 @@ from django.http import JsonResponse
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from .lessons import *
+from . import pedagogy, privacy
 
 routes = {
+    **privacy.ROUTES,
     "auth/challenges": "POST",
     "auth/verify": "POST",
     "auth/demo": "POST",
@@ -90,11 +92,14 @@ def dispatch(r, p, id, s, d):
     def only(role):
         require(s.role == role, "Rôle interdit.", 403)
 
+    if p in privacy.ROUTES:
+        return privacy.handle(r, p, id, s, d)
     if p in ("auth/logout", "auth/role"):
         s.delete()
         return login(a, d["role"]) if p == "auth/role" else {}
     if p == "me":
         return dict(
+            session_id=str(s.pk),
             name=a.name,
             role=s.role,
             roles=a.roles,
@@ -107,9 +112,13 @@ def dispatch(r, p, id, s, d):
             subjects=list(
                 Subject.objects.filter(active=True).values_list("title", flat=True)
             ),
-            presence=Presence.objects.filter(tutor=a, end__gt=t)
-            .values("id", "end")
-            .first(),
+            presence=(
+                Presence.objects.filter(tutor=a, end__gt=t, expires__gt=t)
+                .values("id", "end", "expires")
+                .first()
+                if s.role == "teacher"
+                else None
+            ),
         )
     if p == "alerts":
         return list(
@@ -120,7 +129,9 @@ def dispatch(r, p, id, s, d):
     if p == "consents":
         if get:
             return list(
-                a.consent_set.values("created", "purpose", "version", "granted")
+                a.consent_set.order_by("created").values(
+                    "created", "purpose", "version", "granted"
+                )
             )
         require(d["purpose"] in ["gps", "marketing"] and type(d["granted"]) is bool)
         Consent.objects.create(owner=a, purpose=d["purpose"], granted=d["granted"])
@@ -156,14 +167,47 @@ def dispatch(r, p, id, s, d):
         area = clean(d["area"])
         center = {"Cocody": (-3.99, 5.35), "Angré": (-3.98, 5.401)}
         require(area in center)
+        landmark = d.get("landmark")
+        instructions = d.get("instructions", "")
+        if landmark is not None:
+            # Exemple autonome. Ne jamais présenter ces repères comme des lieux géocodés.
+            refs = {
+                "cocody-marche": ("Cocody", -3.99, 5.35, "Marché du quartier"),
+                "cocody-place": ("Cocody", -3.994, 5.353, "Place du quartier"),
+                "angre-marche": ("Angré", -3.98, 5.401, "Marché du quartier"),
+                "angre-place": ("Angré", -3.984, 5.404, "Place du quartier"),
+            }
+            require(
+                confirmed and landmark in refs and refs[landmark][0] == area,
+                "Confirmez le repère de votre quartier.",
+            )
+            _, lon, lat, label = refs[landmark]
+            origin = Point(lon, lat, srid=4326)
+            instructions = f"{label} (fictif) · {clean(instructions)}"
+        elif confirmed:
+            origin = point(d)
+            instructions = clean(instructions)
+            from django.db import connection
+
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT ST_DWithin(ST_SetSRID(ST_Point(%s,%s),4326)::geography,ST_SetSRID(ST_Point(%s,%s),4326)::geography,5000)",
+                    [origin.x, origin.y, *center[area]],
+                )
+                require(
+                    cursor.fetchone()[0],
+                    "Point situé hors du rayon pilote de 5 km de ce quartier.",
+                )
+        else:
+            origin = Point(*center[area], srid=4326)
         return dict(
             id=Home.objects.create(
                 owner=a,
                 label=clean(d["label"]),
                 area=area,
                 confirmed=confirmed,
-                point=point(d) if confirmed else Point(*center[area], srid=4326),
-                instructions=seal(clean(d["instructions"]) if confirmed else ""),
+                point=origin,
+                instructions=seal(instructions if confirmed else ""),
             ).pk
         )
     if p.startswith("addresses/"):
@@ -197,7 +241,17 @@ def dispatch(r, p, id, s, d):
             and len(data) <= 2000000,
             "PDF requis, maximum 2 Mo.",
         )
-        Document.objects.create(owner=a, data=cipher.encrypt(data), kind=d["kind"])
+        a = Account.objects.select_for_update().get(pk=a.pk)
+        if a.document_set.filter(kind=d["kind"]).exists() or a.approved:
+            a.approved = False
+            a.reason = "Nouvelle pièce en vérification"
+            a.version += 1
+            a.save(update_fields=["approved", "reason", "version"])
+            Presence.objects.filter(tutor=a).delete()
+        doc = Document.objects.create(
+            owner=a, data=cipher.encrypt(data), kind=d["kind"]
+        )
+        audit(a, "Justificatif déposé", doc, a.reviewer)
         return {}
     if p.startswith("documents/"):
         only("verifier")
@@ -215,7 +269,11 @@ def dispatch(r, p, id, s, d):
                     bio=u.bio,
                     approved=u.approved,
                     version=u.version,
-                    docs=list(u.document_set.values("id", "kind")),
+                    docs=list(
+                        u.document_set.order_by("kind", "-created")
+                        .distinct("kind")
+                        .values("id", "kind", "created")
+                    ),
                 )
                 for u in qs
             ]
@@ -228,6 +286,8 @@ def dispatch(r, p, id, s, d):
                 and d["checked"] is True,
                 "Contrôlez les deux justificatifs.",
             )
+            for doc in u.document_set.order_by("kind", "-created").distinct("kind"):
+                audit(a, "Justificatif validé", doc)
         u.approved = d["approve"] is True
         u.reason = clean(d["reason"], 400)
         u.version += 1
@@ -238,12 +298,18 @@ def dispatch(r, p, id, s, d):
         return {}
     if p.startswith("admin/tickets"):
         only("support")
-        qs = Ticket.objects.filter(agent=a)
+        qs = (
+            Ticket.objects.filter(agent=a)
+            .select_related("booking")
+            .order_by("-created")
+        )
         if get:
             return [
                 dict(
                     id=x.id,
                     reason=x.reason,
+                    version=x.version,
+                    priority=x.booking.state == REVIEW,
                     state=x.state,
                     history=list(
                         Event.objects.filter(resource=x.booking_id).values(
@@ -253,10 +319,21 @@ def dispatch(r, p, id, s, d):
                 )
                 for x in qs
             ]
-        ticket = one(qs.select_for_update(), pk=id)
+        ticket = one(qs.select_for_update(of=("self",)), pk=id)
         require(d["state"] in ["En cours", "Décision", "Recours", "Clôturé"])
+        require(ticket.state != "Clôturé", "Dossier déjà clôturé.", 409)
+        require(
+            ticket.version == d.get("version", ticket.version),
+            "Dossier modifié, actualisez.",
+            409,
+        )
+        ticket.version += 1
         ticket.state = d["state"]
         ticket.decision = clean(d["decision"], 500)
+        if ticket.state == "Clôturé":
+            from .resolution import resolve
+
+            resolve(ticket, a, d)
         ticket.save()
         audit(a, ticket.state, ticket, ticket.author)
         return {}
@@ -331,6 +408,15 @@ def dispatch(r, p, id, s, d):
         if r.method == "DELETE":
             live.delete()
             return {}
+        require(
+            live.session_id == s.pk
+            or (
+                a.fixture
+                and live.session.digest == digest("bot" + str(int(a.phone[-1])))
+            ),
+            "Autre session de localisation.",
+            403,
+        )
         return update(live, d, t)
     if p == "searches":
         limit("search" + str(a.pk), 60, 600)
@@ -348,8 +434,17 @@ def dispatch(r, p, id, s, d):
             ]
             if k in d
         }
+        require(
+            type(f["budget"]) is int
+            and type(f["radius"]) is int
+            and type(f["duration"]) is int
+        )
+        clean(f["subject"])
+        clean(f["grade"], 20)
+        require(isinstance(f.get("language", ""), str))
         if f.get("start"):
             require(date(f["start"]) > t, "Choisissez une date future.")
+            f["start"] = date(f["start"]).isoformat()
         search = Search.objects.create(
             session=s, home=h, filters=f, expires=t + mins(10)
         )
@@ -379,19 +474,38 @@ def dispatch(r, p, id, s, d):
             price=cost(o, search.filters["duration"]),
             expires=t + mins(5),
         )
+        pedagogy.prepare_quote(q, d)
         recheck(q, q.start)
         q.save()
-        return dict(id=q.pk, price=q.price, start=q.start, expires=q.expires)
+        return dict(
+            id=q.pk,
+            objective=q.objective,
+            price=q.price,
+            start=q.start,
+            expires=q.expires,
+        )
     if p == "bookings":
         if get:
-            return [summary(b) for b in visible(s).order_by("-created")]
+            return [
+                summary(b, s.role)
+                for b in visible(s)
+                .select_related("quote__home", "child", "tutor", "quote__parent")
+                .order_by("-created")
+            ]
         only("parent")
         return book(a, d)
+    if p.endswith("/actions") and d.get("action") == "block":
+        lock_pair_bookings(s, id)
     b = one(visible(s).select_for_update(of=("self",)), pk=id)
     if p.endswith("meeting"):
         return meeting(s, b)
     if p.endswith("messages"):
         if get:
+            require(
+                b.state != REVIEW and not banned(b.tutor, b.quote.parent),
+                "Discussion suspendue.",
+                403,
+            )
             messages = b.message_set.filter(hidden=False).order_by("created")
             messages.exclude(sender=a).filter(read=None).update(read=t)
             return [
@@ -422,7 +536,16 @@ def process(r, p, id):
         .first()
     )
     require(s and s.role in s.owner.roles, "Reconnectez-vous.", 401)
-    if p.startswith("bookings") and r.method == "POST" and d.get("action") != "pin":
+    require(
+        r.headers.get("X-Minprof-Session", str(s.pk)) == str(s.pk),
+        "Session modifiée, reconnectez-vous.",
+        401,
+    )
+    if (
+        p.startswith("bookings")
+        and r.method == "POST"
+        and not (p.endswith("/actions") and d.get("action") == "pin")
+    ):
         key = clean(r.headers.get("Idempotency-Key", ""))
         fingerprint = digest(str(id) + p + json.dumps(d, sort_keys=True) + s.role)
         receipt, new = Receipt.objects.select_for_update().get_or_create(
@@ -497,6 +620,8 @@ def endpoint(p, methods):
 
 
 def schema(request):
+    from .contract import enrich
+
     paths = {}
     for p, methods in routes.items():
         paths["/api/v1/" + p.replace("<uuid:id>", "{id}")] = {
@@ -521,11 +646,13 @@ def schema(request):
             for method in methods.split()
         }
     return JsonResponse(
-        {
-            "openapi": "3.0.3",
-            "info": {"title": "MINPROF", "version": "1.0"},
-            "paths": paths,
-        }
+        enrich(
+            {
+                "openapi": "3.0.3",
+                "info": {"title": "MINPROF", "version": "1.0"},
+                "paths": paths,
+            }
+        )
     )
 
 

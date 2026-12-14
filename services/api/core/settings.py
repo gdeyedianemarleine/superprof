@@ -33,7 +33,8 @@ REDIS = os.getenv("REDIS_URL", "redis://127.0.0.1:6379")
 CHANNEL_LAYERS = {
     "default": {
         "BACKEND": "channels_redis.core.RedisChannelLayer",
-        "CONFIG": {"hosts": [REDIS]},
+        # Allow the five-second blocking read in channels_redis to finish.
+        "CONFIG": {"hosts": [{"address": REDIS, "socket_timeout": 15}]},
     }
 }
 CACHES = {

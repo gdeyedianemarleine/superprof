@@ -1,4 +1,5 @@
 from .geo import *
+from . import pedagogy
 
 WAIT = "En attente"
 ALT = "Contre-proposition"
@@ -8,6 +9,7 @@ HERE = "Sur place"
 RUN = "En cours"
 CHECK = "À valider"
 DONE = "Terminée"
+REVIEW = "En revue"
 OPEN = [WAIT, ALT]
 BEFORE = [OK, WAY, HERE]
 
@@ -21,6 +23,7 @@ def book(a, d):
         owner=a,
         grade=q.filters["grade"],
     )
+    pedagogy.validate_learner(q, child)
     recheck(q, q.start)
     limit_time = mins(720 if q.filters.get("start") else 5)
     b = Booking.objects.create(
@@ -56,11 +59,31 @@ def visible(s):
     return q.none()
 
 
-def summary(b):
+def summary(b, role="teacher"):
+    parent = role == "parent"
+    blocked = banned(b.tutor, b.quote.parent)
+    show_name = parent or (not blocked and b.state in BEFORE + [RUN, CHECK, DONE])
+    tickets = b.ticket_set.filter(author_id=b.quote.parent_id if parent else b.tutor_id)
+    learning = pedagogy.learning_summary(b, parent=parent)
+    if blocked and not parent:
+        learning.update(
+            objective="",
+            observation="",
+            exercise="",
+            correction="",
+            followup_at=None,
+            reminder=False,
+            result="",
+        )
     return dict(
         id=b.pk,
-        child=b.child_id,
-        nickname=b.child.nickname,
+        child=b.child_id if parent else None,
+        blocked=blocked,
+        nickname=(
+            b.child.nickname if show_name else f"Élève · {b.quote.filters['grade']}"
+        ),
+        grade=b.quote.filters["grade"],
+        **learning,
         tutor=b.tutor.name,
         area=b.quote.home.area,
         subject=b.quote.filters["subject"],
@@ -69,11 +92,11 @@ def summary(b):
         deadline=b.deadline,
         state=b.state,
         version=b.version,
-        report=b.report,
+        report=b.report if show_name else {},
         payment=b.payment,
-        cancel_reason=b.cancel_reason,
+        cancel_reason=b.cancel_reason if parent else "",
         rating=b.rating,
-        tickets=list(b.ticket_set.values("id", "state", "decision")),
+        tickets=list(tickets.values("id", "state", "decision")),
         history=list(
             Event.objects.filter(resource=b.pk)
             .order_by("created")
@@ -100,6 +123,54 @@ def issue(b, a, reason):
     )
 
 
+def pair_bookings(first, second):
+    return Booking.objects.filter(
+        Q(quote__parent_id=first, tutor_id=second)
+        | Q(quote__parent_id=second, tutor_id=first)
+    )
+
+
+def lock_pair_bookings(s, booking_id):
+    """Ordre commun si les deux adultes signalent simultanément deux séances."""
+    booking = one(visible(s), pk=booking_id)
+    list(
+        pair_bookings(booking.tutor_id, booking.quote.parent_id)
+        .select_for_update(of=("self",))
+        .order_by("pk")
+        .values_list("pk", flat=True)
+    )
+
+
+def protect(b, actor, other, reason, message_id=None):
+    """Suspendre les échanges et confier les engagements au support en conservant les preuves."""
+    if message_id is not None:
+        message = one(b.message_set, pk=message_id, sender=other)
+    _, created = Block.objects.get_or_create(owner=actor, target=other)
+    require(created, "Contact déjà bloqué.", 409)
+    ticket = issue(b, actor, reason)
+    if message_id is not None:
+        # Référence privée sans corps du message ni coordonnées.
+        audit(actor, f"Message signalé {message.pk}", ticket)
+    related = pair_bookings(actor.pk, other.pk)
+    Reminder.objects.filter(booking__in=related).delete()
+    pending = related.exclude(pk=b.pk).filter(state__in=OPEN + BEFORE + [RUN, CHECK])
+    for item in [b, *pending]:
+        # Garder les allocations confirmées pendant l’instruction du dossier.
+        if item.state in OPEN:
+            Allocation.objects.filter(booking=item).delete()
+        audit(actor, "Signalement · " + item.state, item)
+        item.state = REVIEW
+        item.pin = ""
+        item.pin_end = None
+        item.followup_reminder = False
+        item.version += 1
+        item.save()
+        if item.pk != b.pk:
+            audit(actor, f"Séance associée {item.pk}", ticket)
+    audit(actor, "Signalement prioritaire", ticket, ticket.agent)
+    return {"state": b.state, "version": b.version, "ticket": str(ticket.pk)}
+
+
 def command(s, b, d):
     a = s.owner
     parent = s.role == "parent"
@@ -107,6 +178,14 @@ def command(s, b, d):
     t = now()
     q = b.quote
     require(d["version"] == b.version, "Séance modifiée, actualisez.", 409)
+    other = b.tutor if parent else q.parent
+    if x == "block":
+        return protect(b, a, other, d["reason"], d.get("message_id"))
+    require(
+        b.state != REVIEW and not banned(a, other),
+        "Contact suspendu. Consultez l’assistance.",
+        409,
+    )
     if b.state in OPEN:
         require(t < b.deadline, "Demande expirée.", 410)
     end = b.start + mins(q.price["duration"])
@@ -116,14 +195,24 @@ def command(s, b, d):
 
     if x == "accept":
         allowed((parent and b.state == ALT) or (not parent and b.state == WAIT))
-        list(
+        require(d.get("arrivalConfirmed") is True, "Confirmez l’heure d’arrivée.")
+        # La vue détient déjà le verrou de la séance dans transaction.atomic.
+        accounts = list(
             Account.objects.select_for_update()
             .filter(pk__in=[b.tutor_id, q.parent_id])
             .order_by("id")
         )
+        require(
+            len(accounts) == 2 and all(u.active for u in accounts),
+            "Compte indisponible.",
+            409,
+        )
         Child.objects.select_for_update().get(pk=b.child_id)
-        require(q.parent.active and b.tutor.active and d.get("arrivalConfirmed"))
+        Offer.objects.select_for_update().get(pk=q.offer_id)
+        require(now() < b.deadline, "Demande expirée.", 410)
         recheck(q, b.start, b.pk)
+        t = now()
+        require(t < b.deadline, "Demande expirée.", 410)
         Allocation.objects.filter(booking=b).update(
             reserved=(b.start - mins(10), end + mins(10))
         )
@@ -196,6 +285,7 @@ def command(s, b, d):
             k: clean(d[k], 800)
             for k in ["acquis", "difficultés", "devoirs", "suite", "durée"]
         }
+        pedagogy.save_observation(b, d)
         b.state = CHECK
         for hours in [24, 48]:
             Reminder.objects.create(
@@ -209,6 +299,10 @@ def command(s, b, d):
         b.reminder_set.all().delete()
         b.state = DONE
         b.closed = t
+        pedagogy.schedule_followup(b, d)
+    elif x == "followup":
+        allowed(parent and b.state == DONE)
+        pedagogy.record_followup(b, d)
     elif x == "delay":
         allowed(not parent and b.state in [OK, WAY])
         delay = d["minutes"]
@@ -229,17 +323,12 @@ def command(s, b, d):
         require(d["rating"] in range(1, 6))
         b.rating = d["rating"]
         b.review = clean(d["text"], 400)
-    elif x in ["dispute", "absence", "block"]:
+    elif x in ["dispute", "absence"]:
         if x == "absence":
             allowed(b.state in [OK, HERE] and t >= b.start + mins(15))
-        if x == "block":
-            Block.objects.get_or_create(owner=a, target=b.tutor if parent else q.parent)
         issue(b, a, d["reason"])
     elif x == "message":
-        allowed(
-            not banned(a, b.tutor if parent else q.parent)
-            and (not b.closed or t < b.closed + mins(90 * 1440))
-        )
+        allowed(not b.closed or t < b.closed + mins(90 * 1440))
         Message.objects.create(booking=b, sender=a, text=clean(d["text"], 1500))
     else:
         raise Failure("Action inconnue.", 422)
@@ -258,6 +347,7 @@ def meeting(s, b):
     require(
         s.role == "teacher"
         and b.state in BEFORE + [RUN]
+        and not banned(b.tutor, b.quote.parent)
         and b.start - mins(60) <= now() < b.start + mins(b.quote.price["duration"]),
         "Adresse indisponible hors rendez-vous.",
         403,

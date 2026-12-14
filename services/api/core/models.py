@@ -116,6 +116,8 @@ class Search(Entity):
 
 
 class Quote(Entity):
+    learner = m.ForeignKey(Child, on_delete=m.PROTECT, null=True)
+    objective = m.CharField(max_length=160, default="")
     parent = ref(Account)
     home = ref(Home)
     offer = ref(Offer)
@@ -138,6 +140,13 @@ class Booking(Entity):
     pin_end = m.DateTimeField(null=True)
     attempts = m.IntegerField(default=0)
     report = m.JSONField(default=dict)
+    observation = m.CharField(max_length=16, default="")
+    exercise = m.CharField(max_length=400, default="")
+    correction = m.CharField(max_length=400, default="")
+    followup_at = m.DateTimeField(null=True)
+    followup_reminder = m.BooleanField(default=False)
+    followup_result = m.CharField(max_length=16, default="")
+    followup_recorded = m.DateTimeField(null=True)
     payment = txt()
     cancel_reason = txt()
     rating = m.PositiveSmallIntegerField(null=True)
@@ -206,3 +215,20 @@ class Reminder(Entity):
     recipient = ref(Account)
     due = m.DateTimeField(db_index=True)
     label = txt()
+
+
+class PrivacyRequest(Entity):
+    owner = ref(Account, related_name="privacy_requests")
+    kind = m.CharField(max_length=12)
+    state = m.CharField(max_length=30, default="Reçue")
+    agent = ref(Account, null=True, related_name="privacy_cases")
+    decision = txt()
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(
+                fields=["owner", "kind"],
+                condition=m.Q(state__in=["Reçue", "En cours"]),
+                name="one_open_privacy_request",
+            )
+        ]

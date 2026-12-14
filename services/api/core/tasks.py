@@ -1,3 +1,4 @@
+from .pedagogy import LABEL as FOLLOWUP_LABEL
 from celery import Celery
 from .lessons import *
 
@@ -29,7 +30,20 @@ def cleanup():
     ).delete()
     for reminder in Reminder.objects.select_for_update().filter(due__lte=t):
         b = reminder.booking
-        if b.state in BEFORE + [CHECK]:
+        if banned(b.quote.parent, b.tutor):
+            reminder.delete()
+            continue
+        if reminder.label == FOLLOWUP_LABEL:
+            if (
+                b.state == DONE
+                and b.followup_reminder
+                and not b.followup_result
+                and b.followup_at == reminder.due
+                and reminder.recipient_id == b.quote.parent_id
+                and reminder.recipient.active
+            ):
+                audit(None, FOLLOWUP_LABEL, b, reminder.recipient)
+        elif b.state in BEFORE + [CHECK]:
             if reminder.label == "Revue assistance":
                 ticket = issue(b, b.quote.parent, "Bilan sans réponse depuis 48 h")
                 audit(None, reminder.label, ticket, ticket.agent)

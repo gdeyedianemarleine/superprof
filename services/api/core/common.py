@@ -1,5 +1,5 @@
 import hashlib, hmac, json, secrets
-from datetime import timedelta, datetime
+from datetime import UTC, timedelta, datetime
 from cryptography.fernet import Fernet
 from base64 import urlsafe_b64encode
 from django.conf import settings
@@ -25,7 +25,7 @@ def sec(n):
 def date(s):
     d = datetime.fromisoformat(s)
     require(d.tzinfo is not None)
-    return d
+    return d.astimezone(UTC)
 
 
 def digest(s):

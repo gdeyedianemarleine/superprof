@@ -1,5 +1,7 @@
 from django.contrib.gis.db.models.functions import Distance
 from django.contrib.gis.measure import D
+from django.db.models import BigIntegerField, F, Count, Window
+from django.db.models.functions import Cast, RowNumber
 from .common import *
 
 BANDS = ["Moins de 1 km", "1 à 2 km", "2 à 5 km", "5 à 10 km", "10 km ou plus"]
@@ -60,7 +62,7 @@ def available(tutor, start, end, immediate):
     return True
 
 
-def candidates(a, h, f, start, t, skip=None):
+def candidates(a, h, f, start, t, skip=None, *, page_size=None, offer_id=None):
     live = not f.get("start")
     duration = f["duration"]
     require(
@@ -84,6 +86,11 @@ def candidates(a, h, f, start, t, skip=None):
         )
         .exclude(tutor=a)
     )
+    if offer_id is not None:
+        offers = offers.filter(pk=offer_id)
+    # PostgreSQL integer division implements the same half-up rule as cost().
+    total = (Cast("hourly", BigIntegerField()) * duration + 30) / 60 + F("travel")
+    offers = offers.annotate(total_xof=total).filter(total_xof__lte=f["budget"])
     conflicts = Allocation.objects.exclude(booking_id=skip).filter(
         reserved__overlap=(t if live else start - mins(10), start + mins(duration + 10))
     )
@@ -94,24 +101,43 @@ def candidates(a, h, f, start, t, skip=None):
     )
     if f.get("language"):
         offers = offers.filter(tutor__language__icontains=f["language"])
+    order = ["total_xof", "tutor_id", "id"]
     if live:
-        nearby = Presence.objects.filter(
-            expires__gt=t,
-            end__gt=t,
-            session__expires__gt=t,
-            accuracy__gt=0,
-            accuracy__lte=150,
-            point__dwithin=(h.point, D(m=f["radius"])),
-        ).annotate(distance=Distance("point", h.point, spheroid=True))
-        positions = {p.tutor_id: p for p in nearby}
-        offers = offers.filter(tutor_id__in=positions)
+        # Join the unique current point. Avoid converting geography to GEOS
+        # in Python and never project raw positions into result records.
+        offers = (
+            offers.filter(
+                tutor__presence__expires__gt=t,
+                tutor__presence__end__gt=t,
+                tutor__presence__session__expires__gt=t,
+                tutor__presence__accuracy__gt=0,
+                tutor__presence__accuracy__lte=150,
+                tutor__presence__point__dwithin=(h.point, D(m=f["radius"])),
+            )
+            .annotate(
+                distance=Distance("tutor__presence__point", h.point, spheroid=True),
+                measured=F("tutor__presence__measured"),
+                expires=F("tutor__presence__expires"),
+            )
+            .filter(distance__lte=F("radius"))
+        )
+        order.insert(0, "distance")
     rows = []
-    for o in offers:
-        p = positions[o.tutor_id] if live else None
-        dist = p.distance.m if p else 0
+    # Do not LIMIT before checking calendar exceptions. Fetch ordered batches.
+    offers = offers.only(
+        "id",
+        "hourly",
+        "travel",
+        "version",
+        "grade",
+        "subject__title",
+        "tutor__calendar",
+        "tutor__name",
+        "tutor__bio",
+        "tutor__language",
+    )
+    for o in offers.order_by(*order).iterator(chunk_size=32):
         price = cost(o, duration)
-        if dist > o.radius or price["total"] > f["budget"]:
-            continue
         if not available(o.tutor, start, start + mins(duration), t if live else None):
             continue
         item = dict(
@@ -129,35 +155,49 @@ def candidates(a, h, f, start, t, skip=None):
             reviews=[],
             count=0,
         )
-        if p:
+        if live:
+            dist = o.distance.m
             item.update(
                 band=BANDS[sum(dist >= x for x in (1000, 2000, 5000, 10000))],
-                age=max(0, int((t - p.measured).total_seconds())),
-                expires=p.expires.isoformat(),
+                age=max(0, int((t - o.measured).total_seconds())),
+                expires=o.expires.isoformat(),
                 estimated=True,
             )
-        rows.append((dist, price["total"], str(o.tutor_id), item))
-    return [r[-1] for r in sorted(rows)]
+        rows.append(item)
+        if page_size and len(rows) >= page_size:
+            break
+    return rows
 
 
-def snapshot(s):
+def snapshot(s, *, renew=True):
     t = now()
     require(s.expires > t and not s.home.archived, "Recherche expirée.", 410)
     s.version += 1
-    s.expires = t + mins(10)
-    s.save()
+    if renew:
+        s.expires = t + mins(10)
+    s.save(update_fields=["version", "expires"] if renew else ["version"])
     start = date(s.filters["start"]) if s.filters.get("start") else t + mins(45)
-    items = candidates(s.session.owner, s.home, s.filters, start, t)[:20]
+    items = candidates(s.session.owner, s.home, s.filters, start, t, page_size=20)
     profiles = {item["tutor"]: item for item in items}
-    for uid, rating, text in (
+    reviews = (
         Booking.objects.filter(tutor_id__in=profiles.keys(), rating__isnull=False)
-        .order_by("-closed")
-        .values_list("tutor_id", "rating", "review")
+        .annotate(
+            total_reviews=Window(Count("id"), partition_by=F("tutor_id")),
+            review_number=Window(
+                RowNumber(),
+                partition_by=F("tutor_id"),
+                order_by=[F("closed").desc(), F("id").desc()],
+            ),
+        )
+        .filter(review_number__lte=10)
+        .order_by("tutor_id", "review_number")
+    )
+    for uid, rating, text, count in reviews.values_list(
+        "tutor_id", "rating", "review", "total_reviews"
     ):
         item = profiles[str(uid)]
-        item["count"] += 1
-        if item["count"] <= 10:
-            item["reviews"].append(dict(rating=rating, review=text))
+        item["count"] = count
+        item["reviews"].append(dict(rating=rating, review=text))
     return dict(
         type="search.snapshot",
         id=str(s.id),
@@ -168,7 +208,9 @@ def snapshot(s):
 
 
 def recheck(q, start, skip=None):
-    rows = candidates(q.parent, q.home, q.filters, start, now(), skip)
+    rows = candidates(
+        q.parent, q.home, q.filters, start, now(), skip, offer_id=q.offer_id
+    )
     require(
         any(r["id"] == str(q.offer_id) and r["price"] == q.price for r in rows),
         "Créneau ou tarif modifié. Relancez la recherche.",
