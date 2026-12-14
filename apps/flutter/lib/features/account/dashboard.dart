@@ -256,9 +256,25 @@ extension _Dashboard on _OperationsPanelState {
       ),
       gap,
       txt(
-        'Chaque séance figure dans une seule catégorie. Les déclarations des familles et des enseignants ne prouvent pas un encaissement bancaire. Les commissions et le revenu net restent inconnus.',
+        'Chaque séance figure dans une seule catégorie. Les déclarations des familles et des enseignants ne prouvent pas un encaissement bancaire. Le brut ne tient pas compte des remboursements et des reversements.',
         14,
         muted,
+      ),
+      gap,
+      Align(
+        alignment: Alignment.centerLeft,
+        child: button(
+          'Remboursements en attente',
+          () async {
+            try {
+              await openRefunds(context, widget.api);
+            } on SessionExpired {
+              if (mounted) widget.onExpired?.call();
+            }
+          },
+          secondary: true,
+          icon: Icons.assignment_return_outlined,
+        ),
       ),
       gap,
       if (days > 31)

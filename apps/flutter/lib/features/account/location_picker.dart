@@ -3,20 +3,24 @@ import 'package:geolocator/geolocator.dart';
 import '../../network.dart';
 import '../../ui.dart';
 
-Future<Data?> pickHome(BuildContext context, {List places = const []}) =>
-    showModalBottomSheet<Data>(
-      context: context,
-      useSafeArea: true,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      constraints: const BoxConstraints(maxWidth: 540),
-      builder: (_) => _LocationPicker(places),
-    );
+Future<Data?> pickHome(
+  BuildContext context, {
+  List places = const [],
+  List<String> areas = const ["Cocody", "Angré"],
+}) => showModalBottomSheet<Data>(
+  context: context,
+  useSafeArea: true,
+  isScrollControlled: true,
+  backgroundColor: Colors.white,
+  constraints: const BoxConstraints(maxWidth: 540),
+  builder: (_) => _LocationPicker(places, areas),
+);
 
 enum _Method { approximate, nearby, landmark, manual, gps }
 
 class _LocationPicker extends StatefulWidget {
-  const _LocationPicker(this.places);
+  const _LocationPicker(this.places, this.areas);
+  final List<String> areas;
   final List places;
   @override
   State<_LocationPicker> createState() => _LocationPickerState();
@@ -24,11 +28,8 @@ class _LocationPicker extends StatefulWidget {
 
 class _LocationPickerState extends State<_LocationPicker> {
   final form = GlobalKey<FormState>();
-  String label = 'Maison',
-      area = 'Cocody',
-      instructions = '',
-      lat = '',
-      lon = '';
+  String label = 'Maison', instructions = '', lat = '', lon = '';
+  late String area = widget.areas.first;
   String? landmark, error;
   _Method method = _Method.approximate;
   Position? fix;
@@ -187,7 +188,7 @@ class _LocationPickerState extends State<_LocationPicker> {
               Wrap(
                 spacing: 8,
                 children: [
-                  for (final item in ['Cocody', 'Angré'])
+                  for (final item in widget.areas)
                     ChoiceChip(
                       label: Text(item),
                       selected: area == item,
@@ -212,7 +213,8 @@ class _LocationPickerState extends State<_LocationPicker> {
                     _Method.approximate: 'Quartier seul',
                     if (area == 'Cocody' && widget.places.isNotEmpty)
                       _Method.nearby: 'Repère public',
-                    _Method.landmark: 'Repère fictif',
+                    if (area == 'Cocody' || area == 'Angré')
+                      _Method.landmark: 'Repère fictif',
                     _Method.manual: 'Point manuel',
                     _Method.gps: 'GPS ponctuel',
                   }.entries)

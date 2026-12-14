@@ -51,7 +51,7 @@ extension Discovery on AppState {
     String lang = language;
     String? budgetError;
     final ok = await sheet<bool>(
-      'Filtres',
+      tr('Filtres', 'Filters'),
       (ctx) => StatefulBuilder(
         builder: (ctx, set) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -226,9 +226,9 @@ extension Discovery on AppState {
             ),
             label: Text(
               i == 0
-                  ? 'Maintenant'
+                  ? tr('Maintenant', 'Now')
                   : start == null
-                  ? 'Planifier'
+                  ? tr('Planifier', 'Schedule')
                   : dateStr(start!.toIso8601String()),
               style: const TextStyle(
                 fontVariations: [FontVariation.weight(750)],
@@ -250,7 +250,7 @@ extension Discovery on AppState {
     final favorites = TextButton.icon(
       onPressed: savedTutors,
       icon: const Icon(Icons.favorite_border_rounded),
-      label: const Text('Favoris'),
+      label: Text(tr('Favoris', 'Favorites')),
     );
     if (me?['subjects']?.isEmpty == true) {
       return page('Catalogue indisponible', [
@@ -261,12 +261,14 @@ extension Discovery on AppState {
       ]);
     }
     if (home == null || child == null)
-      return page('Préparer mon premier cours', [
+      return page(tr('Préparer mon premier cours', 'Prepare my first lesson'), [
         txt(
           'Votre téléphone est peut-être loin du lieu du cours. Confirmez le quartier.',
         ),
         button(
-          child == null ? 'Ajouter un enfant' : 'Ajouter un lieu',
+          child == null
+              ? tr('Ajouter un enfant', 'Add a child')
+              : tr('Ajouter un lieu', 'Add a location'),
           () => run(child == null ? newChild : newAddress),
         ),
         favorites,
@@ -280,8 +282,8 @@ extension Discovery on AppState {
       budget != 1000000
           ? '≤ ${money(budget)}'
           : filtered
-          ? 'Filtres •'
-          : 'Filtres',
+          ? tr('Filtres •', 'Filters •')
+          : tr('Filtres', 'Filters'),
       filters,
       secondary: true,
       icon: Icons.tune,
@@ -294,10 +296,13 @@ extension Discovery on AppState {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  bold('Trouver un répétiteur', 32),
+                  bold(tr('Trouver un répétiteur', 'Find a tutor'), 32),
                   const SizedBox(height: 5),
                   txt(
-                    'Des cours à domicile à ${home!['area']}, Abidjan',
+                    tr(
+                      'Des cours à domicile à ${home!['area']}, $city',
+                      'Home lessons in ${home!['area']}, $city',
+                    ),
                     16,
                     muted,
                   ),
@@ -332,7 +337,9 @@ extension Discovery on AppState {
       ] else ...[
         Row(
           children: [
-            Expanded(child: bold('Trouver un répétiteur', 24)),
+            Expanded(
+              child: bold(tr('Trouver un répétiteur', 'Find a tutor'), 24),
+            ),
             watchList,
             IconButton(
               onPressed: savedTutors,
@@ -409,7 +416,9 @@ extension Discovery on AppState {
                         size: 20,
                       ),
                       label: Text(
-                        showMap && feed.items.isNotEmpty ? 'Liste' : 'Carte',
+                        showMap && feed.items.isNotEmpty
+                            ? tr('Liste', 'List')
+                            : tr('Carte', 'Map'),
                       ),
                     ),
                   ),
@@ -450,7 +459,9 @@ extension Discovery on AppState {
                   children: [
                     bold(
                       feed.loading
-                          ? 'Recherche…'
+                          ? tr('Recherche…', 'Searching…')
+                          : english
+                          ? '${list.length} tutor${list.length == 1 ? '' : 's'}'
                           : '${list.length} répétiteur${list.length == 1 ? '' : 's'}',
                       20,
                     ),
@@ -458,7 +469,7 @@ extension Discovery on AppState {
                       TextButton.icon(
                         onPressed: compareTutors,
                         icon: const Icon(Icons.compare_arrows_rounded),
-                        label: const Text('Comparer'),
+                        label: Text(tr('Comparer', 'Compare')),
                       ),
                     if (zones.isNotEmpty)
                       PopupMenuButton<String>(
@@ -639,7 +650,9 @@ extension Discovery on AppState {
           ),
           gap,
           bold(
-            failed ? 'Recherche interrompue' : 'Aucune offre compatible',
+            failed
+                ? tr('Recherche interrompue', 'Search interrupted')
+                : tr('Aucune offre compatible', 'No matching offers'),
             18,
           ),
           gap,
@@ -652,7 +665,7 @@ extension Discovery on AppState {
               muted,
             ),
             space,
-            button('Réessayer', search),
+            button(tr('Réessayer', 'Retry'), search),
           ] else ...[
             txt(
               "Pour $duration min${budget == 1000000 ? '' : ' et un total de ${money(budget)} maximum'}, aucune offre ne correspond à vos critères.",
@@ -662,7 +675,7 @@ extension Discovery on AppState {
             if (feed.id.isNotEmpty) ...[
               space,
               button(
-                'Créer une alerte',
+                tr('Créer une alerte', 'Create alert'),
                 createWaitAlert,
                 icon: Icons.add_alert_outlined,
               ),
@@ -681,7 +694,11 @@ extension Discovery on AppState {
               }, secondary: true),
             ],
             gap,
-            button('Modifier les filtres', filters, secondary: duration > 60),
+            button(
+              tr('Modifier les filtres', 'Edit filters'),
+              filters,
+              secondary: duration > 60,
+            ),
             if (start == null && radius < wider) ...[
               gap,
               button('Élargir à ${wider ~/ 1000} km', () {
@@ -692,7 +709,9 @@ extension Discovery on AppState {
           ],
           gap,
           button(
-            start == null ? 'Planifier une séance' : 'Choisir une autre date',
+            start == null
+                ? tr('Planifier une séance', 'Schedule a lesson')
+                : tr('Choisir une autre date', 'Pick another date'),
             plan,
             secondary: true,
           ),
@@ -824,7 +843,7 @@ extension Discovery on AppState {
                   ],
                 ),
                 button(
-                  'Voir le profil',
+                  tr('Voir le profil', 'View profile'),
                   () => detail(r),
                   icon: Icons.arrow_forward_rounded,
                   secondary: !first,

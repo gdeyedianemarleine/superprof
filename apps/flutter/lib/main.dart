@@ -7,6 +7,7 @@ import 'package:geolocator/geolocator.dart';
 import 'network.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'features/account/operations.dart';
+import 'features/account/refund_requests.dart';
 import 'features/account/consent.dart';
 import 'features/account/email.dart';
 import 'features/account/schedule.dart';
@@ -20,11 +21,14 @@ import 'features/account/privacy_export.dart';
 part 'features/discovery/shortlist.dart';
 part 'features/discovery/explorer.dart';
 part 'features/account/account.dart';
+part 'features/account/language.dart';
 part 'features/account/verification.dart';
 part 'features/account/privacy.dart';
 part 'features/account/recovery.dart';
 part 'features/booking/booking.dart';
 part 'features/booking/weekly.dart';
+part 'features/booking/refunds.dart';
+part 'features/booking/packages.dart';
 part 'features/booking/materials.dart';
 part 'features/discovery/waitlist.dart';
 part 'features/booking/reschedule.dart';
@@ -69,6 +73,7 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
   Position? lastPosition;
   int seq = 0, generation = 0;
   String get role => me?['role'] ?? '';
+  bool english = false;
   bool get parent => role == 'parent';
   bool get teacher => role == 'teacher';
   bool get staff => !parent && !teacher;
@@ -358,16 +363,18 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
           role == 'admin'
               ? 'Administration'
               : role == 'support'
-              ? 'Litiges'
-              : 'Dossiers',
-          'Compte',
+              ? tr('Litiges', 'Disputes')
+              : tr('Dossiers', 'Applications'),
+          tr('Compte', 'Account'),
         ]
       : [
-          parent ? 'Explorer' : 'Disponibilité',
-          'Séances',
+          parent
+              ? tr('Explorer', 'Find tutors')
+              : tr('Disponibilité', 'Availability'),
+          tr('Séances', 'Lessons'),
           'Messages',
-          'Compte',
-          'Bilan',
+          tr('Compte', 'Account'),
+          tr('Bilan', 'Overview'),
         ];
   List<IconData> get icons => staff
       ? [Icons.folder_outlined, Icons.person_outline]
@@ -516,16 +523,24 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
                 children: [
                   brand,
                   space,
-                  bold('Cours à domicile à Abidjan', 23),
+                  bold(
+                    tr(
+                      'Cours à domicile en Côte d’Ivoire',
+                      'Home tutoring in Côte d’Ivoire',
+                    ),
+                    23,
+                  ),
+                  space,
+                  languageChoice(),
                   space,
                   if (problem.isNotEmpty) txt(problem),
                   button(
-                    'Trouver un répétiteur',
+                    tr('Trouver un répétiteur', 'Find a tutor'),
                     () => run(() => signIn('parent')),
                   ),
                   gap,
                   button(
-                    'Donner des cours',
+                    tr('Donner des cours', 'Become a tutor'),
                     () => run(() => signIn('teacher')),
                     secondary: true,
                   ),
@@ -546,9 +561,13 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
                           }[label]!,
                         );
                     }),
-                    child: const Text('Espace du personnel'),
+                    child: Text(tr('Espace du personnel', 'Staff access')),
                   ),
-                  button('Démo locale', switcher, secondary: true),
+                  button(
+                    tr('Démo locale', 'Local demo'),
+                    switcher,
+                    secondary: true,
+                  ),
                 ],
               ),
             ),

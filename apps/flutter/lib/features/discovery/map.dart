@@ -422,7 +422,7 @@ class Streets extends CustomPainter {
       canvas.restore();
     }
 
-    label(area == 'Cocody' ? 'COCODY' : 'ANGRÉ', 355, 224, 22);
+    label(area.toUpperCase(), 355, 224, 22);
     label('II PLATEAUX', 200, 65, 15);
     label('RIVIERA', 616, 236, 16);
     label('DANGA', 92, 259, 14);

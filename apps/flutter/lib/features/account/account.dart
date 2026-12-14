@@ -22,13 +22,13 @@ extension AccountView on AppState {
       'Aminata N. · Administration',
     ];
     final v = await choose('Démo locale · Changer de compte', [
-      if (me != null) 'Mon compte',
+      if (me != null) tr('Mon compte', 'My account'),
       ...options,
-      if (me != null) 'Se déconnecter',
+      if (me != null) tr('Se déconnecter', 'Sign out'),
     ]);
     if (v == null) return;
     await run(() async {
-      if (v == 'Mon compte') {
+      if (v == tr('Mon compte', 'My account')) {
         await visit(staff ? 1 : 3);
         return;
       }
@@ -36,25 +36,25 @@ extension AccountView on AppState {
         await reset();
         await api.call('auth/logout', {});
       }
-      if (v != 'Se déconnecter') await demo(options.indexOf(v));
+      if (v != tr('Se déconnecter', 'Sign out')) await demo(options.indexOf(v));
     });
   }
 
   Future<void> signIn(String role) async {
     final d = await form(
-      'Accès par téléphone',
+      tr('Accès par téléphone', 'Phone sign-in'),
       {'phone': 'Téléphone (+225)'},
-      action: 'Demander un code',
+      action: tr('Demander un code', 'Request a code'),
       note:
           'Utilisez un numéro auquel vous avez accès. En simulation locale, utilisez un numéro fictif.',
     );
     if (d == null) return;
     final code = await api.call('auth/challenges', d);
     final pin = await form(
-      'Code de vérification',
-      {'code': 'Code à 6 chiffres'},
+      tr('Code de vérification', 'Verification code'),
+      {'code': tr('Code à 6 chiffres', '6-digit code')},
       note: phoneCodeHint(code['localCode']),
-      action: 'Continuer',
+      action: tr('Continuer', 'Continue'),
     );
     if (pin == null) return;
     await api.call('auth/verify', {...d, ...pin, 'role': role});
@@ -64,7 +64,7 @@ extension AccountView on AppState {
   Future<void> emailPanel() async {
     if (me?['fixture'] == true) {
       await sheet<void>(
-        'Adresse e-mail',
+        tr('Adresse e-mail', 'Email address'),
         (_) => txt(
           'Les comptes de démonstration sont partagés. Utilisez un compte personnel pour tester la vérification de votre adresse.',
         ),
@@ -75,7 +75,7 @@ extension AccountView on AppState {
     final info = await api.call('me/email');
     if (!mounted || generation != current) return;
     final result = await sheet<String>(
-      'Adresse e-mail',
+      tr('Adresse e-mail', 'Email address'),
       (_) => EmailPanel(api: api, initial: info),
     );
     if (mounted && generation == current && result == 'expired')
@@ -100,7 +100,7 @@ extension AccountView on AppState {
   }
 
   Future<void> newChild() async {
-    final d = await form('Ajouter un enfant', {
+    final d = await form(tr('Ajouter un enfant', 'Add a child'), {
       'nickname': 'Surnom',
       'grade': 'Classe (ex. 3e)',
       'goal': 'Objectif facultatif',
@@ -115,6 +115,7 @@ extension AccountView on AppState {
     final data = await pickHome(
       context,
       places: me?['public_places'] ?? const [],
+      areas: serviceAreas,
     );
     if (data == null) return;
     final added = await api.call('addresses', data);
@@ -161,7 +162,7 @@ extension AccountView on AppState {
     if (title == null) return;
     Data initial = {
       'grade': '3e',
-      'area': 'Cocody',
+      'area': serviceAreas.first,
       'radius': 5000,
       ...?old,
       'durations': old?['durations'].join(',') ?? '60,90,120',
@@ -182,7 +183,7 @@ extension AccountView on AppState {
         action: 'Prévisualiser',
         note:
             warning ??
-            'Secteurs du pilote · Cocody et Angré. Vérifiez les prix avant de confirmer.',
+            'Secteurs du pilote · ${serviceAreas.join(', ')}. Vérifiez les prix avant de confirmer.',
       );
       if (d == null || !mounted) return;
       initial = d;
@@ -228,7 +229,7 @@ extension AccountView on AppState {
     if (saved == true) say('Agenda enregistré.');
   }
 
-  Widget account() => page('Mon compte', [
+  Widget account() => page(tr('Mon compte', 'My account'), [
     panel(
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -240,39 +241,69 @@ extension AccountView on AppState {
                 : roleName(),
           ),
           space,
-          button('Changer de compte', switcher),
+          button(tr('Changer de compte', 'Switch account'), switcher),
+          gap,
+          languageChoice(),
         ],
       ),
     ),
     if (parent || teacher || role == 'support')
       button(
-        role == 'support' ? 'Modération des avis' : 'Mes avis',
+        role == 'support'
+            ? 'Modération des avis'
+            : tr('Mes avis', 'My reviews'),
         () => run(moderationPanel),
         secondary: true,
       ),
     if (parent || teacher || role == 'support')
       button(
-        role == 'support' ? 'Modération des messages' : 'Mes messages signalés',
+        role == 'support'
+            ? 'Modération des messages'
+            : tr('Mes messages signalés', 'My reported messages'),
         () => run(messageCasesPanel),
         secondary: true,
       ),
-    button('Sessions ouvertes', () => run(sessionsPanel), secondary: true),
+    button(
+      tr('Sessions ouvertes', 'Active sessions'),
+      () => run(sessionsPanel),
+      secondary: true,
+    ),
     if (!staff)
-      button('Changer de numéro', () => run(recoverPhone), secondary: true),
+      button(
+        tr('Changer de numéro', 'Change phone number'),
+        () => run(recoverPhone),
+        secondary: true,
+      ),
     if (parent || teacher)
       button(
-        'Adresse e-mail',
+        tr('Adresse e-mail', 'Email address'),
         () => run(emailPanel),
         secondary: true,
         icon: Icons.mail_outline,
       ),
-    if (!staff) button('Mes données', () => run(privacyPanel), secondary: true),
+    if (!staff)
+      button(
+        tr('Mes données', 'My data'),
+        () => run(privacyPanel),
+        secondary: true,
+      ),
+    if (parent)
+      button(
+        tr('Forfaits de suivi', 'Lesson plans'),
+        packages,
+        secondary: true,
+        icon: Icons.event_repeat,
+      ),
     if (parent) ...[
-      bold('Enfants', 20),
+      bold(tr('Enfants', 'Children'), 20),
       for (final c in children)
         panel(txt("${c['nickname']} · ${c['grade']} · ${c['goal']}")),
-      button('Ajouter un enfant', () => run(newChild), secondary: true),
-      bold('Lieux favoris', 20),
+      button(
+        tr('Ajouter un enfant', 'Add a child'),
+        () => run(newChild),
+        secondary: true,
+      ),
+      bold(tr('Lieux favoris', 'Saved places'), 20),
       for (final h in homes)
         panel(
           Row(
@@ -289,7 +320,11 @@ extension AccountView on AppState {
             ],
           ),
         ),
-      button('Ajouter un lieu', () => run(newAddress), secondary: true),
+      button(
+        tr('Ajouter un lieu', 'Add a location'),
+        () => run(newAddress),
+        secondary: true,
+      ),
     ],
     if (teacher) ...[
       bold('Dossier enseignant', 20),
@@ -306,14 +341,18 @@ extension AccountView on AppState {
             onTap: () => run(() => offer(o)),
           ),
         ),
-      button('Ajouter une offre', () => run(() => offer())),
-      button('Semaine et exceptions', () => run(calendar), secondary: true),
+      button(tr('Ajouter une offre', 'Add an offer'), () => run(() => offer())),
+      button(
+        tr('Semaine et exceptions', 'Weekly schedule and exceptions'),
+        () => run(calendar),
+        secondary: true,
+      ),
     ],
     button(
-      'Consentements',
+      tr('Consentements', 'Consent'),
       () => run(() async {
         await sheet<void>(
-          'Consentements',
+          tr('Consentements', 'Consent'),
           (_) => ConsentPanel(api: api, onGpsRevoked: stopGps),
         );
         if (mounted) await load();
@@ -321,7 +360,7 @@ extension AccountView on AppState {
       secondary: true,
     ),
     button(
-      'Se déconnecter',
+      tr('Se déconnecter', 'Sign out'),
       () => run(() async {
         await reset();
         await api.call('auth/logout', {});
@@ -389,8 +428,12 @@ extension AccountView on AppState {
           return;
         await api.call('me/presence/$session', {
           'seq': ++seq,
-          'lat': p?.latitude ?? (me!['name'] == 'Jean M.' ? 5.36447 : 5.357687),
-          'lon': p?.longitude ?? -3.99,
+          'lat':
+              p?.latitude ??
+              (city == 'Bouaké'
+                  ? 7.697687
+                  : (me!['name'] == 'Jean M.' ? 5.36447 : 5.357687)),
+          'lon': p?.longitude ?? (city == 'Bouaké' ? -5.03 : -3.99),
           'accuracy': p?.accuracy ?? 12,
           'measured': (p?.timestamp ?? DateTime.now())
               .toUtc()
@@ -418,7 +461,7 @@ extension AccountView on AppState {
       });
   }
 
-  Widget availability() => page('Ma disponibilité', [
+  Widget availability() => page(tr('Ma disponibilité', 'My availability'), [
     panel(
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -436,16 +479,16 @@ extension AccountView on AppState {
           ),
           space,
           if (live != null)
-            button('Me retirer', () => run(stopGps))
+            button(tr('Me retirer', 'Go offline'), () => run(stopGps))
           else ...[
             button(
-              'Accepter et activer le GPS',
+              tr('Accepter et activer le GPS', 'Allow and enable GPS'),
               () => run(() => activate(false)),
             ),
             if (me!['fixture']) ...[
               gap,
               button(
-                'Simuler à Cocody',
+                'Simuler à ${serviceAreas.first}',
                 () => run(() => activate(true)),
                 secondary: true,
               ),

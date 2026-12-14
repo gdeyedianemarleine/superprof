@@ -12,6 +12,10 @@ const text = 'Calculez la somme de 3 et 7.';
 
 class SheetsApi extends Api {
   bool exists = false, revoked = false;
+  bool binaryEnabled = false;
+  String? format;
+  List<int> payload = [];
+  String? receivedFormat;
   int accesses = 0;
   final calls = <String>[];
   Data? submitted;
@@ -21,11 +25,14 @@ class SheetsApi extends Api {
         <String, dynamic>{
           'id': id,
           'title': 'Calcul',
-          'size': utf8.encode(text).length,
+          'size': format == null ? utf8.encode(text).length : payload.length,
+          if (format != null) 'format': format,
           'created': '2026-12-12T09:10:00Z',
         },
     ],
     'limit': 5,
+    'binary_enabled': binaryEnabled,
+    'max_binary_bytes': 1048576,
     'max_bytes': 32768,
     'can_upload': true,
   };
@@ -35,6 +42,10 @@ class SheetsApi extends Api {
     if (path == route && body == null) return listing();
     if (path == route) {
       submitted = body;
+      if (body?['format'] != null) {
+        format = body!['format'];
+        payload = base64Decode(body['base64']);
+      }
       exists = true;
       return {'id': id};
     }
@@ -44,6 +55,12 @@ class SheetsApi extends Api {
     }
     if (path == 'materials/$id/download') {
       expect(body, {'token': 'token-$accesses'});
+      if (format != null)
+        return {
+          'format': receivedFormat ?? format,
+          'base64': base64Encode(payload),
+          'filename': '../../unsafe.exe',
+        };
       return {'text': text, 'filename': '../../unsafe'};
     }
     if (path == 'materials/$id/remove' && method == 'DELETE') {
@@ -59,6 +76,8 @@ Future<void> render(
   SheetsApi api, {
   bool teacher = false,
   Future<void> Function(String, String)? save,
+  Future<PlatformFile?> Function()? pickBinary,
+  Future<void> Function(String, List<int>)? saveBinary,
 }) async {
   t.view.physicalSize = const Size(360, 760);
   t.view.devicePixelRatio = 1;
@@ -77,6 +96,8 @@ Future<void> render(
             route: route,
             lesson: 'Mathématiques · 3e',
             save: save,
+            pickBinary: pickBinary,
+            saveBinary: saveBinary,
           ),
         ),
       ),
@@ -92,7 +113,144 @@ Future<void> tap(WidgetTester t, String title) async {
   await t.pumpAndSettle();
 }
 
+PlatformFile sample(String name, List<int> bytes, {int? size}) => PlatformFile(
+  name: name,
+  size: size ?? bytes.length,
+  readStream: Stream.value(bytes),
+);
+
 void main() {
+  test(
+    'PDF, PNG ou JPEG uniquement, limites des octets et signatures',
+    () async {
+      final pdf = utf8.encode('%PDF-1.5');
+      final png = [137, 80, 78, 71, 13, 10, 26, 10, 0];
+      final jpg = [255, 216, 255, 224];
+      for (final entry in {
+        'pdf': pdf,
+        'png': png,
+        'jpg': jpg,
+        'jpeg': jpg,
+      }.entries) {
+        final file = await readBinaryMaterial(
+          sample('fiche.${entry.key.toUpperCase()}', entry.value),
+          1048576,
+        );
+        expect(file.format, entry.key == 'jpeg' ? 'jpg' : entry.key);
+        expect(file.size, entry.value.length);
+        expect(file.encoded, base64Encode(entry.value));
+      }
+      for (final input in [
+        sample('fiche.pdf', jpg),
+        sample('image.svg', png),
+        sample('fiche.pdf.exe', pdf),
+        sample('fiche.pdf', pdf, size: 1048577),
+        sample('fiche.pdf', [], size: 0),
+      ]) {
+        await expectLater(
+          readBinaryMaterial(input, 1048576),
+          throwsA(isA<String>()),
+        );
+      }
+      await expectLater(
+        readBinaryMaterial(sample('fiche.pdf', pdf, size: 1), 7),
+        throwsA(isA<String>()),
+      );
+    },
+  );
+  testWidgets('Le texte reste disponible sans analyseur binaire', (t) async {
+    final api = SheetsApi();
+    await render(t, api, teacher: true);
+    await tap(t, 'Nouveau document');
+    expect(find.text('Joindre un PDF ou une image'), findsNothing);
+    expect(find.text('Importer un fichier TXT'), findsOneWidget);
+  });
+  testWidgets(
+    'Confirmation du respect de la vie privée et aucun nom de fichier transmis',
+    (t) async {
+      t.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      final api = SheetsApi()..binaryEnabled = true;
+      final bytes = utf8.encode('%PDF-1.4');
+      await render(
+        t,
+        api,
+        teacher: true,
+        pickBinary: () async => sample('prive.pdf', bytes),
+      );
+      await tap(t, 'Nouveau document');
+      await t.enterText(find.byType(TextField).first, 'Exercices');
+      await tap(t, 'Joindre un PDF ou une image');
+      expect(find.text('prive.pdf'), findsNothing);
+      expect(find.byType(TextField), findsOneWidget);
+      await tap(t, 'Vérifier le document');
+      expect(find.textContaining('Protégez les mineurs'), findsOneWidget);
+      expect(
+        t
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Partager avec la famille'),
+            )
+            .onPressed,
+        isNull,
+      );
+      expect(api.calls, isEmpty);
+      await t.ensureVisible(find.byType(Checkbox));
+      await t.pumpAndSettle();
+      await t.tap(find.byType(Checkbox));
+      await t.pumpAndSettle();
+      await tap(t, 'Partager avec la famille');
+      expect(api.submitted, {
+        'title': 'Exercices',
+        'format': 'pdf',
+        'base64': base64Encode(bytes),
+      });
+      expect(t.takeException(), isNull);
+    },
+  );
+  testWidgets(
+    'Image enregistrée sur demande uniquement, nom local sûr, sans aperçu',
+    (t) async {
+      final api = SheetsApi()
+        ..exists = true
+        ..format = 'jpg'
+        ..payload = [255, 216, 255, 224];
+      final saved = <String>[];
+      await render(
+        t,
+        api,
+        saveBinary: (name, data) async {
+          saved.add(name);
+          expect(data, api.payload);
+        },
+      );
+      await tap(t, 'Détails du document');
+      expect(api.calls, isEmpty);
+      expect(find.byType(Image), findsNothing);
+      expect(find.textContaining('Aucun aperçu'), findsOneWidget);
+      await tap(t, 'Télécharger le fichier JPEG');
+      expect(api.accesses, 1);
+      expect(saved, ['fiche-$id.jpg']);
+    },
+  );
+  testWidgets('Un fichier au format inattendu est refusé', (t) async {
+    final api = SheetsApi()
+      ..exists = true
+      ..format = 'pdf'
+      ..receivedFormat = 'png'
+      ..payload = utf8.encode('%PDF-1.5');
+    bool saved = false;
+    await render(
+      t,
+      api,
+      saveBinary: (name, data) async {
+        saved = true;
+      },
+    );
+    await tap(t, 'Détails du document');
+    await tap(t, 'Télécharger le fichier PDF');
+    expect(saved, isFalse);
+    expect(find.textContaining('Document invalide'), findsOneWidget);
+  });
   test('Lecture bornée, extension et format UTF-8 stricts', () async {
     PlatformFile file(List<int> bytes, {String name = 'test.txt', int? size}) =>
         PlatformFile(

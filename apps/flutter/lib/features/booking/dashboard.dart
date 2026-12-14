@@ -6,6 +6,9 @@ extension DashboardView on AppState {
     parent: parent,
     bookings: bookings.whereType<Data>().toList(),
     navigate: (index) => run(() => visit(index)),
+    showRevenue: () => run(showRevenue),
+    packages: packages,
+    english: english,
     possible: possible,
     perform: (b, action) => run(() => act(b, action)),
   );
@@ -19,8 +22,13 @@ class _Dashboard extends StatefulWidget {
     required this.navigate,
     required this.possible,
     required this.perform,
+    required this.showRevenue,
+    required this.packages,
+    required this.english,
   });
   final bool parent;
+  final VoidCallback showRevenue, packages;
+  final bool english;
   final List<Data> bookings;
   final ValueChanged<int> navigate;
   final List<String> Function(Data) possible;
@@ -216,7 +224,7 @@ class _DashboardState extends State<_Dashboard> {
           ],
           space,
           button(
-            'Toutes les séances',
+            (widget.english ? 'All lessons' : 'Toutes les séances'),
             () => widget.navigate(1),
             icon: Icons.calendar_month_outlined,
           ),
@@ -243,7 +251,10 @@ class _DashboardState extends State<_Dashboard> {
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          bold('Suivi pédagogique', 20),
+          bold(
+            (widget.english ? 'Learning progress' : 'Suivi pédagogique'),
+            20,
+          ),
           gap,
           if (latest == null)
             txt(
@@ -350,7 +361,11 @@ class _DashboardState extends State<_Dashboard> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           bold(
-            widget.parent ? 'Dépenses de la famille' : 'Rémunération brute',
+            widget.parent
+                ? (widget.english
+                      ? 'Family spending'
+                      : 'Dépenses de la famille')
+                : (widget.english ? 'Gross earnings' : 'Rémunération brute'),
             20,
           ),
           gap,
@@ -371,9 +386,10 @@ class _DashboardState extends State<_Dashboard> {
             lineItem('Montants contestés', subtotal('disputed')),
           if (subtotal('review') > 0)
             lineItem('À rapprocher', subtotal('review')),
-          if (!widget.parent) ...[
+          if (!widget.parent &&
+              (subtotal('declared') + subtotal('confirmed') > 0)) ...[
             const Divider(height: 24),
-            txt('Commissions · Non renseignées', 14),
+            txt('Paiements directs · Commissions non renseignées', 14),
             gap,
             bold('Net reversé · Non vérifié', 15),
           ],
@@ -435,17 +451,39 @@ class _DashboardState extends State<_Dashboard> {
               children: [
                 bold(
                   widget.parent
-                      ? 'Tableau de bord famille'
-                      : 'Tableau de bord enseignant',
+                      ? (widget.english
+                            ? 'Family overview'
+                            : 'Tableau de bord famille')
+                      : (widget.english
+                            ? 'Tutor overview'
+                            : 'Tableau de bord enseignant'),
                   wide ? 30 : 24,
                 ),
+                if (widget.parent)
+                  TextButton.icon(
+                    onPressed: widget.packages,
+                    icon: const Icon(Icons.event_repeat),
+                    label: Text(
+                      widget.english ? 'Lesson plans' : 'Forfaits de suivi',
+                    ),
+                  ),
+                if (!widget.parent)
+                  TextButton.icon(
+                    onPressed: widget.showRevenue,
+                    icon: const Icon(Icons.receipt_long_outlined),
+                    label: const Text('Reversements Jèko'),
+                  ),
                 TextButton.icon(
                   onPressed: () => widget.navigate(0),
                   icon: const Icon(Icons.add_circle_outline),
                   label: Text(
                     widget.parent
-                        ? 'Trouver un répétiteur'
-                        : 'Mes disponibilités',
+                        ? (widget.english
+                              ? 'Find a tutor'
+                              : 'Trouver un répétiteur')
+                        : (widget.english
+                              ? 'My availability'
+                              : 'Mes disponibilités'),
                   ),
                 ),
               ],
@@ -454,9 +492,19 @@ class _DashboardState extends State<_Dashboard> {
               Wrap(
                 spacing: 8,
                 children: [
-                  filter('month', 'Tous les mois'),
-                  if (widget.parent) filter('child', 'Tous les enfants'),
-                  filter('subject', 'Toutes les matières'),
+                  filter(
+                    'month',
+                    (widget.english ? 'All months' : 'Tous les mois'),
+                  ),
+                  if (widget.parent)
+                    filter(
+                      'child',
+                      (widget.english ? 'All children' : 'Tous les enfants'),
+                    ),
+                  filter(
+                    'subject',
+                    (widget.english ? 'All subjects' : 'Toutes les matières'),
+                  ),
                   if (filters.isNotEmpty)
                     TextButton(
                       onPressed: () => setState(filters.clear),
@@ -513,8 +561,14 @@ class _DashboardState extends State<_Dashboard> {
                   spacing: 18,
                   runSpacing: 12,
                   children: [
-                    metric(rows.length, 'Séances'),
-                    metric(done.length, 'Terminées'),
+                    metric(
+                      rows.length,
+                      (widget.english ? 'Lessons' : 'Séances'),
+                    ),
+                    metric(
+                      done.length,
+                      (widget.english ? 'Completed' : 'Terminées'),
+                    ),
                     metric(waiting, 'En attente de réponse'),
                   ],
                 ),

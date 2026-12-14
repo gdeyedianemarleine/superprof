@@ -51,6 +51,37 @@ class _NavigationApi extends Api {
 }
 
 void main() {
+  testWidgets('La langue change sans remplacer le compte ou les séances', (
+    t,
+  ) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(390, 960);
+    addTearDown(t.view.resetDevicePixelRatio);
+    addTearDown(t.view.resetPhysicalSize);
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [transport.overrideWithValue(_NavigationApi('parent'))],
+        child: const Minprof(),
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.text('Compte'));
+    await t.pumpAndSettle();
+    final state = t.state<AppState>(find.byType(Shell));
+    final visible = state.bookings;
+    final generation = state.generation;
+    await t.tap(find.text('English'));
+    await t.pumpAndSettle();
+    expect(find.text('My account'), findsOneWidget);
+    expect(state.bookings, same(visible));
+    expect(state.generation, generation);
+    await t.tap(find.text('Overview'));
+    await t.pumpAndSettle();
+    expect(find.text('Family overview'), findsOneWidget);
+    expect(state.bookings.single['id'], '1');
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
   for (final role in ['parent', 'teacher']) {
     testWidgets('Compte et Bilan à 360 px · $role', (t) async {
       t.view.devicePixelRatio = 1;

@@ -287,6 +287,7 @@ extension BookingView on AppState {
     key: ValueKey('$generation-$chat'),
     bookings: bookings,
     chat: chat,
+    english: english,
     parent: parent,
     open: () => run(() => visit(0)),
     buildCard: (b) => lessonCard(b, chat),
@@ -429,6 +430,7 @@ extension BookingView on AppState {
                     : "${b['payment']} · Paiement direct, sans preuve bancaire",
               ),
             checkoutPanel(b),
+            if (!blocked) ...refundControls(b),
             if (parent &&
                 !blocked &&
                 b["checkout"] == "success" &&
@@ -623,12 +625,13 @@ class LessonHistory extends StatefulWidget {
     super.key,
     required this.bookings,
     required this.chat,
+    this.english = false,
     required this.parent,
     required this.open,
     required this.buildCard,
   });
   final List bookings;
-  final bool chat, parent;
+  final bool chat, parent, english;
   final VoidCallback open;
   final Widget Function(Data b) buildCard;
   @override
@@ -734,10 +737,19 @@ class _LessonHistoryState extends State<LessonHistory> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                bold(widget.chat ? 'Messages' : 'Mes séances', 27),
+                bold(
+                  widget.chat
+                      ? 'Messages'
+                      : (widget.english ? 'My lessons' : 'Mes séances'),
+                  27,
+                ),
                 space,
                 if (widget.bookings.isEmpty) ...[
-                  txt('Aucune séance pour le moment.'),
+                  txt(
+                    widget.english
+                        ? 'No lessons yet.'
+                        : 'Aucune séance pour le moment.',
+                  ),
                   space,
                   button(
                     widget.parent
@@ -750,9 +762,10 @@ class _LessonHistoryState extends State<LessonHistory> {
                     spacing: 8,
                     runSpacing: 6,
                     children: [
-                      if (widget.parent) filter('child', 'Enfant'),
-                      filter('month', 'Mois'),
-                      filter('state', 'État'),
+                      if (widget.parent)
+                        filter('child', widget.english ? 'Child' : 'Enfant'),
+                      filter('month', widget.english ? 'Month' : 'Mois'),
+                      filter('state', widget.english ? 'Status' : 'État'),
                       if (filters.isNotEmpty)
                         TextButton(
                           onPressed: () => setState(filters.clear),
