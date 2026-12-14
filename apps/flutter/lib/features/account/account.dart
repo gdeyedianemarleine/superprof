@@ -45,19 +45,41 @@ extension AccountView on AppState {
       'Accès par téléphone',
       {'phone': 'Téléphone (+225)'},
       action: 'Demander un code',
-      note: 'Développement local · Aucun SMS envoyé.',
+      note:
+          'Utilisez un numéro auquel vous avez accès. En simulation locale, utilisez un numéro fictif.',
     );
     if (d == null) return;
     final code = await api.call('auth/challenges', d);
     final pin = await form(
       'Code de vérification',
       {'code': 'Code à 6 chiffres'},
-      note: 'Code simulé · ${code['localCode']}',
+      note: phoneCodeHint(code['localCode']),
       action: 'Continuer',
     );
     if (pin == null) return;
     await api.call('auth/verify', {...d, ...pin, 'role': role});
     await load();
+  }
+
+  Future<void> emailPanel() async {
+    if (me?['fixture'] == true) {
+      await sheet<void>(
+        'Adresse e-mail',
+        (_) => txt(
+          'Les comptes de démonstration sont partagés. Utilisez un compte personnel pour tester la vérification de votre adresse.',
+        ),
+      );
+      return;
+    }
+    final current = generation;
+    final info = await api.call('me/email');
+    if (!mounted || generation != current) return;
+    final result = await sheet<String>(
+      'Adresse e-mail',
+      (_) => EmailPanel(api: api, initial: info),
+    );
+    if (mounted && generation == current && result == 'expired')
+      throw SessionExpired();
   }
 
   Future<void> alerts() async {
@@ -212,7 +234,11 @@ extension AccountView on AppState {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           bold(me!['name'], 20),
-          txt('${roleName()} · Développement local'),
+          txt(
+            me!['fixture'] == true
+                ? '${roleName()} · Démonstration'
+                : roleName(),
+          ),
           space,
           button('Changer de compte', switcher),
         ],
@@ -233,6 +259,13 @@ extension AccountView on AppState {
     button('Sessions ouvertes', () => run(sessionsPanel), secondary: true),
     if (!staff)
       button('Changer de numéro', () => run(recoverPhone), secondary: true),
+    if (parent || teacher)
+      button(
+        'Adresse e-mail',
+        () => run(emailPanel),
+        secondary: true,
+        icon: Icons.mail_outline,
+      ),
     if (!staff) button('Mes données', () => run(privacyPanel), secondary: true),
     if (parent) ...[
       bold('Enfants', 20),

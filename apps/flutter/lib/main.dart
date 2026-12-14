@@ -5,8 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:geolocator/geolocator.dart';
 import 'network.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'features/account/operations.dart';
 import 'features/account/consent.dart';
+import 'features/account/email.dart';
 import 'features/account/schedule.dart';
 import 'features/account/application.dart';
 import 'features/account/offer_preview.dart';
@@ -20,6 +22,7 @@ part 'features/account/verification.dart';
 part 'features/account/privacy.dart';
 part 'features/account/recovery.dart';
 part 'features/booking/booking.dart';
+part 'features/booking/checkout.dart';
 part 'features/booking/message_cases.dart';
 part 'features/booking/moderation.dart';
 
@@ -323,6 +326,14 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
           for (final k in fields.keys) ...[
             TextFormField(
               initialValue: data[k],
+              obscureText: k == 'code',
+              enableSuggestions: k != 'code',
+              autocorrect: k != 'code',
+              keyboardType: k == 'code'
+                  ? TextInputType.number
+                  : k == 'phone'
+                  ? TextInputType.phone
+                  : null,
               decoration: InputDecoration(labelText: fields[k]),
               onChanged: (s) => data[k] = s,
             ),
@@ -453,7 +464,13 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           bold(me!['name'], 14),
-                          txt('Démo · ${roleName()}', 12, muted),
+                          txt(
+                            me!['fixture'] == true
+                                ? 'Démo · ${roleName()}'
+                                : roleName(),
+                            12,
+                            muted,
+                          ),
                         ],
                       ),
                     ],

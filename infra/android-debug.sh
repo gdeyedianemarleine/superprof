@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# Usage: bash infra/android-debug.sh --check | https://hote-de-test
+# Usage: bash infra/android-debug.sh [--check] https://hote-de-test | --check
 set -euo pipefail
 cd "$(dirname "$0")/../apps/flutter"
-if [[ $# != 1 ]]; then
+if [[ $# != 1 && ! ( $# == 2 && ${1:-} == --check ) ]]; then
     echo "Indiquer --check ou l’origine HTTPS de l’API de développement." >&2
     exit 2
 fi
-python3 - "$1" <<'PY'
+python3 - "$@" <<'PY'
 import plistlib
+import re
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from urllib.parse import urlsplit
 
 def check(condition, message):
     if not condition:
@@ -47,13 +47,13 @@ check(not any(k.startswith("NSLocationAlways") for k in info)
 check(not info.get("NSAppTransportSecurity", {}).get("NSAllowsArbitraryLoads"),
       "Exception globale ATS détectée")
 print("Manifestes Android et Info.plist conformes aux contrôles de source du pilote.")
-if sys.argv[1] != "--check":
-    url = urlsplit(sys.argv[1])
-    check(url.scheme == "https" and url.hostname and not url.path and not url.query
-          and not url.fragment and url.username is None and url.password is None
-          and url.geturl() == sys.argv[1] and not any(c.isspace() for c in sys.argv[1]),
-          "Utiliser une origine HTTPS sans identifiants, barre finale ni chemin.")
-    check(url.port != 0, "Port HTTPS invalide")
+args = sys.argv[2:] if sys.argv[1] == "--check" else sys.argv[1:]
+if args:
+    label = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+    match = re.fullmatch(
+        rf"https://({label}(?:\.{label})*)(?::([1-9][0-9]{{0,4}}))?", args[0])
+    check(match and len(match[1]) <= 253 and int(match[2] or 443) <= 65535,
+          "Utiliser une origine HTTPS avec hôte DNS en minuscules, sans chemin ni identifiants.")
 PY
 if [[ "$1" == "--check" ]]; then exit 0; fi
 

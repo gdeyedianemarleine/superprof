@@ -1,5 +1,9 @@
 part of '../../main.dart';
 
+String phoneCodeHint(String? sample) => sample == null || sample.isEmpty
+    ? 'Saisissez le code reçu par SMS.'
+    : 'Code simulé · $sample';
+
 extension PhoneRecovery on AppState {
   Future<void> recoverPhone() async {
     if (me?['fixture'] == true) {
@@ -19,9 +23,7 @@ extension PhoneRecovery on AppState {
     if (!mounted || generation != current) return;
     if (outcome == 'expired') throw SessionExpired();
     if (outcome == 'confirmed')
-      say(
-        'Numéro modifié. Les autres sessions ont été fermées. Notification à l’ancien numéro simulée.',
-      );
+      say('Numéro modifié. Les autres sessions ont été fermées.');
   }
 }
 
@@ -94,19 +96,20 @@ class _PhoneChangeFormState extends State<PhoneChangeForm> {
 
   Widget codeField(
     String title,
-    String sample,
+    String? sample,
     TextEditingController controller,
   ) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       bold(title),
       gap,
-      txt('Code simulé · $sample', 14, green),
+      txt(phoneCodeHint(sample), 14, green),
       gap,
       TextFormField(
         key: ValueKey(title),
         enabled: !busy,
         controller: controller,
+        obscureText: true,
         keyboardType: TextInputType.number,
         enableSuggestions: false,
         autocorrect: false,
@@ -131,7 +134,11 @@ class _PhoneChangeFormState extends State<PhoneChangeForm> {
         children: [
           panel(
             txt(
-              'Simulation locale. Utilisez uniquement des numéros fictifs. Aucun SMS réel ne sera envoyé.',
+              step == null
+                  ? 'En simulation locale, utilisez des numéros fictifs. En mode SMS, gardez les deux téléphones à portée de main.'
+                  : step['oldCode'] != null
+                  ? 'Simulation locale. Aucun SMS réel envoyé.'
+                  : 'Vérifiez les SMS de chaque numéro. Ne partagez pas ces codes.',
               14,
               green,
             ),
@@ -158,7 +165,7 @@ class _PhoneChangeFormState extends State<PhoneChangeForm> {
             ),
             space,
             txt(
-              'Vous devez avoir accès aux deux numéros. Les autres sessions seront fermées après confirmation. Une alerte à l’ancien numéro sera simulée.',
+              'Vous devez avoir accès aux deux numéros. Les autres sessions seront fermées après confirmation.',
               14,
               muted,
             ),

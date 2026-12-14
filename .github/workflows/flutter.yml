@@ -1,0 +1,96 @@
+name: Flutter
+on:
+  push:
+    branches: [main]
+    paths: ['apps/flutter/**', 'services/api/core/education_civ.json', 'infra/android-debug.sh', 'infra/flutter-sdk.sh', '.github/workflows/flutter.yml']
+  pull_request:
+    paths: ['apps/flutter/**', 'services/api/core/education_civ.json', 'infra/android-debug.sh', 'infra/flutter-sdk.sh', '.github/workflows/flutter.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flutter-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.35.7'
+  FLUTTER_REVISION: adc901062556672b4138e18a4dc62a4be8f4b3c2
+  FLUTTER_SUPPRESS_ANALYTICS: 'true'
+  MOBILE_API: ${{ vars.MINPROF_API_URL || 'https://minprof.invalid' }}
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - run: bash infra/android-debug.sh --check "$MOBILE_API"
+      - run: bash infra/flutter-sdk.sh
+      - working-directory: apps/flutter
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter analyze --no-pub
+          flutter test --no-pub --reporter expanded
+
+  build:
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: web
+            os: ubuntu-24.04
+            file: apps/flutter/build/web/
+          - target: android
+            os: ubuntu-24.04
+            file: apps/flutter/build/app/outputs/flutter-apk/app-debug.apk
+          - target: ios
+            os: macos-15
+            file: apps/flutter/build/ios/Runner-unsigned.zip
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - run: bash infra/flutter-sdk.sh
+      - if: matrix.target == 'web'
+        working-directory: apps/flutter
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter build web --release --no-pub --no-web-resources-cdn --no-wasm-dry-run --pwa-strategy=none
+          test -s build/web/index.html
+          test -s build/web/main.dart.js
+      - if: matrix.target == 'android'
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            'platforms;android-36' 'build-tools;35.0.0' 'ndk;27.0.12077973' </dev/null
+          bash infra/android-debug.sh "$MOBILE_API"
+      - if: matrix.target == 'ios'
+        run: bash infra/android-debug.sh --check "$MOBILE_API"
+      - if: matrix.target == 'ios'
+        working-directory: apps/flutter
+        env:
+          DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+          COCOAPODS_DISABLE_STATS: 'true'
+        run: |
+          xcodebuild -version
+          pod --version
+          flutter pub get --enforce-lockfile
+          flutter build ios --release --no-codesign --no-pub --dart-define="API=$MOBILE_API"
+          test -s build/ios/iphoneos/Runner.app/Runner
+          ditto -c -k --keepParent build/ios/iphoneos/Runner.app build/ios/Runner-unsigned.zip
+          unzip -tq build/ios/Runner-unsigned.zip
+      - run: git diff --exit-code HEAD -- apps/flutter/pubspec.lock
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: minprof-${{ matrix.target }}-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ matrix.file }}
+          if-no-files-found: error
+          retention-days: 7

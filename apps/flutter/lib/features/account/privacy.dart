@@ -100,7 +100,7 @@ extension PrivacyPanel on AppState {
       'Confirmer la demande',
       {'code': 'Code à six chiffres'},
       note:
-          'Demande de type $action. Code local simulé · ${verification['localCode']}. Valable 5 minutes.',
+          'Demande de type $action. ${phoneCodeHint(verification['localCode'])} Valable 5 minutes.',
       action: 'Transmettre à l’assistance',
     );
     if (data == null) return;

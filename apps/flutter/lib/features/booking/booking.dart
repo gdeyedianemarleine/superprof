@@ -46,7 +46,11 @@ extension BookingView on AppState {
       if (!parent && s == 'En cours') 'report',
       if (parent && s == 'À valider') 'finish',
       if (s == 'Terminée') ...[
-        if (!pendingAbsence && parent && b['payment'] == '') 'paid',
+        if (!pendingAbsence &&
+            parent &&
+            b['payment'] == '' &&
+            ['', 'error', 'cancelled'].contains(b['checkout'] ?? ''))
+          'paid',
         if (!pendingAbsence && !parent && b['payment'] == 'Déclaré payé')
           'received',
         if (parent && b['rating'] == null) 'review',
@@ -353,7 +357,12 @@ extension BookingView on AppState {
               ),
             ],
             if ((b['payment'] ?? '') != '')
-              txt("${b['payment']} · Paiement direct, sans preuve bancaire"),
+              txt(
+                b['payment'] == 'Confirmé par Jèko'
+                    ? 'Paiement confirmé par Jèko'
+                    : "${b['payment']} · Paiement direct, sans preuve bancaire",
+              ),
+            checkoutPanel(b),
             if (objective.isNotEmpty) ...[
               space,
               bold('Objectif du cours', 15, green),

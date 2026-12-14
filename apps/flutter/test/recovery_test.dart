@@ -5,15 +5,19 @@ import 'package:minprof/network.dart';
 
 class RecoveryApi extends Api {
   final List<Data> calls = [];
-  bool fail = false;
+  bool fail = false, sms = false;
   @override
   Future<dynamic> call(String route, [Data? body, String? method]) async {
     calls.add({'route': route, ...?body});
     if (route == 'me/phone/challenge')
       return {
         'id': 'c1',
-        'oldCode': '123456',
-        'newCode': '987654',
+        if (sms)
+          'delivery': 'sms'
+        else ...{
+          'oldCode': '123456',
+          'newCode': '987654',
+        },
         'expires': '2026-12-14T12:00:00Z',
       };
     if (fail) throw 'Code non valide';
@@ -57,6 +61,22 @@ Future<void> press(WidgetTester t, String title) async {
 }
 
 void main() {
+  testWidgets('Changement par SMS sans code local dans la réponse', (t) async {
+    final api = RecoveryApi()..sms = true;
+    await start(t, api);
+    await t.enterText(find.byType(TextFormField), '0700000000');
+    await press(t, 'Demander les deux codes');
+    expect(find.text('Saisissez le code reçu par SMS.'), findsNWidgets(2));
+    expect(find.textContaining('simulé'), findsNothing);
+    expect(find.textContaining('null'), findsNothing);
+    await t.enterText(find.byType(TextFormField).first, '012345');
+    await t.enterText(find.byType(TextFormField).last, '012346');
+    await press(t, 'Confirmer le changement');
+    expect(api.calls.last['oldCode'], '012345');
+    expect(api.calls.last['newCode'], '012346');
+    expect(find.byType(PhoneChangeForm), findsNothing);
+  });
+
   testWidgets(
     'Validation du numéro local et contrôle des deux codes sur petit écran',
     (t) async {

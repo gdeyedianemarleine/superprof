@@ -1,5 +1,9 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:minprof/features/account/education.dart';
 import 'package:minprof/features/account/operations.dart';
 import 'package:minprof/network.dart';
 
@@ -52,6 +56,48 @@ class _EducationApi extends Api {
 }
 
 void main() {
+  for (final width in [360.0, 1200.0]) {
+    testWidgets('Série CIV de scolarisation au secondaire à ${width}px', (
+      t,
+    ) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = Size(width, 800);
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetDevicePixelRatio);
+      final snapshot =
+          jsonDecode(
+                File(
+                  '../../services/api/core/education_civ.json',
+                ).readAsStringSync(),
+              )
+              as Data;
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: EducationView(snapshot: snapshot),
+            ),
+          ),
+        ),
+      );
+      final label = find.text('Taux brut de scolarisation au secondaire');
+      await t.ensureVisible(label);
+      await t.pumpAndSettle();
+      await t.tap(label);
+      await t.pumpAndSettle();
+      expect(find.text('SE.SEC.ENRR'), findsOneWidget);
+      expect(find.text('65,3 %'), findsNWidgets(2));
+      expect(find.textContaining('tous âges confondus'), findsOneWidget);
+      expect(
+        find.text(
+          'https://data.worldbank.org/indicator/SE.SEC.ENRR?locations=CI',
+        ),
+        findsOneWidget,
+      );
+      expect(t.takeException(), isNull);
+    });
+  }
+
   Future<_EducationApi> open(
     WidgetTester t, {
     double width = 360,

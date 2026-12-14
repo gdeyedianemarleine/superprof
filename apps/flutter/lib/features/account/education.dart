@@ -191,7 +191,9 @@ class _EducationViewState extends State<EducationView> {
               bold('Comment lire ces données ?', 17),
               gap,
               txt(
-                'Les taux bruts peuvent dépasser 100 %. L’achèvement d’un cycle ne mesure pas la réussite à un examen.',
+                chosen?['code'] == 'SE.SEC.ENRR'
+                    ? 'Le taux brut compare les inscriptions au secondaire, tous âges confondus, à la population d’âge scolaire correspondant. Il peut dépasser 100 %.'
+                    : 'Les taux bruts peuvent dépasser 100 %. L’achèvement d’un cycle ne mesure pas la réussite à un examen.',
                 14,
               ),
               gap,
