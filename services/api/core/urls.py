@@ -1,4 +1,4 @@
-import base64, re, uuid
+import base64, uuid
 from django.urls import path
 from django.core.exceptions import ValidationError
 from django.db import transaction, IntegrityError
@@ -6,13 +6,23 @@ from django.http import JsonResponse
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from .lessons import *
-from . import pedagogy, privacy, recovery, operations, public_places, moderation
+from . import (
+    pedagogy,
+    privacy,
+    recovery,
+    operations,
+    public_places,
+    moderation,
+    slots,
+    schedule,
+)
 
 routes = {
     **privacy.ROUTES,
     **recovery.ROUTES,
     **operations.ROUTES,
     **moderation.ROUTES,
+    **slots.ROUTES,
     "admin/education": "GET",
     "auth/challenges": "POST",
     "auth/verify": "POST",
@@ -98,6 +108,8 @@ def dispatch(r, p, id, s, d):
         from .education_data import overview
 
         return overview()
+    if p in slots.ROUTES:
+        return slots.handle(r, p, id, s, d)
     if p in moderation.ROUTES:
         return moderation.handle(r, p, id, s, d)
     if p in operations.ROUTES:
@@ -121,6 +133,7 @@ def dispatch(r, p, id, s, d):
             bio=a.bio,
             language=a.language,
             calendar=a.calendar,
+            calendar_version=a.calendar_version,
             fixture=a.fixture,
             subjects=list(
                 Subject.objects.filter(active=True).values_list("title", flat=True)
@@ -147,6 +160,7 @@ def dispatch(r, p, id, s, d):
                 )
             )
         require(d["purpose"] in ["gps", "marketing"] and type(d["granted"]) is bool)
+        a = one(Account.objects.select_for_update(), pk=a.pk, active=True)
         Consent.objects.create(owner=a, purpose=d["purpose"], granted=d["granted"])
         if not d["granted"] and d["purpose"] == "gps":
             Presence.objects.filter(tutor=a).delete()
@@ -245,7 +259,17 @@ def dispatch(r, p, id, s, d):
         )
         a.reason = "En vérification"
         a.version += 1
-        a.save()
+        a.save(
+            update_fields=[
+                "name",
+                "bio",
+                "language",
+                "approved",
+                "reviewer",
+                "reason",
+                "version",
+            ]
+        )
         Presence.objects.filter(tutor=a).delete()
         return {}
     if p == "documents":
@@ -394,19 +418,9 @@ def dispatch(r, p, id, s, d):
         o.save()
         return {"id": o.pk}
     if p == "me/calendar":
-        cal = d["calendar"]
-        require(
-            isinstance(cal, dict)
-            and all(
-                re.fullmatch(r"[0-6]|\d{4}-\d\d-\d\d", k)
-                and all(0 <= x < y <= 1440 for x, y in v)
-                for k, v in cal.items()
-            )
-        )
-        a.calendar = cal
-        a.save(update_fields=["calendar"])
-        return {}
+        return schedule.update_schedule(a, d)
     if p == "me/presence":
+        a = one(Account.objects.select_for_update(), pk=a.pk, active=True)
         require(
             a.approved
             and a.consent_set.filter(purpose="gps")

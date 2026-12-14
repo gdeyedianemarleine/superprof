@@ -131,7 +131,13 @@ class Supervision(TransactionTestCase):
     def test_utc_and_revalidation(self):
         day = self.start.date().isoformat()
         self.request(
-            self.t, "me/calendar", dict(calendar={day: [[600, 690]]}), method="PUT"
+            self.t,
+            "me/calendar",
+            dict(
+                version=self.request(self.t, "me")["calendar_version"],
+                calendar={day: [[600, 690]]},
+            ),
+            method="PUT",
         )
         local = self.start.astimezone(timezone(timedelta(hours=3)))
         lookup = self.request(
@@ -140,7 +146,15 @@ class Supervision(TransactionTestCase):
         self.assertEqual(len(lookup["items"]), 1)
         self.reserve(planned=True)
         self.act(self.t, "accept", 422, arrivalConfirmed="false")
-        self.request(self.t, "me/calendar", dict(calendar={day: []}), method="PUT")
+        self.request(
+            self.t,
+            "me/calendar",
+            dict(
+                version=self.request(self.t, "me")["calendar_version"],
+                calendar={day: []},
+            ),
+            method="PUT",
+        )
         self.act(self.t, "accept", 409, arrivalConfirmed=True)
         self.assertFalse(Allocation.objects.exclude(reserved=None).exists())
 

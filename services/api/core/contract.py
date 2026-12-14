@@ -181,6 +181,31 @@ def schemas():
     return {
         "ReviewReason": obj(dict(reason=REVIEW_TEXT, version=VERSION)),
         "ReviewDecision": obj(dict(decision=REVIEW_TEXT, hide=BOOL, version=VERSION)),
+        "CalendarChange": obj(
+            dict(
+                version=VERSION,
+                calendar={
+                    "type": "object",
+                    "maxProperties": 373,
+                    "description": "Jours 0 (lundi) à 6 (dimanche), ou dates AAAA-MM-JJ prioritaires. Une liste vide ferme la journée. Intervalles en minutes, heure d’Abidjan.",
+                    "additionalProperties": dict(
+                        many(
+                            dict(
+                                many(
+                                    {"type": "integer", "minimum": 0, "maximum": 1440}
+                                ),
+                                minItems=2,
+                                maxItems=2,
+                            )
+                        ),
+                        maxItems=24,
+                    ),
+                },
+            )
+        ),
+        "ConsentChoice": obj(
+            dict(purpose=dict(TEXT, enum=["gps", "marketing"]), granted=BOOL)
+        ),
         "PhoneTarget": obj(dict(phone=TEXT)),
         "PhoneProof": obj(dict(id=UUID, oldCode=CODE, newCode=CODE)),
         "Subject": obj(dict(id=UUID, title=TEXT, active=BOOL, version=VERSION)),
@@ -259,6 +284,34 @@ def schemas():
 
 
 OPERATIONS = {
+    ("me/calendar", "put"): (
+        "Remplacer son agenda avec la version calendar_version de GET me",
+        "CalendarChange",
+        obj(dict(version=VERSION)),
+    ),
+    ("consents", "post"): (
+        "Enregistrer une décision pour une seule finalité",
+        "ConsentChoice",
+        obj({}),
+    ),
+    ("consents", "get"): (
+        "Relire les choix du compte",
+        None,
+        many(obj(dict(created=STAMP, purpose=TEXT, version=VERSION, granted=BOOL))),
+    ),
+    ("searches/{id}/slots", "get"): (
+        "Proposer des créneaux sur sept jours pour une offre visible",
+        None,
+        obj(
+            dict(
+                offer=UUID,
+                timezone=TEXT,
+                duration={"type": "integer"},
+                total={"type": "integer"},
+                slots=dict(many(STAMP), maxItems=21),
+            )
+        ),
+    ),
     ("reviews/{id}/report", "post"): (
         "Signaler l’avis de la séance comme répétiteur",
         "ReviewReason",
@@ -443,6 +496,10 @@ def enrich(schema: dict) -> dict:
                     "schema": dict(TEXT, enum=["1"]),
                 }
             )
+            if route == "searches/{id}/slots":
+                op["parameters"].append(
+                    {"in": "query", "name": "offer", "required": True, "schema": UUID}
+                )
             if route == "admin/audit":
                 for key, kind in (
                     ("date", dict(TEXT, format="date")),

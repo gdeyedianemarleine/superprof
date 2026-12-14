@@ -334,7 +334,10 @@ class Pilot(TransactionTestCase):
         api(
             c,
             "me/calendar",
-            dict(calendar={str(i): [[0, 1440]] for i in range(7)}),
+            dict(
+                version=api(c, "me")["calendar_version"],
+                calendar={str(i): [[0, 1440]] for i in range(7)},
+            ),
             method="put",
         )
         api(

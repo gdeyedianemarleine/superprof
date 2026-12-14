@@ -32,6 +32,7 @@ class Account(Entity):
     reviewer = ref("self", null=True)
     reason = txt()
     calendar = m.JSONField(default=dict)
+    calendar_version = m.PositiveIntegerField(default=1)
     fixture = m.BooleanField(default=False)
 
 

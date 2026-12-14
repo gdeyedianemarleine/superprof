@@ -40,11 +40,12 @@ def tick(first):
         p.end = t + mins(60)
         p.expires = t + sec(90)
         p.save()
-        if i == 6:
+        if i == 6 and u.calendar.get(t.date().isoformat()) != []:
             cal = u.calendar
             cal[t.date().isoformat()] = []
             u.calendar = cal
-            u.save()
+            u.calendar_version += 1
+            u.save(update_fields=["calendar", "calendar_version"])
 
 
 class Command(BaseCommand):
