@@ -4,6 +4,12 @@ Version de développement locale en français. Les données d’exemple, les com
 
 ![Recherche à Cocody](docs/explorer.png)
 
+## Suivi du pilote
+
+[Guide de démonstration](docs/guides.md) · [Contrôles indépendants par module](docs/supervision.md) · [Recette fonctionnelle](docs/recette.md) · [Reprise technique](docs/reprise.md)
+
+Le parent peut préciser un objectif avant le devis, consulter le bilan et choisir un rappel à sept jours. Une famille peut aussi chercher sans GPS, filtrer son historique, révoquer une session et signaler un problème à l’assistance.
+
 ## Démarrage rapide
 
 Depuis un clone GitHub, installer Flutter 3.35.7 et compiler le client Web avant de lancer Docker. L’archive ZIP de livraison contient déjà cette compilation.
@@ -65,6 +71,8 @@ cd ../..
 .venv/bin/python tests/integration_web.py
 .venv/bin/python tests/web.py
 ```
+
+Le test ci-dessus s’arrête au devis. Pour vérifier aussi l’envoi, préparer une instance locale isolée avec les migrations, les données de démonstration et le simulateur actifs. Ajouter `--dart-define=BOOK_TEST=true` à la compilation du test et exécuter `MINPROF_TEST_ORIGIN=http://127.0.0.1:3102 .venv/bin/python tests/integration_web.py` en adaptant le port à cette instance. Ce parcours crée une demande fictive et vérifie sa présence dans Mes séances.
 
 Sous Windows, les commandes équivalentes de préparation Python sont `py -3.12 -m venv .venv` et `.venv\Scripts\python.exe -m pip install -r services/api/requirements.txt`. Le contrôle Chromium fourni cible Linux. Les tests API via Compose fonctionnent sans Python installé sur Windows.
 

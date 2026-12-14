@@ -1,12 +1,12 @@
 # Recette MINPROF
 
-Périmètre local, décembre 2026. « Testé » désigne le comportement couvert, sans homologation de production. « Partiel » précise les écarts. Les noms de tests désignent les méthodes de services/api/core/tests.py sans le préfixe test_. Les routes sont relatives à /api/v1. Les modules serveur se trouvent dans services/api/core et les vues dans apps/flutter/lib/features.
+Périmètre local, décembre 2026. « Testé » désigne le comportement couvert, sans homologation de production. « Partiel » précise les écarts. Voir aussi [la supervision par module](supervision.md). Les noms de tests désignent les méthodes des fichiers tests.py et test_*.py de services/api/core sans le préfixe test_. Les routes sont relatives à /api/v1. Les modules serveur se trouvent dans services/api/core et les vues dans apps/flutter/lib/features.
 
 ## Exécutions
 
-- 15 tests Django sur PostgreSQL/PostGIS et Redis, tous réussis. Vérification de la concurrence par deux connexions et du flux par deux sessions sur le consommateur ASGI.
-- 8 tests Flutter réussis. Les tests responsive_test.dart utilisent une API injectée et une police de test. Largeurs 360 avec texte doublé, 390, 768, 1024, 1440 et 844 en paysage. widget_test.dart contrôle l’ordre des paquets et le format XOF.
-- flutter analyze sans anomalie. dart format et Black exécutés. flutter build web réussi. Intégration app_test.dart avec Chromium et serveur de développement réussie jusqu’à la fiche et l’entrée du devis. Captures tests/web.py en six dimensions.
+- 48 tests Django, dont 11 de supervision indépendante, sur PostgreSQL/PostGIS et Redis, tous réussis. Vérification de la concurrence par deux connexions et du flux par deux sessions sur le consommateur ASGI.
+- 22 tests Flutter réussis. Les tests responsive_test.dart utilisent une API injectée et une police de test. Largeurs 360 avec texte doublé, 390, 768, 1024, 1440 et 844 en paysage. widget_test.dart contrôle l’ordre des paquets et le format XOF.
+- flutter analyze sans anomalie. dart format et Black exécutés. flutter build web réussi. Intégration app_test.dart avec Chromium et serveur de développement réussie sur une base isolée jusqu’à la [demande en attente](demande.png), objectif saisi au clavier, total de 5 000 F CFA et relecture après enregistrement. Captures tests/web.py en six dimensions.
 - Non exécutés sur cette machine Linux, compilation Android faute de SDK et iOS faute de macOS/Xcode. Lecteur d’écran, vérification clavier complète, tests physiques GPS, charge simultanée pendant 30 minutes et revue juridique non exécutés.
 
 ## Fonctions du pilote
@@ -17,9 +17,9 @@ Périmètre local, décembre 2026. « Testé » désigne le comportement couvert
 | F02 | Testé local | urls.py, auth/challenges et verify, otp. SMS simulé |
 | F03 | Non exécuté | Récupération renforcée et changement du numéro à réaliser |
 | F04 | Partiel | consents, account.dart, gps. Accords et retraits datés, texte juridique à versionner |
-| F05 | Partiel | household/learners, explorer.dart, private. Historique filtré à compléter |
+| F05 | Partiel | household/learners, explorer.dart, private. Historique filtrable dans Séances |
 | F06 | Partiel | addresses, lessons.py, R06_R08_R10. Favori archivé et copie distincte, commune unique |
-| F07 | Partiel | addresses, account.dart. Centre de quartier et saisie manuelle, épingle mobile à ajouter |
+| F07 | Partiel | addresses, account.dart. Quartier sans GPS, repères fictifs contrôlés, GPS ou saisie manuelle, épingle mobile à ajouter |
 | F08 | Partiel | tutors/applications, application. Sauvegarde serveur, reprise hors réseau absente |
 | F09 | Partiel | documents, private et application. PDF chiffré, analyse et conservation à définir |
 | F10 | Partiel | geo.py, explorer.dart, app_test.dart. Profil de l’offre sélectionnée |
@@ -29,33 +29,33 @@ Périmètre local, décembre 2026. « Testé » désigne le comportement couvert
 | F14 | Partiel | me/presence, account.dart, gps. Capteur physique non testé |
 | F15 | Testé local | searches, explorer.dart, Cocody_R01_R02_R05_R07_R20. Domicile choisi, aucun GPS enfant |
 | F16 | Partiel | searches, geo.py. Combinaison absente affichée en résultat vide |
-| F17 | Partiel | searches, explorer.dart, R03_R04 et R07. Langue non testée |
+| F17 | Partiel | searches, explorer.dart, R03_R04 et R07. Budget total et durée explicite, langue non testée |
 | F18 | Partiel | map.dart. Schéma illustratif et liste, sélection de zone agrégée à réaliser |
 | F19 | Testé local | geo.py, explorer.dart, Cocody_R01_R02_R05_R07_R20, R18 |
-| F20 | Partiel | asgi.py, feed.dart, stream et widget_test.dart. Annonce vocale non testée |
+| F20 | Partiel | asgi.py, feed.dart, stream et widget_test.dart. Reconnexion et repli HTTP testés dans feed_test.dart. Annonce vocale non testée |
 | F21 | Implémenté | explorer.dart, R07 teste le retour vide. Action de reprise non testée |
 | F22 | Partiel | explorer.dart, app_test.dart. Agenda complet et retour navigateur à compléter |
-| F23 | Testé local | quotes, geo.py, lessons.py, R11_R12. Prix immuable, revérification, expiration |
+| F23 | Testé local | quotes, geo.py, lessons.py, R11_R12. Prix immuable, enfant lié au devis, objectif privé avant confirmation, expiration |
 | F24 | Testé local | bookings, Receipt, network.dart, R11_R12. Pas de file hors ligne durable |
-| F25 | Partiel | bookings/{id}/actions, tasks.py, R09. Acceptation testée, refus et échéance à étendre |
+| F25 | Partiel | bookings/{id}/actions, tasks.py, R09. Acceptation et échéance testées, étendre les contrôles de refus |
 | F26 | Partiel | actions counter et delay, counter_chat. Heure convenue, aucun calcul d’itinéraire |
 | F27 | Testé local | bookings/{id}/meeting, R06_R08_R10 et R11_R12 |
-| F28 | Partiel | messages et action block, counter_chat. Signalement au niveau du fil |
+| F28 | Partiel | messages et action block, counter_chat. Signalement depuis le fil ou la séance. Protection des autres séances entre les deux adultes dans test_supervision.py |
 | F29 | Testé local | Reminder, tasks.py, reminders. Alertes internes, aucune notification système |
 | F30 | Testé local | actions pin et start, R11_R12. Assistance de récupération à compléter |
 | F31 | Testé local | report, finish, dispute, R11_R12, counter_chat |
-| F32 | Testé local | Booking.report, booking.dart, R11_R12 |
+| F32 | Testé local | Booking.report, booking.dart, R11_R12 et test_pedagogy.py. Exercice corrigé et suivi facultatif à sept jours |
 | F33 | Testé local | paid et received, R11_R12. Contestation manuelle |
-| F34 | Partiel | GET bookings, booking.dart. Historique sans filtres détaillés |
+| F34 | Partiel | GET bookings, booking.dart. Filtres et état vide dans booking_test.dart. Vérifier les longues listes sur appareil |
 | F35 | Partiel | cancel, R06_R08_R10. Auteur, motif et annulation gratuite, chronologie à enrichir |
 | F36 | Partiel | absence, lessons.py. Délai et dossier, réponse adverse à structurer |
 | F37 | Partiel | review, R11_R12. Note unique et compteur, file de modération à ajouter |
-| F38 | Partiel | admin/tickets, counter_chat. Recours géré par agent, accès famille en lecture |
+| F38 | Partiel | admin/tickets, counter_chat. Clôture par agent attribué et libération des créneaux sans reprise de contact dans test_resolution.py |
 | F39 | Partiel | admin/applications, application. Attribution automatique et motif, contrôles détaillés à ajouter |
 | F40 | Partiel | Subject.active, geo.py. Filtrage implémenté, administration catalogue absente |
 | F41 | Partiel | Block, Message.hidden, counter_chat. Décision sur le contenu et appel à réaliser |
 | F42 | Partiel | Event, alerts. Journal transactionnel, filtres opérateur et politique de conservation à ajouter |
-| F43 | Non exécuté | Export, fermeture et contrôle d’identité à réaliser |
+| F43 | Partiel | privacy.py et privacy.dart. Sessions révocables, demande par code simulé et réponse de l’assistance. Export effectif et suppression à réaliser |
 | F44 | Partiel | infra/check.sh, feed.dart, tasks.py. Supervision externe et alertes de rupture à brancher |
 
 ## Extensions
@@ -96,10 +96,10 @@ P0 non validé. Aucune activation de P1 ou P2. Aucune route d’encaissement ou 
 | R11 | Réussi | R11_R12, code faux, succès, rejet du rejeu, isolement |
 | R12 | Réussi côté serveur | reserve dans R11_R12, même clé, même résultat, un événement et conflit si corps différent |
 | R13 | Non exécuté | Paiement intégré inactif |
-| R14 | Partiel | responsive_test.dart, flux indisponible. Coupure longue complète non exécutée |
+| R14 | Partiel | feed_test.dart, reprise et filtrage des réponses obsolètes. Coupure longue complète non exécutée |
 | R15 | Partiel | responsive_test.dart, 360 à 200 %. Lecteur d’écran et clavier non exécutés |
 | R16 | Réussi côté serveur | R16 et commande suspend, séance préservée, agent attribué |
 | R17 | Partiel | pg_dump et pg_restore, 0 présence après restauration. Rejeu de notification après restauration non testé |
 | R18 | Réussi côté serveur | R18, points identiques, ordre estimatif puis prix |
-| R19 | Partiel | R19, ancienne session et recherche invalidées. Cache matériel non contrôlé |
+| R19 | Partiel | R19, ancienne session et recherche invalidées. Révocation testée dans test_privacy.py. Cache matériel non contrôlé |
 | R20 | Partiel | Cocody et counter_chat. Réponses inspectées, aucun audit exhaustif de l’infrastructure |

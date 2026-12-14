@@ -38,7 +38,7 @@ Les comptes portent le rôle et l’agenda. Une présence par répétiteur. Un e
 
 ## Contrat de développement
 
-Routes dans [openapi.json](openapi.json), exportées depuis le même registre que le serveur. Cet inventaire ne décrit pas tous les schémas. Les exemples exécutables sont dans services/api/core/tests.py. Le préfixe est /api/v1. Envoyer X-Minprof avec la valeur 1 et Content-Type application/json. X-Mobile à 1 retourne un token pour Authorization Bearer. Les écritures de séance exigent Idempotency-Key sauf génération du code. Une commande exige la version retournée par GET bookings.
+Routes dans [openapi.json](openapi.json), exportées depuis le même registre que le serveur. Cet inventaire ne décrit pas tous les schémas. Les exemples exécutables sont dans services/api/core/tests.py. Le préfixe est /api/v1. Envoyer X-Minprof avec la valeur 1 et Content-Type application/json. X-Mobile à 1 retourne un token pour Authorization Bearer. Après identification, le client joint X-Minprof-Session avec le session_id reçu pour écarter les requêtes issues d’un onglet resté sur une autre session. Les écritures de séance exigent Idempotency-Key sauf génération du code. Une commande exige la version retournée par GET bookings.
 
 | Étape | Corps JSON ou résultat |
 |---|---|
@@ -46,13 +46,17 @@ Routes dans [openapi.json](openapi.json), exportées depuis le même registre qu
 | GET addresses et household/learners | Identifiants privés du foyer |
 | POST searches | `{"home":"UUID","subject":"Physique-chimie","grade":"3e","duration":90,"budget":5000,"radius":5000,"start":null}` |
 | WS /events | Envoyer `{"id":"UUID"}` avec cookie ou propriété token mobile. Réponse `{"type":"search.snapshot","id":"UUID","version":3,"items":[],"time":"2026-12-14T15:00:00+00:00"}` |
-| POST quotes | `{"search":"UUID","offer":"UUID"}` |
+| POST quotes | `{"search":"UUID","offer":"UUID","child":"UUID","objective":"Distinguer masse et poids"}` |
 | POST bookings | `{"quote":"UUID","child":"UUID"}` |
 | POST bookings/{id}/actions | `{"action":"accept","version":1,"arrivalConfirmed":true}` |
 | GET bookings/{id}/meeting | Enseignant affecté uniquement, séance confirmée, fenêtre H−60 à la fin prévue, lecture auditée et cache interdit |
 | POST me/presence | Consentement GPS préalable et compte validé |
 | PUT me/presence/{id} | seq, measured en ISO UTC, accuracy en mètres, lon, lat, toutes les valeurs obligatoires |
 | DELETE me/presence/{id} | Retrait du point |
+
+Le canal attend une authentification sous dix secondes et ferme après huit minutes. Son activité seule ne renouvelle pas la recherche. Le client surveille le dernier instantané, interroge le serveur en HTTP quand le canal devient silencieux et réessaie la connexion. Le délai de lecture Redis est de quinze secondes afin de laisser finir les lectures bloquantes de cinq secondes de Channels.
+
+Les modules pedagogy.py, privacy.py et resolution.py traitent respectivement le suivi pédagogique, les demandes d’exercice des droits et la clôture des signalements. Voir [la supervision](supervision.md) pour les règles de visibilité.
 
 Actions principales dans lessons.py. Les réponses incluent selon le cas code, message et request_id. 401 signifie session invalide, 403 rôle interdit, 404 objet inaccessible, 409 état ou créneau en conflit, 410 expiration, 422 saisie invalide, 429 quota. Le client du Web utilise les mêmes routes dans network.dart et les vues, sans génération automatique.
 

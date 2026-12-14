@@ -5,8 +5,14 @@
 1. Ouvrir la session de Mariam. Sélectionner explicitement Maison à Cocody, Physique-chimie, Koffi en 3e et 90 min. Le GPS du parent n’intervient pas. Utiliser Compte pour ajouter un enfant ou un lieu. Un quartier sans point confirmé sert à explorer. Avant la demande, enregistrer un lieu précis avec coordonnées et repère.
 2. Awa K. est première à moins d’un kilomètre. Jean M. suit entre un et deux kilomètres. Le troisième profil, plus proche, est indisponible dans l’agenda. Les photos ne représentent pas les titulaires fictifs. La carte est une illustration, les emplacements ne permettent pas de trouver une personne.
 3. Dans un second profil de navigateur, sélectionner Awa et toucher Me retirer. Jean passe en tête. Réactiver avec Simuler à Cocody et garder la vue au premier plan. Si le signal disparaît, utiliser Planifier pour une date future. Le moteur travaille alors sur le quartier et l’agenda.
-4. Ouvrir Voir le profil, puis Consulter le devis. Le cours revient à 4 500 F, le déplacement à 500 F et le total à 5 000 F. Envoyer la demande. Le créneau immédiat proposé commence dans 45 minutes. Suivre la réponse dans Séances. Les heures sont exprimées en heure d’Abidjan.
-5. Une fois le professeur sur place, afficher le code de six chiffres et le communiquer en présence de l’adulte responsable. Vérifier le bilan, valider ou contester. Après règlement direct, déclarer le paiement et laisser un avis. Cette déclaration n’est pas une preuve bancaire.
+4. Ouvrir Voir le profil, puis Consulter le devis. Saisir un objectif fictif comme « Distinguer masse et poids » ou le laisser à préciser. Le répétiteur le découvrira après confirmation. Le cours revient à 4 500 F, le déplacement à 500 F et le total à 5 000 F. Envoyer la demande. Le créneau immédiat proposé commence dans 45 minutes. Suivre la réponse dans Séances. Les heures sont exprimées en heure d’Abidjan.
+5. Une fois le professeur sur place, afficher le code de six chiffres et le communiquer en présence de l’adulte responsable. Vérifier le bilan, valider ou contester. Pour un exercice corrigé, choisir ou ignorer le rappel à sept jours. À cette échéance, se reconnecter et saisir une seule appréciation du résultat. Après règlement direct, déclarer le paiement et laisser un avis. Cette déclaration n’est pas une preuve bancaire.
+
+### Protection du foyer
+
+Depuis Séances ou Messages, bloquer et signaler sur une paire de comptes réservée à cet essai. Les autres cours actifs concernés passent en revue. Les messages et le rendez-vous privé deviennent indisponibles. La clôture par l’assistance libère les créneaux et laisse le blocage en place.
+
+Dans Compte, vérifier les sessions et révoquer une autre connexion. Pour demander un export ou une fermeture, utiliser le code fictif correspondant. Consulter ensuite la réponse de l’assistance. Aucun fichier de données personnelles ni effacement n’est produit par ce pilote.
 
 ### Répétiteur
 

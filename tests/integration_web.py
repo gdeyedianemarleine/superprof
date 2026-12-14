@@ -4,6 +4,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 from urllib.parse import urlparse
 
+base = os.getenv("MINPROF_TEST_ORIGIN", "http://127.0.0.1:3000")
 root = Path("/tmp/integration")
 
 
@@ -21,13 +22,24 @@ with sync_playwright() as engine:
         args=["--no-sandbox", "--enable-unsafe-swiftshader"],
     )
     page = browser.new_page(viewport={"width": 1440, "height": 940})
-    page.route("http://127.0.0.1:3000/main.dart.js*", route)
-    page.on("console", lambda e: print(e.text[:300]))
+    page.route(base + "/main.dart.js*", route)
+
+    def console(event):
+        print(event.text[:300], flush=True)
+        if event.text == "MINPROF_INPUT_READY":
+            page.keyboard.type("Distinguer masse et poids", delay=35)
+
+    page.on("console", console)
     page.on("pageerror", lambda e: print(str(e)[:300]))
-    page.goto("http://127.0.0.1:3000")
+    page.on(
+        "response",
+        lambda r: print(r.status, urlparse(r.url).path) if "/api/" in r.url else None,
+    )
+    page.goto(base)
     page.wait_for_function("typeof window.$flutterDriver === 'function'")
     page.evaluate("window.$flutterDriver(JSON.stringify({command:'request_data'}))")
-    page.wait_for_function("window.$flutterDriverResult != null")
+    page.wait_for_function("window.$flutterDriverResult != null", timeout=90000)
+    page.screenshot(path="/tmp/minprof-flow.png")
     result = json.loads(page.evaluate("window.$flutterDriverResult"))
     print(str(result)[:700])
     assert (
