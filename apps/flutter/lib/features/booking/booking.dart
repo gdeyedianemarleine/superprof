@@ -429,6 +429,37 @@ extension BookingView on AppState {
                     : "${b['payment']} · Paiement direct, sans preuve bancaire",
               ),
             checkoutPanel(b),
+            if (parent &&
+                !blocked &&
+                b["checkout"] == "success" &&
+                b["payment"] == "Confirmé par Jèko") ...[
+              gap,
+              button(
+                "Justificatif de paiement",
+                () => run(() => paymentProof(b)),
+                secondary: true,
+                icon: Icons.receipt_long_outlined,
+              ),
+            ],
+            if (!blocked) ...rescheduleControls(b),
+            if (!blocked && parent && b['can_repeat'] == true) ...[
+              gap,
+              button(
+                'Répéter chaque semaine',
+                () => run(() => weekly(b)),
+                secondary: true,
+                icon: Icons.repeat,
+              ),
+            ],
+            if (!blocked && b['state'] == 'Terminée') ...[
+              gap,
+              button(
+                'Progression scolaire',
+                () => run(() => assessment(b)),
+                secondary: true,
+                icon: Icons.trending_up,
+              ),
+            ],
             if (objective.isNotEmpty) ...[
               space,
               bold('Objectif du cours', 15, green),

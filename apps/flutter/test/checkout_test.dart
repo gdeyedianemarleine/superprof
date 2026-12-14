@@ -3,6 +3,30 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:minprof/main.dart';
 
 void main() {
+  test('Justificatif stable en XOF et sans identifiant externe', () {
+    final data = <String, dynamic>{
+      'reference': 'MP-0123456789ABCDEF0123456789ABCDEF',
+      'confirmed_at': '2026-12-01T17:32:00Z',
+      'lesson_at': '2026-12-01T15:00:00Z',
+      'method': 'wave',
+      'currency': 'XOF',
+      'amount': 5000,
+      'phone': 'never-display',
+    };
+    final text = paymentProofText(data);
+    expect(text, contains('5000 XOF'));
+    expect(text, contains('Wave'));
+    expect(text, isNot(contains('never-display')));
+    expect(text, contains('2026-12-01 17:32:00 UTC'));
+    expect(
+      () => paymentProofText({...data, 'reference': 'bad'}),
+      throwsA(isA<String>()),
+    );
+    expect(
+      () => paymentProofText({...data, 'currency': 'EUR'}),
+      throwsA(isA<String>()),
+    );
+  });
   test(
     'Seul le lien de paiement Jèko attendu peut sortir de l’application',
     () {

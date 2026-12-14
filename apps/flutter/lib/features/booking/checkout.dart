@@ -151,3 +151,72 @@ extension OnlineCheckout on AppState {
     );
   }
 }
+
+String paymentProofText(Data data) {
+  final ref = data['reference'];
+  if (ref is! String ||
+      !RegExp(r'^MP-[A-F0-9]{32}$').hasMatch(ref) ||
+      data['currency'] != 'XOF' ||
+      data['amount'] is! int ||
+      data['amount'] <= 0 ||
+      !paymentNames.containsKey(data['method'])) {
+    throw 'Justificatif invalide.';
+  }
+  String stamp(String value) => DateTime.parse(
+    value,
+  ).toUtc().toIso8601String().replaceFirst('T', ' ').split('.').first;
+  return [
+    'MINPROF · Justificatif de paiement',
+    ref,
+    '',
+    'Cours à domicile du ${stamp(data['lesson_at'])} UTC',
+    'Montant confirmé · ${data['amount']} XOF',
+    'Paiement via Jèko · ${paymentNames[data['method']]}',
+    'Confirmation serveur du ${stamp(data['confirmed_at'])} UTC',
+    '',
+    'Ce justificatif ne vaut ni facture fiscale ni preuve de reversement au répétiteur.',
+  ].join('\n');
+}
+
+extension PaymentProof on AppState {
+  Future<void> paymentProof(Data booking) async {
+    final data = await api.call("payments/${booking['id']}/receipt") as Data;
+    final text = paymentProofText(data);
+    if (!mounted) return;
+    await sheet<void>(
+      'Justificatif de paiement',
+      (ctx) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SelectableText(text),
+          space,
+          button('Télécharger le justificatif', () async {
+            try {
+              await FilePicker.platform.saveFile(
+                fileName: "${data['reference']}.txt",
+                bytes: utf8.encode(text),
+              );
+            } catch (_) {
+              if (ctx.mounted) {
+                await showDialog<void>(
+                  context: ctx,
+                  builder: (dialog) => AlertDialog(
+                    content: const Text(
+                      'Enregistrement impossible. Vous pouvez sélectionner et copier le justificatif.',
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(dialog),
+                        child: const Text('Fermer'),
+                      ),
+                    ],
+                  ),
+                );
+              }
+            }
+          }, icon: Icons.download_outlined),
+        ],
+      ),
+    );
+  }
+}
