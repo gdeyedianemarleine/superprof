@@ -20,6 +20,10 @@ Le contrat comprend maintenant 40 chemins. Pour mettre à jour une base de démo
 
 Appliquer les migrations 0005 puis 0006 avec `python manage.py migrate` dans services/api et redémarrer le serveur et les workers avec une seule instance Beat. Une base neuve et la base pilote précédemment en 0004 ont reçu les deux migrations. Le traitement périodique reprend les dossiers en quarantaine. Les [45 chemins API](openapi.json) incluent la modération et la vue nationale. L’import externe est explicite et se fait par `python manage.py refresh_education`. Consulter [les conditions d’utilisation et limites](donnees-education.md).
 
+## Cinquième itération
+
+La migration 0007 ajoute une version propre à chaque agenda, initialisée à 1. Reconstruire le client et le serveur ensemble. Les anciens clients qui écrivent sans version doivent être mis à jour. Les requêtes PUT de l’agenda utilisent maintenant `calendar_version` de GET me dans le champ `version`. La lecture des suggestions utilise la session de recherche privée. [Recette indépendante](supervision5.md) · [Préparation Android](android.md) · [Notices de consentement](consentements-v1.md).
+
 ## Prochain chantier
 
 1. Isoler l’accès de démonstration dans une distribution distincte. Remplacer le code affiché par un adaptateur SMS sous contrat. Prévoir une procédure en cas de perte de la ligne, puis ajouter un second facteur pour le personnel, rotation et renouvellement de session, CSRF standard, contrôle des pièces et politique de rétention. Désactiver le simulateur avant toute expérimentation hors environnement fictif. Ne pas lever le verrou de production durant ces travaux.

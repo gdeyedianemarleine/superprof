@@ -4,14 +4,16 @@ Périmètre local, décembre 2026. « Testé » désigne le comportement couvert
 
 ## Exécutions
 
-- 81 tests Django, dont 25 de supervision indépendante, sur PostgreSQL/PostGIS et Redis, tous réussis. Vérification de la concurrence par deux connexions et du flux par deux sessions sur le consommateur ASGI.
-- 34 tests Flutter réussis. Les tests responsive_test.dart utilisent une API injectée et une police de test. Largeurs 360 avec texte doublé, 390, 768, 1024, 1440 et 844 en paysage. widget_test.dart contrôle l’ordre des paquets et le format XOF.
+- 93 tests Django, dont 32 de supervision indépendante, sur PostgreSQL/PostGIS et Redis, tous réussis. Vérification de la concurrence par deux connexions et du flux par deux sessions sur le consommateur ASGI.
+- 44 tests Flutter réussis. Les tests responsive_test.dart utilisent une API injectée et une police de test. Largeurs 360 avec texte doublé, 390, 768, 1024, 1440 et 844 en paysage. widget_test.dart contrôle l’ordre des paquets et le format XOF.
 - flutter analyze sans anomalie. dart format et Black exécutés. flutter build web réussi. Intégration app_test.dart avec Chromium et serveur de développement réussie sur une base isolée jusqu’à la [demande en attente](demande.png), objectif saisi au clavier, total de 5 000 F CFA et relecture après enregistrement. Captures tests/web.py en six dimensions.
-- Non exécutés sur cette machine Linux, compilation Android faute de SDK et iOS faute de macOS/Xcode. Lecteur d’écran, vérification clavier complète, tests physiques GPS, charge simultanée pendant 30 minutes et revue juridique non exécutés.
+- La tentative de compilation Android est bloquée faute de SDK. La compilation iOS nécessite macOS et Xcode. Voir les [contrôles mobiles](android.md). Lecteur d’écran, vérification clavier complète, tests physiques GPS, charge simultanée pendant 30 minutes et revue juridique non exécutés.
 
 Voir [la supervision de la troisième itération](supervision3.md) et [les mesures de charge](charge.md). Le scénario de réservation Web a été vérifié à la deuxième itération.
 
 La [quatrième supervision](supervision4.md) vérifie les droits, la modération et les indicateurs. Le parcours parent dans Chromium a permis de sélectionner le [CHU de Cocody à 390 px](reperes-mobile.png). La commande refresh_education a obtenu les deux séries depuis les API de la Banque mondiale. Le test Chromium tests/admin_web.py a affiché les données CIV à 360 puis 1 440 px. Les tests test_public_places.py couvrent la géométrie, le refus de devis et les combinaisons de champs invalides. Les repères ne sont pas vérifiés sur le terrain.
+
+La [cinquième supervision](supervision5.md) couvre les choix de confidentialité, les plages datées et les suggestions privées. Deux mises à jour simultanées d’un même agenda produisent une écriture et un conflit 409. Les 44 tests Flutter comprennent quatre contrôles des suggestions et avis, trois contrôles de l’agenda et trois des consentements. Après correction d’une alerte de contexte Flutter, les trois tests de l’agenda ont été rejoués avec succès et l’analyse est sans anomalie.
 
 ## Fonctions du pilote
 
@@ -20,7 +22,7 @@ La [quatrième supervision](supervision4.md) vérifie les droits, la modération
 | F01 | Partiel | main.dart, account.dart, auth/demo et auth/role. Démo parent automatique, choix du rôle après déconnexion. R19 |
 | F02 | Testé local | urls.py, auth/challenges et verify, otp. SMS simulé |
 | F03 | Partiel | recovery.py et recovery.dart. Deux codes locaux, révocation des autres sessions et avis simulé. Perte de ligne à traiter |
-| F04 | Partiel | consents, account.dart, gps. Accords et retraits datés, texte juridique à versionner |
+| F04 | Partiel | consent.dart. Choix distincts, refus, retrait et historique. [Libellés actuels](consentements-v1.md) archivés. Revue juridique et versionnement historique à compléter |
 | F05 | Partiel | household/learners, explorer.dart, private. Historique filtrable dans Séances |
 | F06 | Partiel | addresses, lessons.py, R06_R08_R10. Favori archivé et copie distincte, commune unique |
 | F07 | Partiel | addresses, account.dart. Quartier sans GPS, trois repères publics de recherche et repères fictifs contrôlés, GPS ou saisie manuelle, épingle mobile à ajouter |
@@ -29,7 +31,7 @@ La [quatrième supervision](supervision4.md) vérifie les droits, la modération
 | F10 | Partiel | geo.py, explorer.dart, app_test.dart. Profil de l’offre sélectionnée |
 | F11 | Testé local | me/offers, models.py, application et Cocody_R01_R02_R05_R07_R20 |
 | F12 | Partiel | me/offers, rayon et secteur, R03_R04. Prévisualisation à ajouter |
-| F13 | Partiel | me/calendar, geo.py, application. Plages et exceptions, édition visuelle limitée |
+| F13 | Testé local | schedule.dart et schedule.py. Semaine, pauses, fermeture, exception datée, suppression et conflits entre appareils |
 | F14 | Partiel | me/presence, account.dart, gps. Capteur physique non testé |
 | F15 | Testé local | searches, explorer.dart, Cocody_R01_R02_R05_R07_R20. Domicile choisi, aucun GPS enfant |
 | F16 | Partiel | searches, geo.py. Combinaison absente affichée en résultat vide |
@@ -38,7 +40,7 @@ La [quatrième supervision](supervision4.md) vérifie les droits, la modération
 | F19 | Testé local | geo.py, explorer.dart, Cocody_R01_R02_R05_R07_R20, R18 |
 | F20 | Partiel | asgi.py, feed.dart, stream et widget_test.dart. Reconnexion et repli HTTP testés dans feed_test.dart. Annonce vocale non testée |
 | F21 | Implémenté | explorer.dart, R07 teste le retour vide. Action de reprise non testée |
-| F22 | Partiel | explorer.dart, app_test.dart. Agenda complet et retour navigateur à compléter |
+| F22 | Partiel | explorer.dart et slots.py. Choix sur sept jours, planning sans GPS, nouvelle recherche et avis actualisés. Retour navigateur et zoom à vérifier |
 | F23 | Testé local | quotes, geo.py, lessons.py, R11_R12. Prix immuable, enfant lié au devis, objectif privé avant confirmation, expiration |
 | F24 | Testé local | bookings, Receipt, network.dart, R11_R12. Pas de file hors ligne durable |
 | F25 | Partiel | bookings/{id}/actions, tasks.py, R09. Acceptation et échéance testées, étendre les contrôles de refus |

@@ -77,3 +77,21 @@ Polices Manrope sous OFL dans apps/flutter/assets. Portraits d’illustration t�
 - GET `me` retourne `public_places` pour le parent. POST `addresses` accepte par exemple `{"near":"chu-cocody","area":"Cocody","label":"Près du CHU","confirmed":false}`. Le serveur résout le repère localement, contrôle la distance dans PostGIS et refuse toute combinaison avec des coordonnées ou une confirmation. Les requêtes des familles restent sur MINPROF. [Sources des repères](reperes.md).
 - POST `reviews/{id}/report` utilise l’identifiant de séance et sa version. POST `reviews/{id}/appeal` utilise l’identifiant et la version du dossier. GET `admin/reviews` et POST `admin/reviews/{id}` sont réservés à l’assistance affectée. Les versions périmées entraînent un refus 409. Le journal administratif ne reproduit aucun commentaire ni motif.
 - GET `admin/education` requiert le rôle admin. La lecture utilise Redis ou le fichier embarqué. La commande explicite `refresh_education` télécharge les deux archives publiques HTTPS et remplace le cache après validation des deux séries. Aucune donnée d’utilisateur ne figure dans les requêtes. [Données et conditions](donnees-education.md).
+
+## Agenda et disponibilité
+
+`GET /api/v1/me` expose l’agenda du titulaire et `calendar_version`. Le répétiteur transmet cette version à chaque remplacement intégral de son agenda. Une version absente ou invalide entraîne une réponse 422. Une mise à jour concurrente entraîne une réponse 409. Le compte est verrouillé durant le contrôle et la mise à jour. L’absence de changement laisse la version inchangée. Le compteur est indépendant de la version du dossier de vérification.
+
+```http
+PUT /api/v1/me/calendar
+Content-Type: application/json
+X-Minprof: 1
+
+{"version":1,"calendar":{"0":[[480,720],[840,1080]],"2027-01-04":[]}}
+```
+
+Les jours vont du lundi 0 au dimanche 6. Une clé absente de la semaine type ferme ce jour. Une clé de date remplace la semaine pour cette date. Une liste vide ferme la journée. Les plages adjacentes fusionnent, les chevauchements rejettent la modification complète. Le pilote accepte jusqu’à 24 plages par jour et 366 exceptions. Ces limites sont des choix d’implémentation.
+
+`GET /api/v1/searches/{id}/slots?offer={uuid}` est limité au propriétaire de la session de recherche. La consultation ne renouvelle pas la recherche. L’offre doit toujours apparaître dans les résultats autorisés. Le serveur prend en compte les réservations et les marges de trajet, sans transmettre l’agenda ni la géolocalisation. Les suggestions ne tiennent pas lieu de réservation pour l’enfant.
+
+Le pilote essaie des départs au quart d’heure, au moins 45 minutes après la consultation. Pour chaque date, il cherche au plus trois départs proches de 9 h, 14 h et 17 h, sans exclure les autres plages de la journée. Les horaires ne sont donc pas exhaustifs. La recherche manuelle reste disponible. Le quota est de 60 consultations par parent sur dix minutes. La réponse contient `offer`, `timezone`, `duration`, `total` en XOF et `slots` en UTC. Les contrôles habituels sont rejoués lors de la nouvelle recherche, du devis et de la demande.

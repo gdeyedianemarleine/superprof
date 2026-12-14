@@ -4,6 +4,14 @@ Version de développement locale en français. Les données d’exemple, les com
 
 ![Recherche à Cocody](docs/explorer.png)
 
+## Cinquième itération
+
+- **Awa → Dossier, offres et agenda → Semaine et exceptions** permet de préparer la semaine, les pauses et les jours exceptionnels. L’application détecte un enregistrement effectué depuis un autre appareil.
+- **Mariam → Voir le profil → Voir les créneaux** affiche [des propositions pour sept jours](docs/creneaux.png). Choisir un horaire relance la recherche sans envoyer de demande.
+- **Compte → Consentements** permet de consulter et de modifier séparément les choix de localisation et de communication.
+
+[Guide des parcours](docs/guides.md) · [Recette indépendante](docs/supervision5.md) · [Compilation Android](docs/android.md)
+
 ## Quatrième itération
 
 - **Aminata → Administration → Éducation** donne accès aux [indicateurs nationaux](docs/education-web.png) de l’ISU via l’API de la Banque mondiale. [Sur mobile](docs/education-mobile.png) · [Sources, licence et actualisation](docs/donnees-education.md).
@@ -82,6 +90,7 @@ flutter build web -t integration_test/app_test.dart --no-web-resources-cdn --no-
 cd ../..
 .venv/bin/python tests/integration_web.py
 .venv/bin/python tests/web.py
+.venv/bin/python tests/schedule_web.py
 .venv/bin/python tests/admin_web.py
 ```
 

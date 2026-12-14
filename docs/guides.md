@@ -51,3 +51,19 @@ Si l’assistance est indisponible, le contenu reste retiré. Le traitement pér
 ### Données éducatives nationales
 
 Dans la session d’Aminata, sélectionner **Administration → Éducation**. Toucher le primaire ou le premier cycle secondaire pour comparer leurs historiques successifs. Vérifier les années affichées et consulter les liens sources. La vue présente les données nationales de l’ISU via la Banque mondiale. Elle ne compare pas les familles, les élèves, les établissements ou les répétiteurs.
+
+### Modifier la semaine type
+
+Avec Awa, ouvrir **Disponibilité → Dossier, offres et agenda → Semaine et exceptions**. Sélectionner un jour, ajouter par exemple une plage de 8 h à 12 h puis une autre de 14 h à 18 h. Retirer d’abord la plage continue de démonstration si elle occupe déjà la journée. Vérifier l’aperçu, puis enregistrer. Les heures sont celles d’Abidjan. La borne de fin peut atteindre 24 h. Une plage de nuit qui traverse minuit se saisit sur deux jours.
+
+Pour déclarer une indisponibilité ponctuelle, ajouter une exception datée et fermer la journée. Supprimer l’exception rétablit le jour de la semaine type. Une modification d’agenda ne déplace aucune réservation confirmée. Si un autre appareil a enregistré entre-temps, recharger l’agenda puis saisir à nouveau les changements utiles. Le rechargement abandonne le brouillon après confirmation.
+
+### Consulter les disponibilités d’un répétiteur
+
+Avec Mariam, sélectionner un lieu, un élève et une durée, puis ouvrir **Voir le profil → Voir les créneaux**. Les suggestions sont calculées sur sept dates à partir d’aujourd’hui, à l’heure d’Abidjan. Les heures proposées ne constituent pas une garantie de disponibilité. Le choix relance la recherche planifiée. Si l’offre est encore compatible, la fiche du même répétiteur s’ouvre à l’horaire choisi. Sinon, consulter les autres résultats ou choisir une autre date. Aucun devis ni demande n’est créé par cette sélection. Seul **Envoyer la demande** soumet une réservation.
+
+Pour chercher au-delà des sept dates, utiliser **Planifier**. Pour consulter un enseignant dont le GPS est désactivé, commencer en mode planifié.
+
+### Vérifier ses consentements
+
+Ouvrir **Compte → Consentements**. Les boutons d’accord et de refus sont distincts pour la localisation et les communications commerciales. Déplier l’historique de chaque finalité pour vérifier le choix, la version et la date. Le retrait du GPS coupe la présence immédiate et conserve la possibilité de planifier. L’accord dans cet écran ne lance pas le capteur. En cas de coupure, utiliser **Actualiser** pour relire le choix enregistré avant de le modifier.
