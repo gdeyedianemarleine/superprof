@@ -1,0 +1,111 @@
+{
+  "country": "CIV",
+  "source": "Banque mondiale · UNESCO ISU",
+  "source_url": "https://data.worldbank.org/country/cote-divoire",
+  "retrieved_at": "2026-12-14",
+  "license": "CC BY 4.0",
+  "indicators": [
+    {
+      "code": "SE.PRM.CMPT.ZS",
+      "label": "Achèvement du primaire",
+      "unit": "%",
+      "url": "https://data.worldbank.org/indicator/SE.PRM.CMPT.ZS?locations=CI",
+      "updated_at": "2026-11-11",
+      "history": [
+        {
+          "year": 2015,
+          "value": 60.3254551191519
+        },
+        {
+          "year": 2016,
+          "value": 63.9062691491088
+        },
+        {
+          "year": 2017,
+          "value": 69.0517282328166
+        },
+        {
+          "year": 2018,
+          "value": 68.5260195484655
+        },
+        {
+          "year": 2019,
+          "value": 70.0887402010121
+        },
+        {
+          "year": 2020,
+          "value": 70.981401448419
+        },
+        {
+          "year": 2021,
+          "value": 69.1304469322063
+        },
+        {
+          "year": 2022,
+          "value": 64.6678851501234
+        },
+        {
+          "year": 2023,
+          "value": 75.870809116479
+        },
+        {
+          "year": 2024,
+          "value": 80.237080416679
+        }
+      ],
+      "year": 2024,
+      "value": 80.237080416679
+    },
+    {
+      "code": "SE.SEC.CMPT.LO.ZS",
+      "label": "Achèvement du premier cycle secondaire",
+      "unit": "%",
+      "url": "https://data.worldbank.org/indicator/SE.SEC.CMPT.LO.ZS?locations=CI",
+      "updated_at": "2026-11-11",
+      "history": [
+        {
+          "year": 2014,
+          "value": 33.08514192321
+        },
+        {
+          "year": 2015,
+          "value": 34.6712109290908
+        },
+        {
+          "year": 2016,
+          "value": 39.5554426805652
+        },
+        {
+          "year": 2017,
+          "value": 46.8573503676142
+        },
+        {
+          "year": 2018,
+          "value": 49.747982719819
+        },
+        {
+          "year": 2019,
+          "value": 52.2521162360685
+        },
+        {
+          "year": 2020,
+          "value": 56.8313370346016
+        },
+        {
+          "year": 2022,
+          "value": 56.5542394322233
+        },
+        {
+          "year": 2023,
+          "value": 76.6226961018841
+        },
+        {
+          "year": 2024,
+          "value": 70.8449603903402
+        }
+      ],
+      "year": 2024,
+      "value": 70.8449603903402
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+from .moderation import assign_pending
 from .pedagogy import LABEL as FOLLOWUP_LABEL
 from celery import Celery
 from .lessons import *
@@ -49,3 +50,5 @@ def cleanup():
                 audit(None, reminder.label, ticket, ticket.agent)
             audit(None, reminder.label, b, reminder.recipient)
         reminder.delete()
+
+    assign_pending()

@@ -1,0 +1,23 @@
+[
+  {
+    "id": "chu-cocody",
+    "label": "CHU de Cocody",
+    "lat": 5.344536,
+    "lon": -3.993994,
+    "source": "https://fr.wikipedia.org/wiki/Centre_hospitalier_universitaire_de_Cocody"
+  },
+  {
+    "id": "lycee-classique",
+    "label": "Lycée classique d’Abidjan",
+    "lat": 5.332306,
+    "lon": -4.005933,
+    "source": "https://fr.wikipedia.org/wiki/Lyc%C3%A9e_classique_d%27Abidjan"
+  },
+  {
+    "id": "hotel-ivoire",
+    "label": "Hôtel Ivoire",
+    "lat": 5.326901,
+    "lon": -4.005468,
+    "source": "https://fr.wikipedia.org/wiki/H%C3%B4tel_Ivoire"
+  }
+]

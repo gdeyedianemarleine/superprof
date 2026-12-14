@@ -6,12 +6,14 @@ from django.http import JsonResponse
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from .lessons import *
-from . import pedagogy, privacy, recovery, operations
+from . import pedagogy, privacy, recovery, operations, public_places, moderation
 
 routes = {
     **privacy.ROUTES,
     **recovery.ROUTES,
     **operations.ROUTES,
+    **moderation.ROUTES,
+    "admin/education": "GET",
     "auth/challenges": "POST",
     "auth/verify": "POST",
     "auth/demo": "POST",
@@ -91,6 +93,13 @@ def dispatch(r, p, id, s, d):
     def only(role):
         require(s.role == role, "Rôle interdit.", 403)
 
+    if p == "admin/education":
+        only("admin")
+        from .education_data import overview
+
+        return overview()
+    if p in moderation.ROUTES:
+        return moderation.handle(r, p, id, s, d)
     if p in operations.ROUTES:
         return operations.handle(r, p, id, s, d)
     if p in recovery.ROUTES:
@@ -103,6 +112,7 @@ def dispatch(r, p, id, s, d):
     if p == "me":
         return dict(
             session_id=str(s.pk),
+            public_places=public_places.options() if s.role == "parent" else [],
             name=a.name,
             role=s.role,
             roles=a.roles,
@@ -172,7 +182,9 @@ def dispatch(r, p, id, s, d):
         require(area in center)
         landmark = d.get("landmark")
         instructions = d.get("instructions", "")
-        if landmark is not None:
+        if "near" in d:
+            origin = Point(*public_places.resolve(d), srid=4326)
+        elif landmark is not None:
             # Exemple autonome. Ne jamais présenter ces repères comme des lieux géocodés.
             refs = {
                 "cocody-marche": ("Cocody", -3.99, 5.35, "Marché du quartier"),
@@ -190,6 +202,9 @@ def dispatch(r, p, id, s, d):
         elif confirmed:
             origin = point(d)
             instructions = clean(instructions)
+        else:
+            origin = Point(*center[area], srid=4326)
+        if confirmed or "near" in d:
             from django.db import connection
 
             with connection.cursor() as cursor:
@@ -201,8 +216,6 @@ def dispatch(r, p, id, s, d):
                     cursor.fetchone()[0],
                     "Point situé hors du rayon pilote de 5 km de ce quartier.",
                 )
-        else:
-            origin = Point(*center[area], srid=4326)
         return dict(
             id=Home.objects.create(
                 owner=a,
@@ -494,7 +507,9 @@ def dispatch(r, p, id, s, d):
             return [
                 summary(b, s.role)
                 for b in visible(s)
-                .select_related("quote__home", "child", "tutor", "quote__parent")
+                .select_related(
+                    "quote__home", "child", "tutor", "quote__parent", "moderation"
+                )
                 .order_by("-created")
             ]
         only("parent")

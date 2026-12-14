@@ -108,6 +108,22 @@ def action_schema():
     }
 
 
+REVIEW_CASE = obj(dict(id=UUID, state=TEXT, version=VERSION, decision=TEXT))
+REVIEW_TEXT = dict(TEXT, minLength=1, maxLength=500)
+OBSERVATION = dict(year={"type": "integer"}, value={"type": "number"})
+SERIES = obj(
+    dict(
+        **OBSERVATION,
+        code=TEXT,
+        label=TEXT,
+        unit=TEXT,
+        url=TEXT,
+        updated_at=dict(TEXT, format="date"),
+        history=many(obj(OBSERVATION))
+    )
+)
+
+
 def schemas():
     booking = obj(
         dict(
@@ -141,6 +157,8 @@ def schemas():
             payment=TEXT,
             cancel_reason=TEXT,
             rating={"type": "integer", "nullable": True, "minimum": 1, "maximum": 5},
+            review=TEXT,
+            moderation=dict(REVIEW_CASE, nullable=True),
             tickets=many(obj(dict(id=UUID, state=TEXT, decision=TEXT))),
             history=many(obj(dict(action=TEXT, created=STAMP))),
         )
@@ -161,6 +179,8 @@ def schemas():
         for k in ("hourly", "course", "travel", "total", "fee", "discount")
     }
     return {
+        "ReviewReason": obj(dict(reason=REVIEW_TEXT, version=VERSION)),
+        "ReviewDecision": obj(dict(decision=REVIEW_TEXT, hide=BOOL, version=VERSION)),
         "PhoneTarget": obj(dict(phone=TEXT)),
         "PhoneProof": obj(dict(id=UUID, oldCode=CODE, newCode=CODE)),
         "Subject": obj(dict(id=UUID, title=TEXT, active=BOOL, version=VERSION)),
@@ -239,6 +259,51 @@ def schemas():
 
 
 OPERATIONS = {
+    ("reviews/{id}/report", "post"): (
+        "Signaler l’avis de la séance comme répétiteur",
+        "ReviewReason",
+        REVIEW_CASE,
+    ),
+    ("reviews/{id}/appeal", "post"): (
+        "Demander un réexamen du dossier comme auteur",
+        "ReviewReason",
+        REVIEW_CASE,
+    ),
+    ("admin/reviews", "get"): (
+        "Lister les dossiers attribués à l’assistance",
+        None,
+        many(
+            obj(
+                dict(
+                    **REVIEW_CASE["properties"],
+                    rating={"type": "integer"},
+                    review=TEXT,
+                    reason=TEXT,
+                    appeal=TEXT
+                )
+            )
+        ),
+    ),
+    ("admin/reviews/{id}", "post"): (
+        "Décider du masquage ou du rétablissement",
+        "ReviewDecision",
+        REVIEW_CASE,
+    ),
+    ("admin/education", "get"): (
+        "Lire les indicateurs nationaux de Côte d’Ivoire comme administrateur",
+        None,
+        obj(
+            dict(
+                country=TEXT,
+                source=TEXT,
+                source_url=TEXT,
+                license=TEXT,
+                cached=BOOL,
+                retrieved_at=dict(TEXT, format="date"),
+                indicators=many(SERIES),
+            )
+        ),
+    ),
     ("me/phone/challenge", "post"): (
         "Simuler deux codes de changement de numéro",
         "PhoneTarget",

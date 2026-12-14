@@ -1,5 +1,5 @@
 from .geo import *
-from . import pedagogy
+from . import pedagogy, moderation
 
 WAIT = "En attente"
 ALT = "Contre-proposition"
@@ -96,6 +96,7 @@ def summary(b, role="teacher"):
         payment=b.payment,
         cancel_reason=b.cancel_reason if parent else "",
         rating=b.rating,
+        **moderation.review_fields(b, parent, blocked),
         tickets=list(tickets.values("id", "state", "decision")),
         history=list(
             Event.objects.filter(resource=b.pk)
@@ -320,7 +321,7 @@ def command(s, b, d):
         b.payment = "Réception confirmée"
     elif x == "review":
         allowed(parent and b.state == DONE and not b.rating)
-        require(d["rating"] in range(1, 6))
+        require(type(d["rating"]) is int and d["rating"] in range(1, 6))
         b.rating = d["rating"]
         b.review = clean(d["text"], 400)
     elif x in ["dispute", "absence"]:

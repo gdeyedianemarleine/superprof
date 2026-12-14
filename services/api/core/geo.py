@@ -183,7 +183,10 @@ def snapshot(s, *, renew=True):
     items = candidates(s.session.owner, s.home, s.filters, start, t, page_size=20)
     profiles = {item["tutor"]: item for item in items}
     reviews = (
-        Booking.objects.filter(tutor_id__in=profiles.keys(), rating__isnull=False)
+        Booking.objects.filter(
+            tutor_id__in=profiles.keys(), rating__isnull=False, state="Terminée"
+        )
+        .filter(Q(moderation__isnull=True) | Q(moderation__state="Rétabli"))
         .annotate(
             total_reviews=Window(Count("id"), partition_by=F("tutor_id")),
             review_number=Window(

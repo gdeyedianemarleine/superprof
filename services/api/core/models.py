@@ -232,3 +232,15 @@ class PrivacyRequest(Entity):
                 name="one_open_privacy_request",
             )
         ]
+
+
+class ReviewModeration(Entity):
+    booking = m.OneToOneField(Booking, related_name="moderation", on_delete=m.PROTECT)
+    agent = m.ForeignKey(
+        Account, null=True, related_name="review_cases", on_delete=m.PROTECT
+    )
+    state = m.CharField(max_length=32, default="Signalé")
+    reason = txt()
+    decision = txt()
+    appeal = txt()
+    final_decision = txt()

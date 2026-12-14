@@ -18,6 +18,9 @@ ROLES = {"admin": "Administration", "verifier": "Vérification", "support": "Ass
 # Ne jamais transmettre Event.action tel quel. Le journal contient aussi des
 # références internes, des commandes de réservation et des notifications.
 OPERATIONS = {
+    "Avis masqué": "Avis masqué",
+    "Avis rétabli": "Avis rétabli",
+    "Masquage confirmé": "Masquage confirmé",
     "Matière activée": "Matière activée",
     "Matière désactivée": "Matière désactivée",
     "Lecture pièce": "Consultation d’un justificatif",
