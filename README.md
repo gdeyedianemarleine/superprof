@@ -4,6 +4,10 @@ Version de développement locale en français. Les données d’exemple, les com
 
 ![Recherche à Cocody](docs/explorer.png)
 
+## Treizième itération
+
+Le parent suit les séances par enfant et par matière. Les tableaux de bord distinguent les demandes de remboursement, les litiges et le net versé. Le pilote de Bouaké fonctionne sur une base dédiée. Voir les [six modules, captures et limites de validation](docs/supervision13.md).
+
 ## Douzième itération
 
 - **Explorer** permet de [surveiller une recherche sans résultat](docs/v12-alerte.png) sans réserver.

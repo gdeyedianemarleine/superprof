@@ -1,5 +1,9 @@
 # Reprise du projet
 
+## Passage à la V13
+
+Actualiser les dépendances API, appliquer les migrations 0020 et 0021 et contrôler la configuration du scanner. Voir la [recette V13 et la séparation des bases par ville](supervision13.md).
+
 ## Passage à la V12
 
 Appliquer les migrations 0018 et 0019 et vérifier la tâche périodique de disponibilité. [Procédure et recette isolée](supervision12.md).

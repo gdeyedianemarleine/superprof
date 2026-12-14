@@ -1,5 +1,9 @@
 # Démonstration avec deux sessions
 
+### Suivre les séances et les reversements
+
+Dans Bilan, choisir Forfaits de suivi côté famille ou Reversements Jèko côté enseignant. Dans Compte, sélectionner English pour essayer la navigation bilingue. [Parcours et captures de la V13](supervision13.md).
+
 ### Alertes, fiches et relevés
 
 [Consulter les trois parcours de la V12](supervision12.md) avec le format des fichiers et les conditions d’accès.
