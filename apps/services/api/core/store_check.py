@@ -29,6 +29,10 @@ def inspect_store():
         _uuid(store)
     except JekoError:
         store = None
+    if not store:
+        return "missing" if not raw_store else "invalid_format"
+    if raw_store != store:
+        return "cleanup_needed"
     conn = HTTPSConnection("api.jeko.africa", timeout=10)
     try:
         conn.request("GET", "/partner_api/stores", headers=headers)
