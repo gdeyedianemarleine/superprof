@@ -23,10 +23,12 @@ def inspect_store():
         if not re.fullmatch(r"[!-~]{1,2048}", value):
             return "check_" + key
         headers["X-" + key.replace("_", "-")] = value
+    raw_store = os.getenv("JEKO_STORE_ID", "")
+    store = raw_store.strip().strip(chr(34) + chr(39)).lower()
     try:
-        store = _uuid(os.getenv("JEKO_STORE_ID"))
+        _uuid(store)
     except JekoError:
-        return "check_store_id"
+        store = None
     conn = HTTPSConnection("api.jeko.africa", timeout=10)
     try:
         conn.request("GET", "/partner_api/stores", headers=headers)
@@ -45,9 +47,11 @@ def inspect_store():
             data = data.get("stores", data.get("data", data.get("items")))
         if not isinstance(data, list):
             return "unexpected_format"
+        if not store:
+            return "authenticated_missing" if not raw_store else "authenticated_invalid_format"
         for item in data:
             if isinstance(item, dict) and item.get("id") == store:
-                return "matched"
+                return "matched" if store == raw_store else "matched_after_cleanup"
         return "absent_from_response"
     except Exception:
         return "unavailable"
