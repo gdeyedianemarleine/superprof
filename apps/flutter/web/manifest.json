@@ -1,11 +1,11 @@
 {
-    "name": "minprof",
-    "short_name": "minprof",
+    "name": "MINPROF",
+    "short_name": "MINPROF",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#00695C",
+    "theme_color": "#00695C",
+    "description": "Trouvez un répétiteur pour des cours à domicile en Côte d’Ivoire.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
