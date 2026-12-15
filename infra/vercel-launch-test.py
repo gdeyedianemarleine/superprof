@@ -5,6 +5,8 @@ import secrets
 from django.test import Client
 
 host = "superprof-apps.vercel.app"
+# The API workflow sets test mode globally. Only this subprocess tests automatic launch.
+os.environ.pop("MINPROF_ENV", None)
 os.environ.update(
     VERCEL_ENV="production",
     VERCEL_PROJECT_PRODUCTION_URL=host,
