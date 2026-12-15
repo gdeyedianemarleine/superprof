@@ -83,6 +83,30 @@ assert client.post("/api/v1/auth/demo", secure=True).status_code == 404
         )
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_neon(self):
+        env = {k: v for k, v in self.params.items() if not k.startswith("DB_")}
+        secret = secrets.token_hex(16)
+        url = f"postgresql://owner:{secret}%40@ep-test-pooler.eu.neon.tech/neondb?sslmode=require&channel_binding=require"
+        _, db, _ = configure(env | {"DATABASE_URL": url})
+        self.assertEqual(db["NAME"], "neondb")
+        self.assertEqual(db["PASSWORD"], secret + "@")
+        self.assertTrue(db["DISABLE_SERVER_SIDE_CURSORS"])
+        self.assertEqual(db["OPTIONS"]["sslmode"], "verify-full")
+        self.assertEqual(db["OPTIONS"]["sslrootcert"], "system")
+        _, direct, _ = configure(env | {"DATABASE_URL": url.replace("-pooler", "")})
+        self.assertFalse(direct["DISABLE_SERVER_SIDE_CURSORS"])
+        for bad in (
+            url + "&host=localhost",
+            url.replace("require", "disable"),
+            url.replace(".tech", ".tech.example.org"),
+            url.replace("/neondb", ":bad/neondb"),
+        ):
+            with self.assertRaises(ImproperlyConfigured) as err:
+                configure(env | {"DATABASE_URL": bad})
+            self.assertNotIn(secret, str(err.exception))
+        with self.assertRaises(ImproperlyConfigured):
+            configure(self.params | {"DATABASE_URL": url})
+
     def test_missing_rejected(self):
         for name in self.params.keys() - {"MINPROF_ENV", "MINPROF_HSTS_PRELOAD"}:
             with self.subTest(name=name), self.assertRaises(

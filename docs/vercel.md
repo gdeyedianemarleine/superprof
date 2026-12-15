@@ -8,11 +8,31 @@ Sélectionner la branche main, le répertoire apps et le profil Other. La racine
 
 Retirer MINPROF_API_URL et MINPROF_VALIDATED_HOST de Vercel. Pour les applications mobiles, MINPROF_API_URL reste une variable GitHub Actions. Ne jamais y placer de secret.
 
+## Connecter Neon sans partager de mot de passe
+
+Dans [Neon](https://console.neon.tech/), choisir le projet, vérifier la branche et la base de production, puis cliquer sur **Connect**. Choisir un rôle dédié. Copier uniquement l’URI PostgreSQL, sans la commande psql ni les guillemets. Dans [Vercel](https://vercel.com/gdeyedianemarleine-2016s-projects/superprof-apps/settings/environment-variables), créer **DATABASE_URL** en mode sensible pour **Production**. Ne jamais publier cette valeur dans Git ou dans une conversation. Supprimer les anciennes variables DB_HOST, DB_NAME, DB_USER et DB_PASSWORD si elles existent. Utiliser le mode pooler pour les requêtes Web et une URI directe sur l’hôte des migrations. Django impose la vérification du certificat et la liaison au canal TLS. Le secret doit contenir au moins 16 caractères.
+
+Dans l’éditeur SQL Neon, vérifier la base sélectionnée et les extensions avant les migrations.
+
+```sql
+SELECT current_database(), current_user;
+SELECT extname FROM pg_extension WHERE extname IN ('postgis', 'btree_gist');
+```
+
+Après vérification de la base, un rôle autorisé peut activer les extensions manquantes.
+
+```sql
+CREATE EXTENSION IF NOT EXISTS postgis;
+CREATE EXTENSION IF NOT EXISTS btree_gist;
+```
+
+DATABASE_URL seule laisse l’accueil fermé. Garder MINPROF_ENV absent de Vercel jusqu’à la configuration complète des services. Redéployer après toute modification des variables.
+
 ## Ouvrir les inscriptions
 
 1. Dans les [variables Vercel](https://vercel.com/gdeyedianemarleine-2016s-projects/superprof-apps/settings/environment-variables), cibler **Production** uniquement. Laisser les prévisualisations sans accès aux services de production. Sans configuration, Flutter présente l’accueil fermé, Django répond configuration_required et les opérations métier renvoient 503.
 2. Préparer les services du [guide de production](production.md) et reprendre les noms du [modèle](../.env.production.example). Renseigner MINPROF_ENV=production, MINPROF_TRUST_PROXY=true, MINPROF_ALLOWED_HOSTS=superprof-apps.vercel.app, DJANGO_SECRET aléatoire de 50 caractères minimum, MINPROF_CITY=abidjan. Stocker les secrets comme variables sensibles. Ne pas changer le secret après chiffrement sans plan de migration.
-3. Créer une base [PostgreSQL avec PostGIS](https://console.neon.tech/) et les extensions postgis et btree_gist. Renseigner DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD, DB_SSLMODE=verify-full et DB_SSLROOTCERT=system avec une chaîne de certification publique. Prévoir une connexion directe pour les migrations. Renseigner REDIS_URL pour un [Redis](https://redis.io/docs/latest/operate/oss_and_stack/install/) TLS dédié avec accès natif aux bases 0 et 1. Les mots de passe de ces deux services doivent compter au moins 16 caractères.
+3. Créer une base [PostgreSQL avec PostGIS](https://console.neon.tech/) et les extensions postgis et btree_gist. Utiliser DATABASE_URL pour Neon. Pour une configuration séparée, renseigner DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD, DB_SSLMODE=verify-full et DB_SSLROOTCERT=system avec une chaîne de certification publique. Prévoir une connexion directe pour les migrations. Renseigner REDIS_URL pour un [Redis](https://redis.io/docs/latest/operate/oss_and_stack/install/) TLS dédié avec accès natif aux bases 0 et 1. Les mots de passe de ces deux services doivent compter au moins 16 caractères.
 4. Configurer [SMS Gateway](https://docs.sms-gate.app/getting-started/private-server/) avec SMS_MODE=gateway, SMS_GATEWAY_URL en HTTPS finissant par /messages, SMS_GATEWAY_USER et SMS_GATEWAY_PASSWORD. Le téléphone et les SMS peuvent entraîner des frais. SMTP et Jèko restent facultatifs.
 5. Sur un hôte privé avec Docker et les mêmes secrets dans .env.production, exécuter les commandes suivantes à la racine du dépôt après sauvegarde. Conserver un seul planificateur Celery par environnement.
 

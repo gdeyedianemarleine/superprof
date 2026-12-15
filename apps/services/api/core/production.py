@@ -2,7 +2,7 @@
 
 import re
 from ipaddress import ip_address
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qsl, unquote, urlsplit
 
 from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.core.validators import validate_email
@@ -46,6 +46,53 @@ def endpoint(value, field):
         raise ImproperlyConfigured(f"URL incorrecte ({field}).") from None
 
 
+def neon_database(value):
+    """N'accepter que les options Neon attendues, sans transmettre le DSN brut."""
+    try:
+        url = urlsplit(value)
+        host = url.hostname or ""
+        port = url.port
+        query = parse_qsl(url.query, strict_parsing=True, keep_blank_values=True)
+        user, password, name = (
+            unquote(part, errors="strict")
+            for part in (url.username or "", url.password or "", url.path[1:])
+        )
+    except ValueError:
+        raise ImproperlyConfigured("DATABASE_URL incorrecte.") from None
+    params = dict(query)
+    ensure(
+        url.scheme in {"postgres", "postgresql"}
+        and public_dns(host)
+        and host.endswith(".neon.tech")
+        and port in {None, 5432}
+        and not url.fragment
+        and user
+        and name
+        and "/" not in name
+        and len(password.strip()) >= 16
+        and not any(ord(c) < 32 for c in user + password + name)
+        and len(params) == len(query)
+        and params.keys() <= {"sslmode", "channel_binding"}
+        and params.get("sslmode", "verify-full") in {"require", "verify-full"}
+        and params.get("channel_binding", "require") == "require",
+        "DATABASE_URL",
+    )
+    return dict(
+        HOST=host,
+        PORT="5432",
+        USER=user,
+        PASSWORD=password,
+        NAME=name,
+        DISABLE_SERVER_SIDE_CURSORS=host.split(".")[0].endswith("-pooler"),
+        OPTIONS=dict(
+            sslmode="verify-full",
+            sslrootcert="system",
+            channel_binding="require",
+            connect_timeout=7,
+        ),
+    )
+
+
 def configure(env):
     """Retourne les paramètres vérifiés sans jamais journaliser les valeurs."""
 
@@ -65,25 +112,34 @@ def configure(env):
         env.get("MINPROF_TRUST_PROXY", "false") in {"true", "false"},
         "MINPROF_TRUST_PROXY",
     )
-    dbhost = required("DB_HOST")
-    sslmode = env.get("DB_SSLMODE", "verify-full")
-    ensure(
-        sslmode == "verify-full" or (sslmode == "disable" and internal(dbhost)),
-        "DB_SSLMODE",
-    )
-    port = env.get("DB_PORT", "5432")
-    ensure(port.isdigit() and len(port) <= 5 and 0 < int(port) <= 65535, "DB_PORT")
-    options = {"sslmode": sslmode, "connect_timeout": 7}
-    if env.get("DB_SSLROOTCERT"):
-        options["sslrootcert"] = env["DB_SSLROOTCERT"]
-    db = dict(
-        HOST=dbhost,
-        NAME=required("DB_NAME"),
-        USER=required("DB_USER"),
-        PASSWORD=required("DB_PASSWORD", 16),
-        PORT=port,
-        OPTIONS=options,
-    )
+    if env.get("DATABASE_URL"):
+        ensure(
+            not any(
+                env.get(k) for k in ("DB_HOST", "DB_NAME", "DB_USER", "DB_PASSWORD")
+            ),
+            "DATABASE_URL / DB_*",
+        )
+        db = neon_database(env["DATABASE_URL"])
+    else:
+        dbhost = required("DB_HOST")
+        sslmode = env.get("DB_SSLMODE", "verify-full")
+        ensure(
+            sslmode == "verify-full" or (sslmode == "disable" and internal(dbhost)),
+            "DB_SSLMODE",
+        )
+        port = env.get("DB_PORT", "5432")
+        ensure(port.isdigit() and len(port) <= 5 and 0 < int(port) <= 65535, "DB_PORT")
+        options = {"sslmode": sslmode, "connect_timeout": 7}
+        if env.get("DB_SSLROOTCERT"):
+            options["sslrootcert"] = env["DB_SSLROOTCERT"]
+        db = dict(
+            HOST=dbhost,
+            NAME=required("DB_NAME"),
+            USER=required("DB_USER"),
+            PASSWORD=required("DB_PASSWORD", 16),
+            PORT=port,
+            OPTIONS=options,
+        )
     redis = required("REDIS_URL")
     url = endpoint(redis, "REDIS_URL")
     ensure(

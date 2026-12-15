@@ -10,8 +10,13 @@ export function config(env) {
     throw Error('Retirer les anciennes variables du proxy externe sur Vercel.');
   }
   if (!env.MINPROF_ENV) return false;
-  const required = ['DJANGO_SECRET','MINPROF_ALLOWED_HOSTS','DB_HOST','DB_NAME',
-    'DB_USER','DB_PASSWORD','REDIS_URL','SMS_GATEWAY_URL','SMS_GATEWAY_USER','SMS_GATEWAY_PASSWORD'];
+  const required = ['DJANGO_SECRET','MINPROF_ALLOWED_HOSTS','REDIS_URL','SMS_GATEWAY_URL','SMS_GATEWAY_USER','SMS_GATEWAY_PASSWORD'];
+  const fields = ['DB_HOST','DB_NAME','DB_USER','DB_PASSWORD'];
+  if (env.DATABASE_URL) {
+    if (fields.some(k => env[k]) || !env.DATABASE_URL.trim()) {
+      throw Error('Choisir DATABASE_URL ou les paramètres DB_*.');
+    }
+  } else required.push(...fields);
   if (env.MINPROF_ENV !== 'production' || env.SMS_MODE !== 'gateway'
       || env.MINPROF_TRUST_PROXY !== 'true' || required.some(key => !env[key]?.trim())) {
     throw Error('Configuration Django incomplète sur Vercel.');

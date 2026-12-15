@@ -20,6 +20,14 @@ test('activation uniquement après configuration et ouverture explicite', () => 
   assert.throws(()=>config({...env,MINPROF_API_URL:'https://example.org'}));
 });
 
+test('Neon remplace les quatre paramètres séparés sans les mélanger', () => {
+  const settings = {...env, DATABASE_URL:'only-for-build-test'};
+  assert.throws(() => config(settings));
+  for (const key of ['DB_NAME','DB_PASSWORD','DB_HOST','DB_USER']) delete settings[key];
+  assert.equal(config(settings),true);
+  assert.equal(config({DATABASE_URL:settings.DATABASE_URL}),false);
+});
+
 test('export Web dans un dossier isolé', () => {
   const out = join(mkdtempSync(join(tmpdir(),'minprof-export-')),'public');
   const web = mkdtempSync(join(tmpdir(),'minprof-static-'));
