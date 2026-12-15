@@ -26,3 +26,9 @@ Depuis la racine, `docker compose --profile scan up --build` démarre le dévelo
 La suite Django nécessite PostgreSQL avec PostGIS et Redis isolés. Depuis apps/services/api, exécuter `MINPROF_ENV=test python manage.py test core --parallel 2 --noinput` après installation des dépendances de requirements.txt. Les jeux de tests automatisés restent séparés du site et exclus de l’image Docker. Ne jamais lancer la suite avec des identifiants de production.
 
 Les scripts de parcours historiques tests/pilot*.py et les captures des versions précédentes ne servent pas à la mise en service. Le contrôle courant est tests/launch_web.py. Il vérifie la page publique sans saisir de numéro ni envoyer de message.
+
+## Upstash Redis pour TypeScript
+
+Utiliser Node 24 et `npm ci` à la racine. Dans le fichier privé `.env`, renseigner `UPSTASH_REDIS_REST_URL` et `UPSTASH_REDIS_REST_TOKEN`. Exécuter `npm run check:redis` pour vérifier les types et la connexion avec PING. Charger les variables avant d’importer `redis` ou `createRateLimiter` depuis `lib/redis.ts` côté serveur. Pour les limites de débit, utiliser un identifiant opaque et vérifier le résultat de `limit()` avant de traiter la demande.
+
+Les identifiants REST sont réservés au client TypeScript. Django, Channels et Celery utilisent une connexion Redis native TLS via `REDIS_URL`. Une base temporaire non revendiquée ne doit contenir aucune donnée personnelle ou de production.

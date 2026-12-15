@@ -24,3 +24,8 @@ celerybeat*
 .vercel/
 /public/
 /apps/public/
+
+node_modules/
+
+/.agents/skills/upstash-*/
+/.agents/skills/redis-best-practices/

@@ -1,0 +1,16 @@
+{
+  "name": "minprof-server",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@upstash/ratelimit": "^2.2.4",
+    "@upstash/redis": "^1.41.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2"
+  },
+  "scripts": {
+    "check:redis": "tsc --noEmit --strict --types node --target es2022 --module nodenext --skipLibCheck lib/redis.ts && node --env-file=.env infra/check-redis.mjs"
+  }
+}
