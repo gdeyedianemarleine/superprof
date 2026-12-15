@@ -45,7 +45,14 @@ def state(request):
                     cur.execute("SELECT pg_advisory_xact_lock(7184099281)")
             owner = Account.objects.select_for_update().filter(phone=number).first()
             if not owner:
-                return result("missing_account")
+                clients = Account.objects.filter(active=True, fixture=False).filter(
+                    Q(roles=["parent"]) | Q(roles=["teacher"])
+                )
+                if not clients.exists():
+                    return result("no_active_clients")
+                if clients.filter(phone__in=[number[4:], number[1:]]).exists():
+                    return result("stored_format")
+                return result("different_number")
             if owner.fixture:
                 return result("fixture")
             if not owner.active:
