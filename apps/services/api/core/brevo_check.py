@@ -48,9 +48,10 @@ def verify(request):
     if any(c.isspace() for c in user + key):
         return {"smtp": "internal_space"}
     try:
-        validate_email(os.getenv("MINPROF_EMAIL_FROM", ""))
+        validate_email(os.getenv("MINPROF_EMAIL_FROM", "").strip())
+        sender="valid_format"
     except ValidationError:
-        return {"smtp": "sender_invalid"}
+        sender="invalid" if os.getenv("MINPROF_EMAIL_FROM", "").strip() else "missing"
     backend = EmailBackend(
         host=host,
         port=int(port),
@@ -64,10 +65,10 @@ def verify(request):
         backend.open()
         sock = backend.connection.sock
         if isinstance(sock, ssl.SSLSocket) and sock.version() in {"TLSv1.2", "TLSv1.3"}:
-            return {"smtp": "authenticated", "tls": sock.version()}
+            return {"sender":sender,"smtp": "authenticated", "tls": sock.version()}
         return {"smtp": "tls_unconfirmed"}
     except smtplib.SMTPAuthenticationError:
-        return {"smtp": "auth_rejected"}
+        return {"sender":sender,"smtp": "auth_rejected"}
     except ssl.SSLError:
         return {"smtp": "tls_error"}
     except smtplib.SMTPException:

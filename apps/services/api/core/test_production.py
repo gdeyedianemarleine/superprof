@@ -126,7 +126,7 @@ assert client.post("/api/v1/auth/demo", secure=True).status_code == 404
             self.params,
             MINPROF_SMTP_EXTERNAL="true",
             MINPROF_SMTP_HOST="smtp-relay.brevo.com",
-            MINPROF_EMAIL_FROM="sender@example.org",
+            MINPROF_EMAIL_FROM=" sender@example.org\n",
             MINPROF_SMTP_USER=" login ",
             MINPROF_SMTP_PASSWORD=" key\n",
         )

@@ -246,7 +246,7 @@ def configure(env):
             ),
             "MINPROF_SMTP_USER / MINPROF_SMTP_PASSWORD",
         )
-        sender = required("MINPROF_EMAIL_FROM")
+        sender = required("MINPROF_EMAIL_FROM").strip()
         try:
             validate_email(sender)
         except ValidationError:

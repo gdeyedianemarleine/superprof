@@ -41,7 +41,7 @@ UNAVAILABLE = "Envoi indisponible. Réessayez plus tard."
 def configuration(session):
     host = os.getenv("MINPROF_SMTP_HOST", "").strip()
     security = os.getenv("MINPROF_SMTP_SECURITY", "starttls")
-    sender = os.getenv("MINPROF_EMAIL_FROM", "noreply@minprof.test")
+    sender = os.getenv("MINPROF_EMAIL_FROM", "noreply@minprof.test").strip()
     user, password = smtp_credentials(os.environ)
     if (
         not host
