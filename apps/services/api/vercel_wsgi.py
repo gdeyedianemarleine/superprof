@@ -70,6 +70,9 @@ def health(request):
 
         payload["database"] = status()
         payload.update(services())
+        if payload["sms"] == "configured":
+            from core.sms_read import verify
+            payload.update(verify(request))
     return JsonResponse(payload)
 
 
