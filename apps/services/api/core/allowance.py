@@ -77,8 +77,11 @@ def handle(r, p, id, s, d):
         limit(f"allowance:{s.owner_id}", 50, 600)
     else:
         require(not d)
+    # Le remboursement verrouille d'abord l'abonnement puis référence le
+    # parent dans le journal. NO KEY UPDATE laisse passer cette référence
+    # sans bloquer le remboursement qui détient le verrou attendu ici.
     owner = one(
-        Account.objects.select_for_update(),
+        Account.objects.select_for_update(no_key=True),
         pk=s.owner_id,
         active=True,
         fixture=False,
@@ -124,16 +127,28 @@ def handle(r, p, id, s, d):
             items=[],
         )
     terms = entry.revision.terms
-    total = terms["hours"] * 60
+    hours = terms.get("hours", 0)
+    max_children = terms.get("children", 1)
+    require(
+        type(hours) is int
+        and 0 <= hours <= 1000
+        and type(max_children) is int
+        and 1 <= max_children <= 50,
+        "Conditions de la formule à vérifier.",
+        409,
+    )
+    total = hours * 60
     uses = entry.hour_uses.all()
     used = uses.aggregate(n=Sum("minutes", default=0))["n"]
     children = set(uses.values_list("booking__child_id", flat=True))
     candidates = available(owner, entry, stamp)
-    if len(children) >= terms["children"]:
+    if len(children) >= max_children:
         candidates = candidates.filter(child_id__in=children)
     if writing:
         require(str(entry.pk) == d["enrollment"], "Abonnement modifié.", 409)
         booking = one(candidates.select_for_update(of=("self",)), pk=d["booking"])
+        # Recontrôler après attente éventuelle du verrou de séance.
+        require(candidates.filter(pk=booking.pk).exists(), "Séance indisponible.", 409)
         minutes = duration(booking, stamp)
         require(
             minutes

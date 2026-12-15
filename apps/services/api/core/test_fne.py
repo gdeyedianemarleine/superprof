@@ -61,10 +61,38 @@ class FiscalTests(TransactionTestCase):
             "https://fne.dgi.gouv.ci/path?url=https%3A%2F%2Fexample.org",
             "https://fne.dgi.gouv.ci/path#test",
             "https://fne.dgi.gouv.ci/%2F%2Fabc",
+            "https://fne.dgi.gouv.ci/x/%2e%2e/a",
+            "https://fne.dgi.gouv.ci/x%2Fa",
+            "https://fne.dgi.gouv.ci/abc?id=1&ID=2",
+            "https://fne.dgi.gouv.ci/abc?id=1&%6eext=y",
+            "https://fne.dgi.gouv.ci/abc?session=private",
+            "https://fne.dgi.gouv.ci/abc?access_token=x",
+            "https://fne.dgi.gouv.ci/abc?x=%250a",
+            "https://fne.dgi.gouv.ci/abc?x=%0d",
+            "https://fne.dgi.gouv.ci/abc?x=%E2%80%AE",
         ):
             with self.subTest(url=url):
                 tests.api(self.admin, fne.ADMIN, self.data | {"url": url}, 422)
         self.assertFalse(FiscalLink.objects.exists())
+
+    def test_legacy_envelope_remains_readable(self):
+        url = self.data["url"] + "?z=1&a=2"
+        tests.api(self.admin, fne.ADMIN, self.data | {"url": url})
+        FiscalLink.objects.update(
+            encrypted=fne.seal(dict(reference=self.data["reference"], url=url)),
+            url_hash=fne._hash("/verification/TEST-0001?z=1&a=2"),
+        )
+        self.assertEqual(tests.api(self.p, fne.MINE + self.query)["url"], url)
+
+    def test_integrity_and_canonicalization(self):
+        a = fne._official("https://www.fne.dgi.gouv.ci/doc?id=a&key=b")
+        self.assertEqual(a, fne._official("https://fne.dgi.gouv.ci/doc/?key=b&id=%61"))
+        tests.api(self.admin, fne.ADMIN, self.data)
+        link = FiscalLink.objects.get()
+        FiscalLink.objects.update(url_hash="0" * 64)
+        tests.api(self.p, fne.MINE + self.query, status=409)
+        FiscalLink.objects.update(url_hash=link.url_hash, encrypted="damaged")
+        tests.api(self.p, fne.MINE + self.query, status=409)
 
     def test_credit_requires_distinct_original(self):
         refund = Refund.objects.create(

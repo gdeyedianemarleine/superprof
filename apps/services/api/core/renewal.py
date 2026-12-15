@@ -178,21 +178,26 @@ def process_owner(owner_id):
         Account.objects.select_for_update(skip_locked=True).filter(pk=owner_id).first()
     )
     if not owner:
-        return
+        return "skipped"
     policy = (
         RenewalPolicy.objects.filter(owner=owner, enabled=True)
         .select_related("enrollment__revision")
         .first()
     )
     if not policy:
-        return
+        return "skipped"
     entry = policy.enrollment
     stamp = now()
     if entry.expires > stamp and not entry.cancelled:
-        return
-    entry.revision.plan = Plan.objects.select_for_update().get(
-        pk=entry.revision.plan_id
+        return "skipped"
+    plan = (
+        Plan.objects.select_for_update(skip_locked=True)
+        .filter(pk=entry.revision.plan_id)
+        .first()
     )
+    if not plan:
+        return "skipped"
+    entry.revision.plan = plan
     current = _current(owner)
     valid = (
         owner.active
@@ -231,15 +236,41 @@ def process_owner(owner_id):
     policy.version += 1
     policy.save(update_fields=["version", "enabled", "enrollment"])
     audit(None, label, policy.enrollment, owner)
+    if not valid:
+        return "suspended"
+    return "quoted" if price else "renewed"
+
+
+BATCH_SIZE = 100
+
+
+def due_policies(cutoff):
+    return (
+        RenewalPolicy.objects.filter(enabled=True, created__lte=cutoff)
+        .filter(
+            Q(enrollment__expires__lte=cutoff) | Q(enrollment__cancelled__isnull=False)
+        )
+        .order_by("pk")
+    )
 
 
 def process_due():
-    due = (
-        RenewalPolicy.objects.filter(enabled=True)
-        .filter(
-            Q(enrollment__expires__lte=now()) | Q(enrollment__cancelled__isnull=False)
-        )
-        .order_by("enrollment__expires", "pk")
-    )
-    for owner_id in list(due.values_list("owner_id", flat=True)[:100]):
-        process_owner(owner_id)
+    """Parcourir chaque politique au plus une fois, même si un lot entier échoue."""
+    due = due_policies(now())
+    summary = dict(processed=0, renewed=0, quoted=0, suspended=0, skipped=0, failed=0)
+    cursor = None
+    while True:
+        page = due if cursor is None else due.filter(pk__gt=cursor)
+        batch = list(page.values_list("pk", "owner_id")[:BATCH_SIZE])
+        for cursor, owner_id in batch:
+            summary["processed"] += 1
+            # La transaction propre à chaque famille est annulée avant ce catch.
+            # Une panne lors de la lecture du lot reste une erreur de la tâche.
+            try:
+                outcome = process_owner(owner_id)
+            except Exception:
+                summary["failed"] += 1
+            else:
+                summary[outcome] += 1
+        if len(batch) < BATCH_SIZE:
+            return summary

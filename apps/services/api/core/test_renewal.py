@@ -164,3 +164,40 @@ class RenewalTests(TransactionTestCase):
         self.assertEqual(Enrollment.objects.filter(mode="quote").count(), 1)
         self.assertEqual(PlanPayment.objects.count(), 1)
         self.create.assert_not_called()
+
+    def test_failed_batch_rolls_back_and_does_not_starve_following_families(self):
+        self.seed()
+        api(self.parent, PATH, self.enable)
+        self.expire()
+        for index in range(2):
+            owner = Account.objects.create(
+                roles=["parent"], phone=f"+225010000009{index}"
+            )
+            entry = Enrollment.objects.create(
+                owner=owner,
+                revision=self.entry.revision,
+                mode="free",
+                quote=0,
+                expires=now() - timedelta(hours=1),
+            )
+            RenewalPolicy.objects.create(owner=owner, enrollment=entry, enabled=True)
+        first = RenewalPolicy.objects.order_by("pk").first()
+
+        def fail_first(actor, label, entry, recipient):
+            if recipient.pk == first.owner_id:
+                raise RuntimeError(str(recipient.pk))
+            audit(actor, label, entry, recipient)
+
+        with patch("core.renewal.BATCH_SIZE", 1), patch(
+            "core.renewal.audit", side_effect=fail_first
+        ):
+            summary = process_due()
+        self.assertEqual(
+            summary,
+            dict(processed=3, renewed=2, quoted=0, suspended=0, skipped=0, failed=1),
+        )
+        self.assertEqual(Enrollment.objects.filter(owner_id=first.owner_id).count(), 1)
+        self.assertEqual(Enrollment.objects.count(), 5)
+        self.assertEqual(process_due()["renewed"], 1)
+        self.assertEqual(process_due()["processed"], 0)
+        self.create.assert_not_called()

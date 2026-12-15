@@ -81,7 +81,16 @@ def cleanup():
 def renew_subscriptions():
     from .renewal import process_due
 
-    process_due()
+    from django.core.cache import cache
+    from .monitoring import RENEWAL_RUN
+
+    summary = process_due()
+    cache.set(RENEWAL_RUN, summary, timeout=720)
+    if summary["failed"]:
+        raise RuntimeError(
+            "Échec partiel des renouvellements, reprise au cycle suivant."
+        )
+    return summary
 
 
 app.conf.beat_schedule["renewals"] = {

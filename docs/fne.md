@@ -20,3 +20,11 @@ Les tentatives de consultation des pages publiques de la DGI depuis l’environn
 - Lancer `python manage.py test core.test_fne --noinput` dans une base isolée. Les liens construits par les tests ne sont jamais ouverts.
 - Vérifier la correspondance de liens et de références avec un document autorisé par la DGI, les destinataires de la pièce, la rotation des clés et les obligations d’archivage. Le rattachement ne constitue pas un archivage fiscal du document original.
 - Pour l’émission automatique, obtenir le contrat d’intégration officiel, les autorisations de l’émetteur et l’environnement de qualification. Tester ensuite la certification, les erreurs, les reprises sans doublon et les avoirs avant tout envoi réel.
+
+## Contrôles de confidentialité
+
+Les restrictions de lien sont des précautions propres à MINPROF, sans présumer d’un format de QR code imposé par la DGI. Le serveur refuse les paramètres dupliqués, les caractères de contrôle, les délimiteurs ambigus et certains noms de paramètres de redirection ou d’authentification. La comparaison des doublons neutralise l’ordre des paramètres et les deux variantes du domaine. Ce contrôle local ne garantit ni la destination finale après redirection, ni le contenu de la page distante. Vérifier manuellement la destination et la pièce avant toute association.
+
+Le numéro MINPROF et le montant sont scellés avec le lien et la référence. À la lecture, le serveur compare ces valeurs et les empreintes stockées, y compris pour la pièce d’origine d’un avoir. Il refuse l’accès si la pièce est altérée ou indéchiffrable.
+
+Les pièces initiales de la migration 0038 conservent leur empreinte historique du lien et restent soumises aux contrôles actuels des URL. Leur enveloppe d’origine ne scelle pas le numéro et le montant. Une vérification manuelle des pièces anciennes reste nécessaire, en particulier pour repérer les URL équivalentes écrites différemment.

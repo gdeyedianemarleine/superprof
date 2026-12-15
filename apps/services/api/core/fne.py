@@ -2,7 +2,8 @@
 
 from hashlib import sha256
 import re
-from urllib.parse import parse_qsl, unquote, urlsplit
+from urllib.parse import parse_qsl, unquote, urlencode, urlsplit
+from cryptography.fernet import InvalidToken
 from django.db import IntegrityError, transaction
 from . import billing
 from .common import audit, limit, open_box, require, seal
@@ -32,26 +33,73 @@ def _official(url):
         and not re.search(r"%(?![a-fA-F0-9]{2})", url),
         "Utilisez le lien de vérification du portail FNE.",
     )
-    decoded = unquote(parts.path + "?" + parts.query, errors="strict")
-    require(not re.search(r"[\\%:\x00-\x1f\x7f]|//|(?:^|/)\.{1,2}(?:/|\?)", decoded))
-    keys = [
-        k.lower()
-        for k, v in parse_qsl(parts.query, keep_blank_values=True, max_num_fields=12)
-    ]
+    # Séparer l’analyse de l’origine du contrôle des données décodées.
+    # Refuser les délimiteurs ambigus, les contrôles et le double encodage.
+    path = unquote(parts.path, errors="strict")
+    require(
+        not re.search(r"(?i)%2f", parts.path)
+        and not re.search(r"[?#]|(?:^|/)\.{1,2}(?:/|$)", path)
+    )
+    pairs = parse_qsl(
+        parts.query,
+        keep_blank_values=True,
+        max_num_fields=12,
+        strict_parsing=True,
+        errors="strict",
+    )
+    for value in [path, *[v for pair in pairs for v in pair]]:
+        require(value.isprintable() and not re.search(r"[\\%:#;]|//", value))
+    keys = [key.casefold() for key, _ in pairs]
     require(
         len(set(keys)) == len(keys)
-        and not any(
-            re.search(
-                "redirect|return|next|target|url|continue|callback|dest|forward", k
+        and all(
+            re.fullmatch(r"[a-z0-9._~-]+", k)
+            and not re.search(
+                "redirect|return|next|target|url|continue|callback|dest|forward|password|session|authorization|access_token|refresh_token",
+                k,
             )
             for k in keys
         )
     )
-    return decoded
+    # L’ordre des paramètres et les deux alias d’hôte ne créent pas de nouvelle pièce.
+    return path.rstrip("/") + "?" + urlencode(sorted(pairs))
 
 
 def _hash(value):
     return sha256(value.encode()).hexdigest()
+
+
+def _read(link):
+    if not link:
+        return dict(reference="", url="")
+    try:
+        data = open_box(link.encrypted)
+    except InvalidToken:
+        require(False, "Pièce indisponible. Contrôle administratif requis.", 409)
+    require(
+        isinstance(data, dict)
+        and isinstance(data.get("reference"), str)
+        and isinstance(data.get("url"), str),
+        "Pièce illisible. Contrôle administratif requis.",
+        409,
+    )
+    canonical = _official(data["url"])
+    # Les premières pièces de 0038 contiennent seulement le lien et la référence.
+    legacy = set(data) == {"reference", "url"}
+    if legacy:
+        parts = urlsplit(data["url"])
+        canonical = unquote(parts.path + "?" + parts.query, errors="strict")
+    require(
+        (
+            legacy
+            or (data.get("number") == link.number and data.get("amount") == link.amount)
+        )
+        and _hash(data["reference"].upper()) == link.reference_hash
+        and _hash(canonical) == link.url_hash,
+        "Incohérence de la pièce. Contrôle administratif requis.",
+        409,
+    )
+    return dict(reference=data["reference"], url=data["url"])
 
 
 def _find(owner, month, number):
@@ -129,9 +177,7 @@ def handle(r, p, id, s, d):
         canonical = _official(url)
         values = dict(reference=reference, url=url)
         if link:
-            require(
-                open_box(link.encrypted) == values, "Une pièce est déjà rattachée.", 409
-            )
+            require(_read(link) == values, "Une pièce est déjà rattachée.", 409)
         else:
             try:
                 with transaction.atomic():
@@ -140,7 +186,9 @@ def handle(r, p, id, s, d):
                         amount=item["amount"],
                         reference_hash=_hash(reference.upper()),
                         url_hash=_hash(canonical),
-                        encrypted=seal(values),
+                        encrypted=seal(
+                            dict(number=number, amount=item["amount"], **values)
+                        ),
                     )
             except IntegrityError:
                 require(False, "Pièce déjà rattachée. Actualisez le registre.", 409)
@@ -151,8 +199,7 @@ def handle(r, p, id, s, d):
             "Montant modifié, contrôle administratif requis.",
             409,
         )
-        values = open_box(link.encrypted)
-        _official(values["url"])
+        values = _read(link)
         if not write:
             audit(s.owner, "Consultation de la pièce FNE", link)
     else:
@@ -163,7 +210,7 @@ def handle(r, p, id, s, d):
         kind=item["kind"],
         source=item["source"],
         original=item["original"],
-        originalReference=open_box(original.encrypted)["reference"] if original else "",
+        originalReference=_read(original)["reference"],
         linked=bool(link),
         **values,
     )

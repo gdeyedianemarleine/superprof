@@ -6,6 +6,7 @@ from django.db.models import Q
 from .common import now, mins
 from .models import Booking, Presence, Reminder, Search
 
+RENEWAL_RUN = "monitor:renewals:v1"
 HEARTBEAT = "monitor:cleanup:v1"
 STREAM = "monitor:stream-error:v1"
 log = logging.getLogger(__name__)

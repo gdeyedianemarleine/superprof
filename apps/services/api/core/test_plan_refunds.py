@@ -206,6 +206,66 @@ class PlanRefundTests(TransactionTestCase):
         self.assertEqual(credits["totals"]["count"], 1)
         self.assertEqual(credits["totals"]["net"], -1000)
 
+    def test_dry_run_validates_without_writes_or_notification(self):
+        from tempfile import NamedTemporaryFile
+        from io import StringIO
+        from django.core.management import call_command, CommandError
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        self.request(5000)
+        tests.api(self.admin, self.action, self.decision)
+        with NamedTemporaryFile() as proof:
+
+            def preview(evidence):
+                proof.seek(0)
+                proof.truncate()
+                proof.write(evidence)
+                proof.flush()
+                return call_command(
+                    "confirm_plan_refund", proof.name, "--dry-run", stdout=StringIO()
+                )
+
+            for invalid in (
+                self.sign(amount=4999),
+                self.sign(amount=5000, request_id=str(uuid4())),
+                b"{}",
+            ):
+                with self.assertRaises(CommandError):
+                    preview(invalid)
+            evidence = self.sign(amount=5000)
+            with patch("core.common.notify_inbox") as notify, CaptureQueriesContext(
+                connection
+            ) as queries:
+                self.assertIn("Aucune modification", preview(evidence))
+            notify.assert_not_called()
+            self.assertFalse(
+                any(
+                    query["sql"]
+                    .lstrip()
+                    .upper()
+                    .startswith(("INSERT", "UPDATE", "DELETE"))
+                    for query in queries
+                )
+            )
+            self.item.refresh_from_db()
+            self.assertIsNone(self.item.cancelled)
+            self.assertEqual(PlanRefund.objects.get().state, "approved")
+            record_confirmation(evidence)
+            self.assertIn("déjà été enregistrée", preview(evidence))
+
+    def test_duplicate_external_reference_in_dry_run(self):
+        self.request()
+        tests.api(self.admin, self.action, self.decision)
+        record_confirmation(self.sign())
+        self.req["version"] = tests.api(self.p, self.path)["version"]
+        self.request()
+        tests.api(self.admin, self.action, self.decision)
+        for preview in (True, False):
+            with self.assertRaises(Failure):
+                record_confirmation(self.sign(), dry_run=preview)
+        self.assertEqual(PlanRefund.objects.filter(state="confirmed").count(), 1)
+
     def test_consumed(self):
         AllowanceUse.objects.create(
             enrollment=self.item, booking=self.booking, minutes=60

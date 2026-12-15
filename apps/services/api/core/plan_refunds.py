@@ -11,7 +11,7 @@ from uuid import UUID
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from django.db import transaction, IntegrityError
-from django.db.models import Sum
+from django.db.models import Q, Sum
 
 from .common import Failure, audit, date, limit, now, one, open_box, require
 from .models import Enrollment, Settlement, Session
@@ -251,7 +251,7 @@ def _unique(pairs):
     return dict(pairs)
 
 
-def record_confirmation(evidence):
+def record_confirmation(evidence, *, dry_run=False):
     """Accepter uniquement une attestation indépendante Ed25519."""
     require(type(evidence) is bytes and 0 < len(evidence) <= 65536)
     try:
@@ -302,6 +302,7 @@ def record_confirmation(evidence):
             stamp,
             sha256(proof["external_id"].encode()).hexdigest(),
             sha256(raw).hexdigest(),
+            dry_run=dry_run,
         )
     except (
         ValueError,
@@ -317,7 +318,9 @@ def record_confirmation(evidence):
 
 
 @transaction.atomic
-def _confirm(refund_id, request_id, beneficiary, amount, stamp, external, fingerprint):
+def _confirm(
+    refund_id, request_id, beneficiary, amount, stamp, external, fingerprint, *, dry_run
+):
     target = one(PlanRefund.objects.select_related("payment"), pk=refund_id)
     item, payment = lock(target.payment.enrollment_id)
     row = one(payment.refunds.select_for_update(), pk=refund_id)
@@ -346,6 +349,17 @@ def _confirm(refund_id, request_id, beneficiary, amount, stamp, external, finger
     )
     remaining = check_amount(item, payment, amount)
     reserve_proof(external, fingerprint, Settlement)
+    # Une simulation ne déclenche pas les contraintes uniques lors du save.
+    # Contrôler aussi le registre des abonnements sous les mêmes verrous.
+    require(
+        not PlanRefund.objects.filter(
+            Q(external_hash=external) | Q(evidence_hash=fingerprint)
+        ).exists(),
+        "Preuve déjà affectée.",
+        409,
+    )
+    if dry_run:
+        return row
     row.confirmed_at = current
     row.state = "confirmed"
     row.external_hash = external

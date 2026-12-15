@@ -53,3 +53,11 @@ Les restrictions réduisent les droits du rôle. Elles n’accordent aucun accè
 - Depuis `apps/services/api`, exécuter `python manage.py test core.test_paid_plans core.test_plans core.test_billing core.test_permissions core.test_renewal core.test_allowance core.test_plan_refunds core.test_fne --noinput` avec PostGIS et Redis locaux. Les échanges Jèko sont simulés uniquement dans les tests.
 - Depuis `apps/flutter`, exécuter `flutter test test/paid_plan_test.dart test/subscription_monitor_test.dart test/billing_desk_test.dart test/permission_editor_test.dart test/renewal_refund_test.dart test/allowance_desk_test.dart test/fne_desk_test.dart`.
 - Tester séparément l’ouverture du lien marchand et l’enregistrement des fichiers sur appareils réels avant publication.
+
+## Surveillance des renouvellements
+
+Depuis le service Django configuré pour la ville concernée, après migration 0038 et démarrage du worker et de Beat, attendre le premier cycle de cinq minutes puis exécuter `python manage.py check_renewals`. Cette commande en lecture seule indique le nombre de dossiers en attente et le dernier bilan enregistré dans Redis. Elle renvoie un code d’erreur si Redis est inaccessible, si aucun bilan n’est disponible depuis douze minutes ou si le dernier cycle a rencontré des erreurs par famille. Une erreur globale avant enregistrement peut laisser le bilan précédent visible jusqu’à son expiration. Consulter aussi les erreurs du worker.
+
+Chaque cycle parcourt les échéances par lots de 100. Une transaction échouée est annulée pour la famille concernée, les autres continuent. Les compteurs indiquent les dossiers parcourus (`processed`), les reconductions gratuites (`renewed`), les devis (`quoted`), les suspensions (`suspended`), les dossiers ignorés dont ceux déjà verrouillés (`skipped`) et les échecs (`failed`). Les dossiers encore éligibles seront repris au cycle suivant.
+
+Après diagnostic et correction, la commande `python manage.py check_renewals --apply` traite effectivement les échéances. Elle peut modifier les abonnements et notifier les familles. Elle ne déclenche aucun débit et ne rafraîchit pas le bilan du worker. Refaire le contrôle en lecture seule après le prochain cycle automatique.
