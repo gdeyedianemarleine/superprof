@@ -70,8 +70,6 @@ def health(request):
 
         payload["database"] = status()
         payload.update(services())
-        from core.brevo_check import verify
-        payload.update(verify(request))
     return JsonResponse(payload)
 
 
