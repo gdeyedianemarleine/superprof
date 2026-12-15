@@ -1,5 +1,16 @@
 part of '../../main.dart';
 
+const _searchOrders = {
+  'subjects': 'Matières en priorité',
+  'near': 'Distance croissante',
+  'price_asc': 'Prix total croissant',
+  'price_desc': 'Prix total décroissant',
+  'rating': 'Meilleures notes',
+  'fresh': 'Position la plus récente',
+  'relevance': 'Score personnalisé',
+};
+const _criteria = ['Proximité', 'Matières', 'Disponibilité', 'Avis', 'Budget'];
+
 extension Discovery on AppState {
   List<String> get requestedSubjects {
     final catalog = (me?['subjects'] as List? ?? const [])
@@ -113,6 +124,7 @@ extension Discovery on AppState {
     }
     subject = subjects.first;
     await feed.search({
+      ...feed.preferences(planned: start != null),
       'home': home!['id'],
       'grade': child!['grade'],
       if (subjects.length == 1) 'subject': subject else 'subjects': subjects,
@@ -155,6 +167,11 @@ extension Discovery on AppState {
   }
 
   Future<void> filters() async {
+    final session = generation;
+    var order = feed.sort, name = feed.publicName;
+    var grid = feed.grid;
+    int stars = feed.minRating;
+    var weights = [...feed.weights];
     int km = radius, limit = budget;
     String lang = language;
     String? budgetError;
@@ -209,23 +226,115 @@ extension Discovery on AppState {
               onChanged: (s) => lang = s,
             ),
             space,
+            TextFormField(
+              initialValue: name,
+              decoration: const InputDecoration(
+                labelText: 'Nom public du répétiteur',
+              ),
+              maxLength: 40,
+              onChanged: (value) => name = value.trim(),
+            ),
+            DropdownButtonFormField<int>(
+              initialValue: stars,
+              decoration: const InputDecoration(labelText: 'Note minimale'),
+              isExpanded: true,
+              items: [
+                for (int i = 0; i <= 5; i++)
+                  DropdownMenuItem(
+                    value: i,
+                    child: Text(i == 0 ? 'Toutes les notes' : '$i / 5'),
+                  ),
+              ],
+              onChanged: (v) => set(() => stars = v!),
+            ),
+            space,
+            DropdownButtonFormField<String>(
+              initialValue: order,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Trier par'),
+              items: [
+                for (final entry in _searchOrders.entries)
+                  if (start == null || !['near', 'fresh'].contains(entry.key))
+                    DropdownMenuItem(
+                      value: entry.key,
+                      child: Text(entry.value),
+                    ),
+              ],
+              onChanged: (v) => set(() => order = v!),
+            ),
+            if (order == 'relevance') ...[
+              space,
+              txt(
+                'Le score sur 100 combine la tranche de distance, la part des matières couvertes, la disponibilité confirmée par le calendrier ou le signal, la note moyenne (moitié des points sans avis) et la part du budget non dépensée.',
+                14,
+                muted,
+              ),
+              if (start != null)
+                txt(
+                  'En mode planifié, le poids de la proximité est redistribué proportionnellement.',
+                  14,
+                  muted,
+                ),
+              for (int i = 0; i < weights.length; i++) ...[
+                gap,
+                bold('${_criteria[i]} · ${weights[i]} %'),
+                Slider(
+                  value: weights[i].toDouble(),
+                  max: 100,
+                  divisions: 20,
+                  onChanged: (v) => set(() => weights[i] = v.round()),
+                ),
+              ],
+              txt(
+                'Total ${weights.reduce((a, b) => a + b)} % · cible 100 %',
+                14,
+                muted,
+              ),
+              if (start != null && weights.first == 100)
+                txt('Choisissez au moins un critère autre que la proximité.'),
+              TextButton(
+                onPressed: () => set(() => weights = [...Feed.standardWeights]),
+                child: const Text('Poids par défaut'),
+              ),
+            ],
+            SwitchListTile(
+              value: grid,
+              title: const Text('Grille sur écran large'),
+              onChanged: (v) => set(() => grid = v),
+            ),
+            space,
             button(
               'Appliquer',
-              budgetError == null ? () => Navigator.pop(ctx, true) : null,
+              budgetError == null &&
+                      (order != 'relevance' ||
+                          (weights.reduce((a, b) => a + b) == 100 &&
+                              (start == null || weights.first < 100)))
+                  ? () => Navigator.pop(ctx, true)
+                  : null,
             ),
             gap,
             button('Réinitialiser', () {
               km = 5000;
               limit = 1000000;
               lang = '';
+              order = 'subjects';
+              stars = 0;
+              name = '';
+              grid = false;
+              weights = Feed.standardWeights;
               Navigator.pop(ctx, true);
             }, secondary: true),
           ],
         ),
       ),
     );
-    if (ok == true) {
+    if (ok == true && mounted && generation == session && tab == 0) {
       change(() {
+        feed.sort = order;
+        feed.publicName = name;
+        feed.minRating = stars;
+        feed.weights = weights;
+        feed.grid = grid;
         radius = km;
         budget = limit;
         language = lang.trim();
@@ -488,6 +597,9 @@ extension Discovery on AppState {
       ]);
     }
     final filtered =
+        feed.sort != 'subjects' ||
+        feed.minRating > 0 ||
+        feed.publicName.isNotEmpty ||
         budget != 1000000 ||
         language.isNotEmpty ||
         (start == null && radius != 5000);
@@ -722,10 +834,14 @@ extension Discovery on AppState {
                   ],
                 ),
               ),
+              if (feed.sort != 'subjects')
+                txt('Tri · ${_searchOrders[feed.sort]}', 14, muted),
               if (requestedSubjects.length > 1) ...[
                 gap,
                 txt(
-                  'Priorité au nombre de matières enseignées en ${child!['grade']}, ${start == null ? 'puis à la proximité' : 'dans votre secteur'}. Chaque devis concerne une seule matière.',
+                  feed.sort != 'subjects'
+                      ? 'Chaque devis concerne une seule matière.'
+                      : 'Priorité au nombre de matières enseignées en ${child!['grade']}, ${start == null ? 'puis à la proximité' : 'dans votre secteur'}. Chaque devis concerne une seule matière.',
                   14,
                   muted,
                 ),
@@ -773,14 +889,38 @@ extension Discovery on AppState {
                 const LinearProgressIndicator()
               else if (list.isEmpty)
                 emptyResults(),
-              for (int i = 0; i < list.length; i++) ...[
-                card(
-                  list[i],
-                  i == 0,
-                  selected != null && list[i]['zone'] == selected['id'],
-                ),
-                space,
-              ],
+              if (feed.grid && desktop)
+                LayoutBuilder(
+                  builder: (context, box) {
+                    final columns = (box.maxWidth / 390).floor().clamp(1, 3);
+                    return Wrap(
+                      spacing: 16,
+                      runSpacing: 16,
+                      children: [
+                        for (int i = 0; i < list.length; i++)
+                          SizedBox(
+                            width:
+                                (box.maxWidth - 16 * (columns - 1)) / columns,
+                            child: card(
+                              list[i],
+                              i == 0,
+                              selected != null &&
+                                  list[i]['zone'] == selected['id'],
+                            ),
+                          ),
+                      ],
+                    );
+                  },
+                )
+              else
+                for (int i = 0; i < list.length; i++) ...[
+                  card(
+                    list[i],
+                    i == 0,
+                    selected != null && list[i]['zone'] == selected['id'],
+                  ),
+                  space,
+                ],
               if (list.isNotEmpty && start == null)
                 txt(
                   'Distances à vol d’oiseau, ordre estimé. Arrivée à confirmer avec le répétiteur.',
@@ -795,13 +935,13 @@ extension Discovery on AppState {
               selected: selected?['id'],
               onSelect: chooseZone,
             );
-            if (!desktop)
+            if (!desktop || feed.grid)
               return ListView(
                 controller: scroll,
                 padding: const EdgeInsets.all(16),
                 children: [
                   ...top,
-                  if (showMap && list.isNotEmpty) ...[
+                  if ((showMap || desktop) && list.isNotEmpty) ...[
                     SizedBox(height: 340, child: summary),
                     space,
                   ],
@@ -988,7 +1128,11 @@ extension Discovery on AppState {
                   ],
                 ),
               ),
-              if (first && live && roomy && requestedSubjects.length == 1)
+              if (first &&
+                  ['subjects', 'near'].contains(feed.sort) &&
+                  live &&
+                  roomy &&
+                  requestedSubjects.length == 1)
                 badge(
                   'Le plus proche',
                   bg: warm,
@@ -998,6 +1142,13 @@ extension Discovery on AppState {
             ],
           ),
           space,
+          if (r['score'] != null) bold("Score · ${r['score']} / 100"),
+          if (r.containsKey('rating'))
+            txt(
+              r['rating'] == null
+                  ? 'Aucun avis'
+                  : "Note · ${r['rating'].toStringAsFixed(1)} / 5",
+            ),
           if (requestedSubjects.length > 1) ...[
             badge(
               '${_matched(r).length}/${requestedSubjects.length} matières · ${_matched(r).map((x) => x['subject']).join(' · ')}',
@@ -1021,7 +1172,11 @@ extension Discovery on AppState {
             ),
             gap,
           ],
-          if (first && live && !roomy && requestedSubjects.length == 1) ...[
+          if (first &&
+              ['subjects', 'near'].contains(feed.sort) &&
+              live &&
+              !roomy &&
+              requestedSubjects.length == 1) ...[
             badge(
               'Le plus proche',
               bg: warm,

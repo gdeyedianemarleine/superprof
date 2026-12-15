@@ -473,6 +473,26 @@ class _TeacherDeskState extends State<_TeacherDesk> {
               setState(() => section = index);
             },
           ),
+        ActionChip(
+          avatar: const Icon(Icons.library_books_outlined),
+          label: Text(app.tr('Bibliothèque pédagogique', 'Teaching library')),
+          onPressed: app.library,
+        ),
+        ActionChip(
+          avatar: const Icon(Icons.school_outlined),
+          label: Text(app.tr('Résultats scolaires', 'School results')),
+          onPressed: () => app.run(app.schoolResults),
+        ),
+        ActionChip(
+          avatar: const Icon(Icons.work_outline),
+          label: Text(app.tr('Emploi et formation', 'Jobs and training')),
+          onPressed: () => app.careers(),
+        ),
+        ActionChip(
+          avatar: const Icon(Icons.menu_book_outlined),
+          label: Text(app.tr('Ressources', 'Resources')),
+          onPressed: () => app.resources(),
+        ),
       ],
     );
     return LayoutBuilder(

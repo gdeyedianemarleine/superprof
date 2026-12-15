@@ -14,6 +14,31 @@ class Feed extends ChangeNotifier {
     return () => clock.elapsedMilliseconds;
   }
 
+  static const standardWeights = [30, 25, 20, 15, 10];
+  String sort = 'subjects', publicName = '';
+  int minRating = 0;
+  List<int> weights = standardWeights;
+  bool grid = false;
+
+  void resetPreferences() {
+    sort = 'subjects';
+    publicName = '';
+    minRating = 0;
+    weights = standardWeights;
+    grid = false;
+  }
+
+  Data preferences({required bool planned}) {
+    if (planned && (sort == 'fresh' || sort == 'near')) sort = 'subjects';
+    if (planned && weights.first == 100) weights = standardWeights;
+    return {
+      if (sort != 'subjects') 'sort': sort,
+      if (publicName.isNotEmpty) 'publicName': publicName,
+      if (minRating > 0) 'minRating': minRating,
+      if (sort == 'relevance') 'weights': weights,
+    };
+  }
+
   final Api api;
   final selectedSubjects = <String>[];
   final int Function() _now;

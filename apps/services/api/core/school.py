@@ -1,0 +1,301 @@
+"""Résultats individuels. Les moyennes ne mélangent jamais les sources."""
+
+import csv
+import hashlib
+import re
+from datetime import date, timedelta
+from decimal import Decimal, ROUND_HALF_UP
+
+from django.utils import timezone
+from .common import audit, banned, limit, now, one, open_box, require, seal
+from .models import Block, Booking, Child, SchoolRecord, Subject
+from .public_text import clean_public, display_public
+
+FAMILY = "school/learners/<uuid:id>"
+LESSON = "school/lessons/<uuid:id>"
+ROUTES = {FAMILY: "GET POST", LESSON: "GET POST"}
+
+
+def decimal(value, minimum, maximum):
+    require(type(value) in (int, float) and minimum <= value <= maximum)
+    value = Decimal(str(value))
+    require(value.as_tuple().exponent >= -2)
+    return value
+
+
+def rounded(value):
+    return float(value.quantize(Decimal(".01"), rounding=ROUND_HALF_UP))
+
+
+def statistics(rows):
+    buckets = {}
+    for item in rows:
+        key = item["source"], item["subject"]
+        group = buckets.setdefault(key, [])
+        if item["score"] is None:
+            continue
+        value = Decimal(str(item["score"])) * 20 / item["scale"]
+        item["normalized"] = rounded(value)
+        group.append((value, Decimal(str(item["weight"]))))
+    output = []
+    for (source, subject), values in sorted(buckets.items()):
+        total = sum(n * c for n, c in values)
+        weights = sum(c for _, c in values)
+        output.append(
+            dict(
+                source=source,
+                subject=subject,
+                count=len(values),
+                average=rounded(total / weights) if weights else None,
+                change=(
+                    rounded(values[-1][0] - values[0][0]) if len(values) > 1 else None
+                ),
+                decline=len(values) > 1 and values[-1][0] < values[-2][0],
+            )
+        )
+    return output
+
+
+def period(params):
+    require(
+        set(params) <= {"period", "year"}
+        and all(len(params.getlist(k)) == 1 for k in params)
+    )
+    today = timezone.localdate()
+    selector = params.get("period", "year")
+    if selector in ("week", "month"):
+        require("year" not in params)
+        start = (
+            today.replace(day=1)
+            if selector == "month"
+            else today - timedelta(days=today.weekday())
+        )
+        return start, today
+    require(selector == "year")
+    raw = params.get("year", str(today.year))
+    require(re.fullmatch(r"[0-9]{4}", raw))
+    year = int(raw)
+    require(2000 <= year <= today.year)
+    return date(year, 1, 1), min(today, date(year, 12, 31))
+
+
+def import_csv(s, child, text):
+    require(isinstance(text, str) and 1 <= len(text.encode()) <= 16000)
+    try:
+        rows = list(
+            csv.reader(text.lstrip("\ufeff").splitlines(), delimiter=";", strict=True)
+        )
+    except csv.Error:
+        require(False, "Fichier CSV illisible.")
+    require(
+        2 <= len(rows) <= 51
+        and rows[0]
+        == ["date", "matiere", "type", "note", "bareme", "coefficient", "appreciation"],
+        "Vérifiez les colonnes et le nombre de lignes du fichier CSV.",
+    )
+    for i, row in enumerate(rows[1:], 2):
+        require(len(row) == 7, f"Ligne {i} incomplète.")
+        day, subject, kind, score, scale, weight, comment = [v.strip() for v in row]
+        require(
+            re.fullmatch(r"[0-9]{1,4}", scale)
+            and re.fullmatch(r"[0-9]{1,3}([.,][0-9]{1,2})?", weight)
+            and (score == "ABS" or re.fullmatch(r"[0-9]{1,4}([.,][0-9]{1,2})?", score)),
+            f"Note, barème ou coefficient invalide à la ligne {i}.",
+        )
+        token = hashlib.sha256(str((child.pk, row)).encode()).hexdigest()[:40]
+        save(
+            s,
+            child,
+            None,
+            dict(
+                token=token,
+                subject=subject,
+                kind=kind,
+                day=day,
+                score=None if score == "ABS" else float(score.replace(",", ".")),
+                scale=int(scale),
+                weight=float(weight.replace(",", ".")),
+                comment=comment,
+            ),
+            imported=True,
+        )
+    return dict(year=max(row[0].strip()[:4] for row in rows[1:]))
+
+
+def save(s, child, lesson, data, imported=False):
+    token = data.get("token")
+    require(isinstance(token, str) and re.fullmatch("[a-f0-9]{40}", token))
+    if lesson:
+        require(set(data) == {"token", "comment", "revision"})
+        day = lesson.start.date()
+        require(type(data["revision"]) is int)
+        fields = dict(
+            comment=clean_public(data["comment"], 400), revision=data["revision"]
+        )
+    else:
+        require(
+            set(data)
+            == {
+                "token",
+                "day",
+                "score",
+                "scale",
+                "weight",
+                "subject",
+                "comment",
+                "kind",
+            }
+        )
+        require(data["kind"] in ("Examen", "Devoir", "Interrogation"))
+        require(
+            isinstance(data["day"], str)
+            and re.fullmatch(r"\d{4}-\d\d-\d\d", data["day"])
+        )
+        day = date.fromisoformat(data["day"])
+        require(date(2000, 1, 1) <= day <= timezone.localdate())
+        title = clean_public(data["subject"])
+        require(Subject.objects.filter(title=title, active=True).exists())
+        score, scale = data["score"], data["scale"]
+        require(type(scale) is int and 1 <= scale <= 1000)
+        if score is not None:
+            decimal(score, 0, scale)
+        decimal(data["weight"], 0.01, 100)
+        fields = dict(
+            subject=title,
+            score=score,
+            scale=scale,
+            weight=data["weight"],
+            kind=data["kind"],
+            comment=clean_public(data["comment"], 400) if data["comment"] != "" else "",
+        )
+    if imported:
+        fields["source"] = "import"
+    old = SchoolRecord.objects.filter(author=s.owner, token=token).first()
+    if old:
+        require(
+            old.child_id == child.pk
+            and old.booking_id == getattr(lesson, "pk", None)
+            and old.day == day
+            and open_box(old.payload) == fields,
+            "Saisie déjà utilisée.",
+            409,
+        )
+        return {"saved": True}
+    if lesson:
+        require(
+            fields["revision"]
+            == SchoolRecord.objects.filter(booking=lesson).count() + 1,
+            "Le rapport a été modifié. Actualisez.",
+            409,
+        )
+    entry = SchoolRecord.objects.create(
+        child=child,
+        booking=lesson,
+        author=s.owner,
+        day=day,
+        token=token,
+        payload=seal(fields),
+    )
+    if lesson:
+        audit(s.owner, "Complément au rapport pédagogique", entry, child.owner)
+    else:
+        audit(s.owner, "Résultat scolaire déclaré", entry)
+    return {"saved": True}
+
+
+def handle(r, p, id, s, d):
+    parent = p == FAMILY
+    require(s.role == ("parent" if parent else "teacher"), "Accès refusé.", 403)
+    write = r.method == "POST"
+    lesson = None
+    lessons = Booking.objects.filter(
+        state="Terminée",
+        tutor__fixture=s.owner.fixture,
+        quote__parent__fixture=s.owner.fixture,
+    )
+    if parent:
+        children = Child.objects.filter(owner=s.owner)
+        child = one(children.select_for_update() if write else children, pk=id)
+        lessons = (
+            lessons.filter(child=child, quote__parent=s.owner)
+            .exclude(
+                tutor_id__in=Block.objects.filter(owner=s.owner).values("target_id")
+            )
+            .exclude(
+                tutor_id__in=Block.objects.filter(target=s.owner).values("owner_id")
+            )
+        )
+    else:
+        lessons = lessons.filter(tutor=s.owner)
+        lesson = one(
+            lessons.select_for_update(of=("self",)) if write else lessons, pk=id
+        )
+        child = lesson.child
+        require(
+            child.owner_id == lesson.quote.parent_id
+            and not banned(s.owner, child.owner),
+            "Accès refusé.",
+            403,
+        )
+        lessons = lessons.filter(child=child, quote__parent=child.owner)
+    if write:
+        limit("school-add:" + str(s.owner_id), 50, 600)
+        if parent and set(d) == {"csv"}:
+            limit("school-csv:" + str(s.owner_id), 5, 600)
+            return import_csv(s, child, d["csv"])
+        return save(s, child, lesson, d)
+
+    first, last = period(r.query_params)
+    rows, reports, additions = [], [], {}
+    records = SchoolRecord.objects.filter(child=child, day__range=(first, last))
+    if parent:
+        for record in records.filter(booking=None, author=s.owner).order_by(
+            "day", "created"
+        ):
+            rows.append(
+                dict(day=record.day.isoformat(), source="parent")
+                | open_box(record.payload)
+            )
+    for record in records.filter(booking__in=lessons).order_by("created", "id"):
+        additions.setdefault(record.booking_id, []).append(
+            dict(**open_box(record.payload), created=record.created.isoformat())
+        )
+    for b in (
+        lessons.filter(start__date__range=(first, last))
+        .select_related("quote")
+        .order_by("start", "id")
+    ):
+        title = b.quote.filters["subject"]
+        day = b.start.date().isoformat()
+        if b.assessment:
+            rows.append(
+                dict(
+                    day=day,
+                    subject=title,
+                    source="teacher",
+                    weight=1,
+                    kind="Séance",
+                    scale=b.assessment["scale"],
+                    score=b.assessment["score"],
+                    comment=display_public(b.assessment["comment"]),
+                )
+            )
+        reports.append(
+            dict(
+                lesson=str(b.pk),
+                day=day,
+                subject=title,
+                original={k: display_public(v) for k, v in b.report.items()},
+                additions=additions.get(b.pk, []),
+            )
+        )
+    rows.sort(key=lambda row: row["day"])
+    audit(s.owner, "Consultation des résultats scolaires", child if parent else lesson)
+    return dict(
+        start=first.isoformat(),
+        end=last.isoformat(),
+        updated=now().isoformat(),
+        stats=statistics(rows),
+        grades=rows,
+        reports=reports,
+    )

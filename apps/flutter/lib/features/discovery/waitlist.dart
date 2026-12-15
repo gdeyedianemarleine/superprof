@@ -16,6 +16,9 @@ Widget _alertCriteria(Data row) {
       txt(
         "${row['area']} · ${row['duration']} min${lang == '' ? '' : ' · $lang'}",
       ),
+      if (row['publicName'] != null) txt("Nom public · ${row['publicName']}"),
+      if (row['minRating'] != null)
+        txt("Note minimale · ${row['minRating']} / 5"),
       if (planned)
         txt("Cours le ${dateStr(row['start'])} · Abidjan")
       else
@@ -64,6 +67,8 @@ extension AvailabilityAlerts on AppState {
               'budget': budget,
               'radius': radius,
               'language': language,
+              if (feed.publicName.isNotEmpty) 'publicName': feed.publicName,
+              if (feed.minRating > 0) 'minRating': feed.minRating,
               'start': start?.toIso8601String(),
             }),
             color: paper,

@@ -22,6 +22,25 @@ ROLES = {"admin": "Administration", "verifier": "Vérification", "support": "Ass
 # Ne jamais transmettre Event.action tel quel. Le journal contient aussi des
 # références internes, des commandes de réservation et des notifications.
 OPERATIONS = {
+    "Export pilotage pdf": "Export du pilotage en PDF",
+    "Export pilotage xlsx": "Export du pilotage en XLSX",
+    "Consultation CV": "Consultation d’un CV",
+    "Brouillon de recrutement": "Création d’une annonce",
+    "Publication offre": "Publication d’une annonce",
+    "Archivage offre": "Archivage d’une annonce",
+    "Mise à jour emploi ou formation": "Décision sur un dossier de candidature",
+    **{
+        x: x for x in ("Création CMS", "Révision CMS", "Publication CMS", "Retrait CMS")
+    },
+    **{
+        x: x
+        for x in (
+            "Lecture contact",
+            "Prise en charge contact",
+            "Clôture contact",
+            "Indésirable contact",
+        )
+    },
     **{x: x for x in ("Secteur actif", "Secteur suspendu", "Secteur créé")},
     "Compte suspendu": "Compte suspendu",
     "Compte réactivé": "Compte réactivé",

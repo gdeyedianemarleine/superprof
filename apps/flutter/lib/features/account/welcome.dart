@@ -140,6 +140,31 @@ extension WelcomeScreen on AppState {
                         ],
                         space,
                         languageChoice(),
+                        if (registrationAvailable)
+                          Wrap(
+                            alignment: WrapAlignment.center,
+                            children: [
+                              TextButton(
+                                onPressed: busy ? null : contactUs,
+                                child: const Text('Contact'),
+                              ),
+                              for (final link in [
+                                ('faq', 'FAQ'),
+                                ('article', 'Blog'),
+                                ('cgu', tr('Conditions', 'Terms')),
+                                ('privacy', tr('Confidentialité', 'Privacy')),
+                              ])
+                                TextButton(
+                                  onPressed: busy
+                                      ? null
+                                      : () => resources(
+                                          category: link.$1,
+                                          public: true,
+                                        ),
+                                  child: Text(link.$2),
+                                ),
+                            ],
+                          ),
                       ],
                     ),
                   ),

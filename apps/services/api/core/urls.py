@@ -7,6 +7,14 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from .lessons import *
 from . import (
+    school,
+    library,
+    learner_details,
+    search_history,
+    cms,
+    recruitment,
+    insights,
+    family_budget,
     locations,
     pedagogy,
     privacy,
@@ -35,6 +43,16 @@ from . import (
 )
 
 routes = {
+    "public/cms": "GET",
+    **school.ROUTES,
+    **library.ROUTES,
+    **learner_details.ROUTES,
+    **search_history.ROUTES,
+    "public/contact": "POST",
+    **cms.ROUTES,
+    **recruitment.ROUTES,
+    **insights.ROUTES,
+    **family_budget.ROUTES,
     **locations.ROUTES,
     **email_verification.ROUTES,
     **checkout.ROUTES,
@@ -159,6 +177,18 @@ def dispatch(r, p, id, s, d):
     def only(role):
         require(s.role == role, "Rôle interdit.", 403)
 
+    for module in (
+        school,
+        library,
+        learner_details,
+        search_history,
+        cms,
+        recruitment,
+        insights,
+        family_budget,
+    ):
+        if p in module.ROUTES:
+            return module.handle(r, p, id, s, d)
     if p in locations.ROUTES:
         return locations.handle(r, p, s, d)
     if p in email_verification.ROUTES:
@@ -495,6 +525,8 @@ def dispatch(r, p, id, s, d):
         )
         return update(live, d, t)
     if p == "searches":
+        from .geo import preferences
+
         limit("search" + str(a.pk), 60, 600)
         h = one(a.home_set, pk=d["home"], archived=False)
         f = {
@@ -515,6 +547,7 @@ def dispatch(r, p, id, s, d):
             and type(f["radius"]) is int
             and type(f["duration"]) is int
         )
+        f.update(preferences(d))
         require(("subjects" in d) != ("subject" in d), "Choisissez les matières.")
         requested = d.get("subjects", [d.get("subject")])
         require(isinstance(requested, list) and 1 <= len(requested) <= 20)
@@ -552,7 +585,10 @@ def dispatch(r, p, id, s, d):
         search = Search.objects.create(
             session=s, home=h, filters=f, expires=t + mins(10)
         )
-        return snapshot(search)
+        results = snapshot(search)
+
+        search_history.remember(s, f)
+        return results
     if p.startswith("searches/"):
         search = one(s.search_set.select_for_update(), pk=id)
         if get:
@@ -565,6 +601,8 @@ def dispatch(r, p, id, s, d):
         require(search.home.confirmed, "Confirmez un point précis avant la demande.")
         o = one(Offer.objects.select_related("subject"), pk=d["offer"])
         filters = search.filters.copy()
+        for key in ("sort", "weights", "minRating", "publicName"):
+            filters.pop(key, None)
         if "subjects" in filters:
             # Une séance, un tarif et un suivi pédagogique pour la matière choisie.
             require(
@@ -644,6 +682,10 @@ def dispatch(r, p, id, s, d):
 
 
 def process(r, p, id):
+    if p == "public/contact":
+        return cms.public_contact(r)
+    if p == "public/cms":
+        return cms.public_pages(r)
     d = r.data
     require(isinstance(d, dict))
     mobile = r.headers.get("X-Mobile") == "1"

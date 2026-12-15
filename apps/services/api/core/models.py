@@ -333,3 +333,16 @@ class ServiceZone(Entity):
         constraints = [
             m.UniqueConstraint(fields=["fixture", "key"], name="service_zone_key")
         ]
+
+
+from .school_models import SchoolRecord
+from .cms_models import CmsEntry, CmsRevision, ContactRequest
+from .learner_models import LearnerDetails
+from .recruitment_models import (
+    CareerPost,
+    CareerApplication,
+    CareerFavorite,
+    CareerSubscription,
+)
+from .budget_models import FamilyBudget
+from .library_models import TeachingResource

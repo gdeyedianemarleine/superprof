@@ -1,3 +1,7 @@
+import 'dart:convert';
+import 'package:file_picker/file_picker.dart';
+import 'cms_desk.dart';
+import 'recruitment_desk.dart';
 import 'package:flutter/material.dart';
 import '../../network.dart';
 import '../../ui.dart';
@@ -6,13 +10,21 @@ import 'reconciliation.dart';
 import 'refund_requests.dart';
 
 part 'dashboard.dart';
+part 'insights.dart';
+part 'reservation_agenda.dart';
 part 'coverage.dart';
 part 'access.dart';
 part 'personnel.dart';
 part 'service_zones.dart';
 
 class OperationsPanel extends StatefulWidget {
-  const OperationsPanel({super.key, required this.api, this.onExpired});
+  const OperationsPanel({
+    super.key,
+    required this.api,
+    this.onExpired,
+    this.initialSection,
+  });
+  final String? initialSection;
   final Api api;
   final VoidCallback? onExpired;
   @override
@@ -21,6 +33,8 @@ class OperationsPanel extends StatefulWidget {
 
 enum _Section {
   overview('Synthèse'),
+  insights('Indicateurs'),
+  reservations('Réservations'),
   finance('Finances'),
   coverage('Couverture'),
   zones('Secteurs'),
@@ -37,6 +51,8 @@ enum _Section {
 class _OperationsPanelState extends State<OperationsPanel> {
   _Section section = _Section.overview;
   Data? snapshot;
+  String? reservationState, reservationFlag, reservationSubject;
+  DateTimeRange? agendaRange;
   int page = 1;
   String? status, role, financialStatus;
   String? coverageArea, coverageSubject;
@@ -117,6 +133,11 @@ class _OperationsPanelState extends State<OperationsPanel> {
   @override
   void initState() {
     super.initState();
+    section =
+        _Section.values
+            .where((item) => item.name == widget.initialSection)
+            .firstOrNull ??
+        _Section.overview;
     refresh();
   }
 
@@ -159,6 +180,8 @@ class _OperationsPanelState extends State<OperationsPanel> {
         _Section.overview || _Section.finance => financeUrl,
         _Section.users || _Section.team => accountsUrl,
         _Section.coverage => coverageUrl,
+        _Section.insights => insightsUrl,
+        _Section.reservations => agendaUrl,
         _Section.zones => 'admin/zones',
         _Section.journal => auditUrl,
         _Section.subjects => 'admin/subjects',
@@ -169,6 +192,8 @@ class _OperationsPanelState extends State<OperationsPanel> {
         education = response as Data;
       } else if ([
         _Section.overview,
+        _Section.insights,
+        _Section.reservations,
         _Section.finance,
         _Section.coverage,
         _Section.users,
@@ -198,7 +223,9 @@ class _OperationsPanelState extends State<OperationsPanel> {
       }
     } catch (e) {
       if (alive())
-        error = create != null
+        error = e == 'Administration interdite.'
+            ? 'Accès réservé à l’administration.'
+            : create != null
             ? (e is String ? e : 'Ajout non confirmé. Actualisez le catalogue.')
             : update == null
             ? 'Chargement impossible. Vérifiez votre connexion.'
@@ -413,6 +440,8 @@ class _OperationsPanelState extends State<OperationsPanel> {
     final compact =
         MediaQuery.sizeOf(context).width < 520 &&
         MediaQuery.textScalerOf(context).scale(16) >= 24;
+    const more = [_Section.insights, _Section.reservations];
+    final wide = MediaQuery.sizeOf(context).width >= 1000;
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 1050),
@@ -422,7 +451,54 @@ class _OperationsPanelState extends State<OperationsPanel> {
           children: [
             Row(
               children: [
-                Expanded(child: bold(compact ? 'Admin' : 'Administration', 24)),
+                Expanded(
+                  child: bold(
+                    compact ? 'Admin' : 'Administration',
+                    compact ? 19 : 24,
+                  ),
+                ),
+                PopupMenuButton<String>(
+                  tooltip: 'Autres outils',
+                  enabled: !working,
+                  icon: const Icon(Icons.apps_outlined),
+                  itemBuilder: (_) => [
+                    for (final item in more)
+                      CheckedPopupMenuItem(
+                        value: item.name,
+                        checked: section == item,
+                        child: Text(item.label),
+                      ),
+                    const PopupMenuItem(value: 'cms', child: Text('Contenus')),
+                    const PopupMenuItem(
+                      value: 'jobs',
+                      child: Text('Recrutement'),
+                    ),
+                  ],
+                  onSelected: (value) {
+                    final item = more
+                        .where((item) => item.name == value)
+                        .firstOrNull;
+                    if (item != null) {
+                      navigate(item);
+                      return;
+                    }
+                    final cms = value == 'cms';
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => Scaffold(
+                          appBar: AppBar(
+                            title: Text(cms ? 'Contenus' : 'Recrutement'),
+                          ),
+                          body: SafeArea(
+                            child: cms
+                                ? CmsDesk(api: widget.api)
+                                : RecruitmentDesk(api: widget.api),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
                 IconButton(
                   tooltip: 'Actualiser',
                   onPressed: working ? null : () => refresh(),
@@ -438,31 +514,34 @@ class _OperationsPanelState extends State<OperationsPanel> {
                 alignment: WrapAlignment.spaceEvenly,
                 children: [
                   for (final item in _Section.values)
-                    Semantics(
-                      selected: section == item,
-                      child: TextButton(
-                        style: TextButton.styleFrom(
-                          backgroundColor: section == item
-                              ? green
-                              : Colors.transparent,
-                          minimumSize: const Size(48, 48),
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
+                    if (wide || !more.contains(item))
+                      Semantics(
+                        selected: section == item,
+                        child: TextButton(
+                          style: TextButton.styleFrom(
+                            backgroundColor: section == item
+                                ? green
+                                : Colors.transparent,
+                            minimumSize: const Size(48, 48),
+                            padding: EdgeInsets.symmetric(
+                              horizontal: compact ? 4 : 10,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          onPressed: working
+                              ? null
+                              : () {
+                                  navigate(item);
+                                },
+                          child: bold(
+                            item.label,
+                            14,
+                            section == item ? Colors.white : ink,
                           ),
                         ),
-                        onPressed: working
-                            ? null
-                            : () {
-                                navigate(item);
-                              },
-                        child: bold(
-                          item.label,
-                          14,
-                          section == item ? Colors.white : ink,
-                        ),
                       ),
-                    ),
                 ],
               ),
               padding: 4,
@@ -491,6 +570,7 @@ class _OperationsPanelState extends State<OperationsPanel> {
             if (section == _Section.users) ...[userFilters(), space],
             if (team) ...[teamFilters(), space],
             if (section == _Section.finance ||
+                section == _Section.insights ||
                 section == _Section.coverage ||
                 section == _Section.overview) ...[
               periodFilters(),
@@ -499,12 +579,18 @@ class _OperationsPanelState extends State<OperationsPanel> {
             if (working)
               const LinearProgressIndicator()
             else if (error != null) ...[
-              Semantics(
-                liveRegion: true,
-                child: txt(error!, 15, const Color(0xffa12a34)),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Semantics(
+                    liveRegion: true,
+                    child: txt(error!, 15, const Color(0xffa12a34)),
+                  ),
+                  gap,
+                  button('Réessayer', () => refresh()),
+                ],
               ),
-              gap,
-              button('Réessayer', () => refresh()),
+              if (section == _Section.reservations) resetAgendaButton(),
               if (section == _Section.coverage && coverageFiltered)
                 clearCoverageButton(),
               if (section == _Section.overview && rows.isNotEmpty) ...[
@@ -518,6 +604,10 @@ class _OperationsPanelState extends State<OperationsPanel> {
                 ...userList(snapshot!)
               else if (section == _Section.overview)
                 ...overview(snapshot!)
+              else if (section == _Section.reservations)
+                ...agenda(snapshot!)
+              else if (section == _Section.insights)
+                ...insights(snapshot!)
               else if (section == _Section.coverage)
                 ...coverageReport(snapshot!)
               else

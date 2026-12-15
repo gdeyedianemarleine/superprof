@@ -88,6 +88,8 @@ class OperationsTests(TransactionTestCase):
         agent.name = "SECRET CONFIDENTIEL"
         agent.save()
         audit(agent, agent.name, self.subject)
+        audit(agent, "Consultation CV", self.subject)
+        audit(agent, "Export pilotage pdf", self.subject)
         audit(agent, "Validation", self.subject)
         audit(verifier, "Validation", self.subject)
         stale = Event.objects.create(
@@ -95,6 +97,9 @@ class OperationsTests(TransactionTestCase):
         )
         Event.objects.filter(pk=stale.pk).update(created=now() - timedelta(days=2))
         unfiltered = tests.api(self.admin, "admin/audit")
+        labels = {row["operation"] for row in unfiltered["items"]}
+        self.assertIn("Consultation d’un CV", labels)
+        self.assertIn("Export du pilotage en PDF", labels)
         self.assertNotIn("SECRET", str(unfiltered))
         self.assertNotIn(agent.phone, str(unfiltered))
         self.assertNotIn(str(self.subject.pk), str(unfiltered))

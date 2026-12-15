@@ -302,6 +302,31 @@ extension ParentHome on AppState {
           gap,
           for (final entry in <(IconData, String, VoidCallback)>[
             (
+              Icons.folder_shared_outlined,
+              tr('Dossiers des enfants', 'Learner records'),
+              () => run(learnerDetails),
+            ),
+            (
+              Icons.history,
+              tr('Recherches récentes', 'Recent searches'),
+              searchHistory,
+            ),
+            (
+              Icons.school_outlined,
+              tr('Résultats scolaires', 'School results'),
+              () => run(schoolResults),
+            ),
+            (
+              Icons.savings_outlined,
+              tr('Budget et dépenses', 'Budget and spending'),
+              () => run(familyBudget),
+            ),
+            (
+              Icons.menu_book_outlined,
+              tr('Ressources', 'Resources'),
+              () => resources(),
+            ),
+            (
               Icons.chat_bubble_outline,
               tr('Messagerie', 'Messages'),
               () => go(2),

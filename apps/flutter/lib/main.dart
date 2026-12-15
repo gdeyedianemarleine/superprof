@@ -2,6 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'features/guide.dart';
+import 'features/account/cms_desk.dart';
+import 'features/account/library_desk.dart';
+import 'features/account/recruitment_desk.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
@@ -24,10 +27,15 @@ import 'features/discovery/national.dart';
 import 'features/discovery/map.dart';
 import 'features/account/privacy_export.dart';
 part 'features/discovery/shortlist.dart';
+part 'features/discovery/history.dart';
 part 'features/discovery/explorer.dart';
 part 'features/account/account.dart';
+part 'features/account/destinations.dart';
+part 'features/booking/family_budget.dart';
+part 'features/booking/school.dart';
 part 'features/account/welcome.dart';
 part 'features/account/parent_home.dart';
+part 'features/account/learner_details.dart';
 part 'features/account/teacher_home.dart';
 part 'features/account/language.dart';
 part 'features/account/verification.dart';
@@ -80,6 +88,8 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
   String? live;
   DateTime? until;
   Position? lastPosition;
+  String adminSection = "overview";
+  String entryPath = kIsWeb ? Uri.base.path : "/";
   int seq = 0, generation = 0;
   String get role => me?['role'] ?? '';
   bool english = false;
@@ -188,6 +198,7 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
             );
     } finally {
       change(() => ready = true);
+      if (me == null && registrationAvailable) openPublicPage();
     }
   }
 
@@ -197,6 +208,8 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
     refresh?.cancel();
     feed.stop();
     feed.selectedSubjects.clear();
+    feed.resetPreferences();
+    adminSection = "overview";
     final stopping = stopGps();
     me = child = home = null;
     tab = 0;
@@ -288,6 +301,7 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
     if (!staff) bookings = await api.call('bookings');
     if (!mounted || id != generation) return;
     inbox.start(api.sessionId);
+    if (firstLoad) openDestination();
     change(() {});
   }
 
@@ -634,6 +648,7 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
                 ? account()
                 : role == 'admin'
                 ? OperationsPanel(
+                    initialSection: adminSection,
                     api: api,
                     onExpired: () => run(() async {
                       throw SessionExpired();

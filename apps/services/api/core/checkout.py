@@ -194,6 +194,10 @@ def advance(pk):
                     current.state = "review"
                     audit(None, "Rapprochement Jèko à contrôler", b)
         current.save()
+        if current.state == "success":
+            from .family_budget import check_alert
+
+            check_alert(b.quote.parent, now().date().replace(day=1))
 
 
 def reconcile():

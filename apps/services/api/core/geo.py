@@ -1,4 +1,6 @@
 from itertools import groupby
+from bisect import insort
+from django.db.models import Avg, OuterRef, Subquery
 from django.contrib.gis.db.models.functions import Distance
 from django.contrib.gis.measure import D
 from django.db.models import BigIntegerField, F, Count, Window
@@ -9,6 +11,60 @@ from .profiles import public_name
 from .public_text import display_public, has_contact
 
 BANDS = ["Moins de 1 km", "1 à 2 km", "2 à 5 km", "5 à 10 km", "10 km ou plus"]
+
+
+SORTS = ("subjects", "near", "price_asc", "price_desc", "rating", "relevance", "fresh")
+WEIGHTS = [30, 25, 20, 15, 10]
+
+
+def preferences(data):
+    order = data.get("sort", "subjects")
+    require(
+        order in SORTS and not (data.get("start") and order in ("near", "fresh")),
+        "Tri indisponible pour cette recherche.",
+    )
+    result = {"sort": order} if order != "subjects" else {}
+    if "publicName" in data:
+        name = clean(data["publicName"], 40)
+        require(
+            all(c.isalpha() or c in " -’'." for c in name)
+            and any(c.isalpha() for c in name)
+            and not has_contact(name),
+            "Utilisez seulement le nom public du répétiteur.",
+        )
+        result["publicName"] = name
+    if "minRating" in data:
+        stars = data["minRating"]
+        require(type(stars) is int and 1 <= stars <= 5)
+        result["minRating"] = stars
+    if "weights" in data:
+        weights = data["weights"]
+        require(
+            order == "relevance"
+            and isinstance(weights, list)
+            and len(weights) == 5
+            and all(type(w) is int and w >= 0 for w in weights)
+            and sum(weights) == 100
+            and (not data.get("start") or weights[0] < 100),
+            "Les cinq pondérations doivent totaliser 100.",
+        )
+        result["weights"] = weights
+    return result
+
+
+def relevance(item, filters):
+    # Use only public bands. A more precise score would expose the private GPS.
+    weights = filters.get("weights", WEIGHTS)
+    live = "band" in item
+    values = [
+        1 - BANDS.index(item["band"]) / 4 if live else 0,
+        len(item.get("matches", [item])) / len(filters.get("subjects") or [item]),
+        1,  # Presence or calendar compatibility is mandatory.
+        item["rating"] / 5 if item.get("rating") is not None else 0.5,
+        max(0, 1 - item["price"]["total"] / max(filters["budget"], 1)),
+    ]
+    applicable = sum(weights) if live else sum(weights[1:])
+    return round(100 * sum(w * v for w, v in zip(weights, values)) / applicable, 1)
 
 
 def update(p, d, t):
@@ -152,6 +208,24 @@ def candidates(a, h, f, start, t, skip=None, *, page_size=None, offer_id=None):
             matched_count=Window(Count("id"), partition_by=F("tutor_id"))
         )
         order = ["-matched_count"] + (["distance"] if live else []) + ["tutor_id"]
+    sorting = f.get("sort", "subjects") if offer_id is None else "subjects"
+    custom = sorting != "subjects"
+    ratings = sorting in ("rating", "relevance") or (
+        "minRating" in f and offer_id is None
+    )
+    if ratings:
+        reviews = (
+            Booking.objects.filter(
+                tutor_id=OuterRef("tutor_id"), state="Terminée", rating__isnull=False
+            )
+            .filter(Q(moderation__isnull=True) | Q(moderation__state="Rétabli"))
+            .values("tutor_id")
+            .annotate(mean=Avg("rating"))
+            .values("mean")
+        )
+        offers = offers.annotate(stars=Subquery(reviews))
+        if f.get("minRating"):
+            offers = offers.filter(stars__gte=f["minRating"])
     rows = []
     # Do not LIMIT before checking calendar exceptions. Fetch ordered batches.
     offers = offers.only(
@@ -169,7 +243,17 @@ def candidates(a, h, f, start, t, skip=None, *, page_size=None, offer_id=None):
     ranked = offers.order_by(*order).iterator(chunk_size=32)
     for _, group in groupby(ranked, key=lambda offer: offer.tutor_id):
         choices = sorted(group, key=lambda offer: subjects.index(offer.subject.title))
+        if sorting in ("price_asc", "price_desc"):
+            choices.sort(
+                key=lambda choice: choice.total_xof, reverse=sorting == "price_desc"
+            )
         o = choices[0]
+        name = public_name(o.tutor.name)
+        if (
+            offer_id is None
+            and f.get("publicName", "").casefold() not in name.casefold()
+        ):
+            continue
         if has_contact(o.grade) or (
             f.get("language") and has_contact(o.tutor.language)
         ):
@@ -180,7 +264,7 @@ def candidates(a, h, f, start, t, skip=None, *, page_size=None, offer_id=None):
         item = dict(
             id=str(o.id),
             tutor=str(o.tutor_id),
-            name=public_name(o.tutor.name),
+            name=name,
             bio=display_public(o.tutor.bio),
             language=display_public(o.tutor.language),
             area=h.area,
@@ -209,10 +293,32 @@ def candidates(a, h, f, start, t, skip=None, *, page_size=None, offer_id=None):
                 expires=o.expires.isoformat(),
                 estimated=True,
             )
-        rows.append(item)
-        if page_size and len(rows) >= page_size:
-            break
-    return rows
+        if ratings:
+            item["rating"] = float(o.stars) if o.stars is not None else None
+        if custom:
+            if sorting == "relevance":
+                item["score"] = relevance(item, f)
+                priority = -item["score"]
+            elif sorting == "rating":
+                priority = -(item["rating"] or 0)
+            elif sorting == "fresh":
+                priority = item["age"]
+            elif sorting == "near":
+                priority = dist
+            else:
+                priority = price["total"] * (-1 if sorting == "price_desc" else 1)
+            # Bound memory while ranking every eligible tutor before pagination.
+            insort(
+                rows,
+                ((priority, -len(choices), dist if live else 0, item["tutor"]), item),
+            )
+            if page_size and len(rows) > page_size:
+                rows.pop()
+        else:
+            rows.append(item)
+            if page_size and len(rows) >= page_size:
+                break
+    return [item for _, item in rows] if custom else rows
 
 
 def visible_offer(items, offer_id):

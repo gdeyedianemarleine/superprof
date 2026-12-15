@@ -192,6 +192,8 @@ WAIT_ENTRY = obj(
         id=UUID,
         subject=TEXT,
         subjects=SUBJECTS,
+        publicName=dict(TEXT, minLength=1, maxLength=40),
+        minRating=dict(VERSION, maximum=5),
         grade=TEXT,
         area=TEXT,
         language=TEXT,
@@ -201,7 +203,7 @@ WAIT_ENTRY = obj(
         start=dict(STAMP, nullable=True),
         expires=STAMP,
     ),
-    optional=("subjects",),
+    optional=("subjects", "publicName", "minRating"),
 )
 PERIOD = dict(start=dict(TEXT, format="date"), end=dict(TEXT, format="date"))
 DIFFERENCE = obj(
@@ -408,6 +410,21 @@ def schemas():
                 home=UUID,
                 subject=TEXT,
                 subjects=SUBJECTS,
+                sort=dict(
+                    TEXT,
+                    enum=[
+                        "subjects",
+                        "near",
+                        "price_asc",
+                        "price_desc",
+                        "rating",
+                        "relevance",
+                        "fresh",
+                    ],
+                ),
+                minRating=dict(VERSION, maximum=5),
+                publicName=dict(TEXT, minLength=1, maxLength=40),
+                weights=dict(many(dict(NUMBER, maximum=100)), minItems=5, maxItems=5),
                 grade=TEXT,
                 duration={"type": "integer", "enum": [60, 90, 120]},
                 radius=RADIUS,
@@ -415,7 +432,16 @@ def schemas():
                 language=TEXT,
                 start=dict(STAMP, nullable=True),
             ),
-            optional=("subject", "subjects", "language", "start"),
+            optional=(
+                "subject",
+                "subjects",
+                "language",
+                "start",
+                "sort",
+                "minRating",
+                "publicName",
+                "weights",
+            ),
         )
         | {"oneOf": [{"required": ["subject"]}, {"required": ["subjects"]}]},
         "SearchSnapshot": obj(
@@ -434,11 +460,13 @@ def schemas():
                             subject=TEXT,
                             grade=TEXT,
                             tutor=UUID,
+                            rating={"type": "number", "nullable": True},
+                            score={"type": "number", "minimum": 0, "maximum": 100},
                             matches=many(
                                 obj(dict(id=UUID, subject=TEXT, price=ref("Price")))
                             ),
                         ),
-                        optional=("matches",),
+                        optional=("matches", "rating", "score"),
                     )
                 ),
             )
@@ -1455,6 +1483,241 @@ ERRORS = {
 }
 
 
+# Les paramètres d'une mutation ne doivent pas hériter des filtres de lecture.
+DAY = dict(TEXT, format="date")
+MONTH = dict(TEXT, pattern="^[0-9]{4}-(0[1-9]|1[0-2])$")
+RANGE = dict(start=DAY, end=DAY)
+CMS_FILTERS = dict(page=VERSION, kind=TEXT, q=TEXT, slug=TEXT)
+CAREER_FILTERS = dict(
+    page=VERSION, kind=TEXT, q=TEXT, area=TEXT, subject=TEXT, qualification=TEXT
+)
+PERIOD = dict(
+    period=dict(TEXT, enum=["week", "month", "year"]), year=dict(VERSION, minimum=2000)
+)
+READ_FILTERS = {
+    "me/search-history": dict(before=UUID),
+    "me/library": dict(page=VERSION, kind=TEXT),
+    "me/library/{id}": dict(answers=dict(TEXT, enum=["1"])),
+    "household/learners/{id}/details": dict(page=VERSION),
+    "school/learners/{id}": PERIOD,
+    "school/lessons/{id}": PERIOD,
+    "admin/insights": dict(RANGE, export=dict(TEXT, enum=["pdf", "xlsx"])),
+    "admin/reservations": dict(
+        RANGE, page=VERSION, subject=TEXT, state=TEXT, flag=TEXT
+    ),
+    "admin/contact": dict(page=VERSION, state=TEXT),
+    "public/cms": CMS_FILTERS,
+    "cms": CMS_FILTERS,
+    "admin/cms": CMS_FILTERS,
+    "admin/cms/{id}": dict(page=VERSION),
+    "careers": dict(CAREER_FILTERS, state=TEXT, favorites=dict(TEXT, enum=["1"])),
+    "career-applications": dict(CAREER_FILTERS, years=NUMBER, diploma=TEXT),
+    "me/budget": dict(page=VERSION, month=MONTH),
+}
+
+TOKEN = dict(TEXT, pattern="^[a-f0-9]{40}$")
+DOC = {"type": "object"}
+QUESTIONS = many(
+    obj(
+        dict(
+            prompt=TEXT, choices=dict(many(TEXT), minItems=2, maxItems=6), answer=NUMBER
+        )
+    )
+)
+RESOURCE = dict(
+    title=TEXT,
+    subject=TEXT,
+    grade=TEXT,
+    body=TEXT,
+    kind=TEXT,
+    questions=QUESTIONS,
+    correction=TEXT,
+)
+CMS_FIELDS = dict(title=TEXT, description=TEXT, body=TEXT)
+PRIVATE_FIELDS = obj(
+    dict(
+        first_name=TEXT,
+        age=dict(VERSION, nullable=True, maximum=99),
+        school=TEXT,
+        level=TEXT,
+        stream=TEXT,
+        difficulties=TEXT,
+        bulletin=TEXT,
+        goals=TEXT,
+        availability=TEXT,
+        preferences=TEXT,
+    )
+)
+NEW_SCHEMAS = {
+    "LearnerDetails": obj(dict(version=NUMBER, fields=PRIVATE_FIELDS)),
+    "BudgetLimit": obj(
+        dict(version=NUMBER, amount=dict(NUMBER, maximum=10**9), alert=BOOL)
+    ),
+    "TeachingResource": obj(RESOURCE),
+    "TeachingUpdate": obj(dict(RESOURCE, version=VERSION)),
+    "FamilyResult": {
+        "oneOf": [
+            obj(dict(csv=TEXT)),
+            obj(
+                dict(
+                    token=TOKEN,
+                    day=DAY,
+                    subject=TEXT,
+                    kind=dict(TEXT, enum=["Examen", "Devoir", "Interrogation"]),
+                    score={"type": "number", "nullable": True, "minimum": 0},
+                    weight={"type": "number", "minimum": 0.01, "maximum": 100},
+                    scale=dict(VERSION, maximum=1000),
+                    comment=TEXT,
+                )
+            ),
+        ]
+    },
+    "LessonRevision": obj(dict(token=TOKEN, comment=TEXT, revision=NUMBER)),
+    "ContactMessage": obj(
+        dict(
+            email=dict(TEXT, format="email"),
+            subject=dict(TEXT, maxLength=100),
+            message=dict(TEXT, minLength=10, maxLength=2000),
+            consent=dict(BOOL, enum=[True]),
+        )
+    ),
+    "ContactTransition": obj(
+        dict(version=VERSION, state=dict(TEXT, enum=["active", "closed", "spam"]))
+    ),
+    "NewPage": obj(dict(CMS_FIELDS, kind=TEXT, slug=TEXT)),
+    "PageTransition": {
+        "oneOf": [
+            obj(dict(CMS_FIELDS, version=VERSION, action=dict(TEXT, enum=["save"]))),
+            obj(
+                dict(
+                    version=VERSION, action=dict(TEXT, enum=["publish"]), number=VERSION
+                )
+            ),
+            obj(dict(version=VERSION, action=dict(TEXT, enum=["withdraw"]))),
+        ]
+    },
+    "CareerDraft": obj(
+        dict(
+            kind=dict(TEXT, enum=["job", "course", "webinar"]),
+            title=TEXT,
+            school=TEXT,
+            area=TEXT,
+            subject=TEXT,
+            qualification=TEXT,
+            description=TEXT,
+            deadline=DAY,
+            chapters=many(TEXT),
+        )
+    ),
+    "CareerAction": obj(
+        dict(
+            action=dict(TEXT, enum=["publish", "archive", "favorite", "apply"]),
+            enabled=BOOL,
+            diploma=TEXT,
+            years=NUMBER,
+            cv=TEXT,
+        ),
+        optional=("enabled", "diploma", "years", "cv"),
+    ),
+    "CareerSubscription": obj(dict(enabled=BOOL)),
+    "ApplicationAction": obj(
+        dict(
+            action=dict(
+                TEXT,
+                enum=["advance", "cv", "interview", "certify", "accepted", "declined"],
+            ),
+            version=VERSION,
+            interview=STAMP,
+        ),
+        optional=("version", "interview"),
+    ),
+}
+
+NEW_OPERATIONS = {
+    ("me/search-history", "get"): (
+        "Critères récents de la session parent",
+        None,
+        obj(dict(items=many(DOC), next=dict(UUID, nullable=True))),
+    ),
+    ("me/search-history", "delete"): (
+        "Effacer les recherches récentes",
+        None,
+        obj(dict(cleared=BOOL)),
+    ),
+    ("household/learners/{id}/details", "get"): (
+        "Fiche familiale privée et historique",
+        None,
+        obj(dict(fields=PRIVATE_FIELDS, version=NUMBER, history=many(DOC))),
+    ),
+    ("household/learners/{id}/details", "put"): (
+        "Modifier la fiche familiale",
+        "LearnerDetails",
+        obj(dict(version=NUMBER)),
+    ),
+    ("me/budget", "get"): ("Dépenses nettes et prévisions en XOF", None, DOC),
+    ("me/budget", "put"): ("Plafond mensuel et alerte", "BudgetLimit", DOC),
+    ("me/library", "get"): (
+        "Bibliothèque du répétiteur",
+        None,
+        obj(dict(items=many(DOC), more=BOOL)),
+    ),
+    ("me/library", "post"): ("Créer une ressource privée", "TeachingResource", DOC),
+    ("me/library/{id}", "get"): ("Consulter une ressource privée", None, DOC),
+    ("me/library/{id}", "put"): (
+        "Modifier une ressource privée",
+        "TeachingUpdate",
+        DOC,
+    ),
+    ("school/learners/{id}", "get"): ("Résultats et rapports par enfant", None, DOC),
+    ("school/learners/{id}", "post"): (
+        "Saisir une note ou importer un bulletin CSV",
+        "FamilyResult",
+        DOC,
+    ),
+    ("school/lessons/{id}", "get"): ("Suivi des séances attribuées", None, DOC),
+    ("school/lessons/{id}", "post"): (
+        "Compléter le rapport d’une séance",
+        "LessonRevision",
+        DOC,
+    ),
+    ("admin/insights", "get"): ("Indicateurs agrégés ou export en base64", None, DOC),
+    ("admin/reservations", "get"): ("Supervision des réservations", None, DOC),
+    ("public/contact", "post"): (
+        "Déposer une demande de contact",
+        "ContactMessage",
+        obj(dict(id=UUID)),
+    ),
+    ("admin/contact", "get"): ("File de contact sans données privées", None, DOC),
+    ("admin/contact/{id}", "get"): ("Consulter une demande de contact", None, DOC),
+    ("admin/contact/{id}", "post"): (
+        "Traiter une demande de contact",
+        "ContactTransition",
+        DOC,
+    ),
+    ("public/cms", "get"): ("Publications publiques", None, DOC),
+    ("cms", "get"): ("Ressources publiées", None, DOC),
+    ("admin/cms", "get"): ("Contenus et brouillons", None, DOC),
+    ("admin/cms", "post"): ("Créer un brouillon", "NewPage", DOC),
+    ("admin/cms/{id}", "get"): ("Historique des versions", None, DOC),
+    ("admin/cms/{id}", "post"): ("Réviser, publier ou retirer", "PageTransition", DOC),
+    ("careers", "get"): ("Offres et formations", None, DOC),
+    ("careers", "post"): ("Préparer une annonce", "CareerDraft", DOC),
+    ("careers/{id}", "post"): (
+        "Gestion ou candidature selon le rôle",
+        "CareerAction",
+        DOC,
+    ),
+    ("careers/subscription", "post"): ("Préférences emploi", "CareerSubscription", DOC),
+    ("career-applications", "get"): ("Dossiers de candidature autorisés", None, DOC),
+    ("career-applications/{id}", "post"): (
+        "Traiter ou suivre un dossier",
+        "ApplicationAction",
+        DOC,
+    ),
+}
+OPERATIONS.update(NEW_OPERATIONS)
+
+
 def enrich(schema: dict) -> dict:
     schema["security"] = [{"CookieSession": []}, {"MobileBearer": []}]
     schema["components"] = {
@@ -1462,12 +1725,18 @@ def enrich(schema: dict) -> dict:
             "CookieSession": {"type": "apiKey", "in": "cookie", "name": "minprof"},
             "MobileBearer": {"type": "http", "scheme": "bearer"},
         },
-        "schemas": schemas(),
+        "schemas": schemas() | NEW_SCHEMAS,
     }
     for path, methods in schema["paths"].items():
         route = path.removeprefix("/api/v1/")
         for method, op in methods.items():
-            if route in ("auth/demo", "auth/challenges", "auth/verify"):
+            if route in (
+                "public/contact",
+                "public/cms",
+                "auth/demo",
+                "auth/challenges",
+                "auth/verify",
+            ):
                 op["security"] = []
             op["parameters"].append(
                 {
@@ -1492,6 +1761,15 @@ def enrich(schema: dict) -> dict:
                 )
             for key, kind in ADMIN_FILTERS.get(route, {}).items():
                 op["parameters"].append({"in": "query", "name": key, "schema": kind})
+            if method == "get":
+                for key, kind in READ_FILTERS.get(route, {}).items():
+                    op["parameters"].append(
+                        {"in": "query", "name": key, "schema": kind}
+                    )
+            if method == "put" and route == "me/budget":
+                op["parameters"].append(
+                    {"in": "query", "name": "month", "schema": MONTH, "required": True}
+                )
             if route == "admin/audit":
                 for key, kind in (
                     ("date", dict(TEXT, format="date")),
