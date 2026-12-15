@@ -4,13 +4,15 @@ import os
 from pathlib import Path
 
 import fiona  # Charge les dépendances natives de GDAL dans l'ordre du wheel.
-from django.conf import settings
 from django.core.wsgi import get_wsgi_application
 from django.http import JsonResponse
 from django.urls import path, re_path
 from django.views.decorators.http import require_safe
 
-native = Path(fiona.__file__).resolve().parent.parent / "fiona.libs"
+wheel = Path(fiona.__file__).resolve().parent
+os.environ["PROJ_DATA"] = str(wheel / "proj_data")
+os.environ["GDAL_DATA"] = str(wheel / "gdal_data")
+native = wheel.parent / "fiona.libs"
 GDAL_LIBRARY_PATH = str(next(native.glob("libgdal-*.so*")))
 GEOS_LIBRARY_PATH = str(next(native.glob("libgeos_c-*.so*")))
 configured = os.getenv("MINPROF_ENV") == "production"
