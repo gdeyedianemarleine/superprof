@@ -95,3 +95,7 @@ if configured:
         urlpatterns.extend(api_patterns)
 if not configured or os.getenv("MINPROF_OPEN") != "true":
     urlpatterns.append(re_path(r"^api/v1/(?!auth/demo/?$)", unavailable))
+
+if launch_state == "production" and os.getenv("MINPROF_OPEN") == "true":
+    from core.initial_admin import state
+    urlpatterns.append(path("api/initial-staff", state))
