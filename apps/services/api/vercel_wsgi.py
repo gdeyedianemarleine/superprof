@@ -1,17 +1,18 @@
 """Entrée HTTP uniquement. Aucun réglage de développement sur Vercel."""
 
-import os
-from pathlib import Path
-
 import ctypes
+import os
+import platform
+from pathlib import Path
 
 try:
     ctypes.CDLL("libexpat.so.1")
 except OSError:
-    ctypes.CDLL(
-        str(Path(__file__).with_name("native") / "libexpat.so.1"),
-        mode=ctypes.RTLD_GLOBAL,
-    )
+    arch = platform.machine()
+    library = Path(__file__).with_name("native") / f"expat-{arch}.so"
+    if not library.is_file():
+        raise RuntimeError("Expat absent du paquet.")
+    ctypes.CDLL(str(library), mode=ctypes.RTLD_GLOBAL)
 
 import fiona  # Charge les dépendances natives de GDAL dans l'ordre du wheel.
 from django.core.wsgi import get_wsgi_application

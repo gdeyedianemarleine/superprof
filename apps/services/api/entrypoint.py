@@ -40,6 +40,10 @@ except Exception as error:
         reason = "initialization"
     else:
         reason = "configuration"
+    if reason in {"libexpat", "initialization", "OSError"}:
+        import platform
+
+        reason += "-" + platform.machine()
     failure = json.dumps(
         {"service": "MINPROF", "status": "unavailable", "component": reason}
     ).encode()

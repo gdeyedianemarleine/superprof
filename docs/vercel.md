@@ -4,7 +4,7 @@ Le projet [superprof-apps](https://vercel.com/gdeyedianemarleine-2016s-projects/
 
 ## Construire
 
-Sélectionner la branche main, le répertoire apps et le profil Other. La racine du dépôt est également prise en charge. Désactiver les surcharges des commandes d’installation, de compilation et du dossier de sortie. La configuration Git appelle `node build-web.mjs`, dépose uniquement le client dans public et confie api/index.py au runtime Python 3.12. Le paquet Fiona fournit GDAL et GEOS. Le fichier minprof-web.tgz contient les deux versions du client vérifiées par empreinte des sources. Un changement du client déclenche une compilation Flutter si l’export est périmé.
+Sélectionner la branche main, le répertoire apps et le profil Other. La racine du dépôt est également prise en charge. Désactiver les surcharges des commandes d’installation, de compilation et du dossier de sortie. La configuration Git appelle `node build-web.mjs`, dépose uniquement le client dans public et confie api/index.py au runtime Python 3.12. Le paquet Fiona fournit GDAL et GEOS. La bibliothèque Expat pour Linux x86_64 et ARM64 peut être reconstruite avec `bash infra/vercel-expat.sh`. Le fichier minprof-web.tgz contient les deux versions du client vérifiées par empreinte des sources. Un changement du client déclenche une compilation Flutter si l’export est périmé.
 
 Retirer MINPROF_API_URL et MINPROF_VALIDATED_HOST de Vercel. Pour les applications mobiles, MINPROF_API_URL reste une variable GitHub Actions. Ne jamais y placer de secret.
 
@@ -25,6 +25,8 @@ docker compose -f compose.production.yaml run --rm --no-deps jobs python manage.
 docker compose -f compose.production.yaml run --rm --no-deps jobs python manage.py check_integrations
 docker compose -f compose.production.yaml up -d jobs clamav
 docker compose -f compose.production.yaml exec jobs python manage.py provision_staff admin
+docker compose -f compose.production.yaml exec jobs python manage.py provision_staff support
+docker compose -f compose.production.yaml exec jobs python manage.py provision_staff verifier
 docker compose -f compose.production.yaml exec jobs python manage.py check_launch
 ```
 
