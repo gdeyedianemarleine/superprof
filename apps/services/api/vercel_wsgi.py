@@ -63,6 +63,9 @@ def health(request):
         "runtime": "django",
         "status": "configured" if configured else "configuration_required",
     }
+    payload["registration"] = (
+        "open" if configured and os.getenv("MINPROF_OPEN") == "true" else "closed"
+    )
     if not configured:
         from core.neon_health import status
 
@@ -70,6 +73,12 @@ def health(request):
 
         payload["database"] = status()
         payload.update(services())
+        if os.getenv("VERCEL_ENV") == "production":
+            secret = os.getenv("DJANGO_SECRET", "")
+            if len(secret.strip()) < 50 or len(set(secret)) < 15 or secret.startswith("django-insecure-"):
+                payload["registration"] = "signing_required"
+            elif os.getenv("VERCEL_PROJECT_PRODUCTION_URL") == "superprof-apps.vercel.app":
+                payload["registration"] = "awaiting_activation"
     return JsonResponse(payload)
 
 
