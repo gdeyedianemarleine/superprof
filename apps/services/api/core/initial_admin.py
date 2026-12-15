@@ -44,8 +44,12 @@ def state(request):
                 if request.method == "POST":
                     cur.execute("SELECT pg_advisory_xact_lock(7184099281)")
             owner = Account.objects.select_for_update().filter(phone=number).first()
-            if not owner or owner.fixture or not owner.active:
-                return result("ineligible")
+            if not owner:
+                return result("missing_account")
+            if owner.fixture:
+                return result("fixture")
+            if not owner.active:
+                return result("inactive")
             sessions = Session.objects.filter(owner=owner)
             if owner.roles == ["admin"]:
                 if Event.objects.filter(resource=owner.pk, action=ACTION).exists():
