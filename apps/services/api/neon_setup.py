@@ -1,0 +1,92 @@
+"""Initialisation explicite d'une base Neon vide, sans exposer le DSN."""
+
+import os
+import secrets
+import sys
+
+import psycopg
+from core.production import neon_database
+
+
+def target(value):
+    db = neon_database(value)
+    if db["NAME"] != "neondb" or db["DISABLE_SERVER_SIDE_CURSORS"]:
+        raise ValueError("Connexion directe à neondb requise.")
+    return db
+
+
+def prepare(db, initialize):
+    with psycopg.connect(
+        host=db["HOST"],
+        port=db["PORT"],
+        dbname=db["NAME"],
+        user=db["USER"],
+        password=db["PASSWORD"],
+        **db["OPTIONS"],
+    ) as conn:
+        if not initialize:
+            conn.read_only = True
+        with conn.cursor() as cur:
+            cur.execute("SELECT current_database(), current_schema()")
+            if cur.fetchone() != (db["NAME"], "public"):
+                raise ValueError("Base ou schéma inattendu.")
+            cur.execute("""
+                SELECT count(*) FROM pg_class c
+                WHERE c.relnamespace = 'public'::regnamespace
+                  AND c.relkind IN ('r','p','f','v','m','S')
+                  AND NOT EXISTS (
+                    SELECT FROM pg_depend d WHERE d.classid='pg_class'::regclass
+                      AND d.objid=c.oid AND d.deptype='e'
+                  )
+            """)
+            count = cur.fetchone()[0]
+            print(f"Relations publiques hors extensions : {count}")
+            cur.execute(
+                "SELECT extname FROM pg_extension WHERE extname IN ('postgis','btree_gist')"
+            )
+            installed = {r[0] for r in cur.fetchall()}
+            for ext in ("postgis", "btree_gist"):
+                print(ext, "installée" if ext in installed else "absente")
+            if not initialize:
+                return
+            if count:
+                raise ValueError("Schéma public déjà utilisé.")
+            cur.execute("CREATE EXTENSION IF NOT EXISTS postgis")
+            cur.execute("CREATE EXTENSION IF NOT EXISTS btree_gist")
+
+    import django
+    from django.conf import settings
+    from django.core.management import call_command
+
+    settings.configure(
+        SECRET_KEY=secrets.token_urlsafe(64),
+        INSTALLED_APPS=["django.contrib.contenttypes", "django.contrib.gis", "core"],
+        DATABASES={
+            "default": dict(db, ENGINE="django.contrib.gis.db.backends.postgis")
+        },
+        USE_TZ=True,
+        TIME_ZONE="Africa/Abidjan",
+        TESTING=False,
+        PRODUCTION=True,
+        EXTERNAL=True,
+        DEFAULT_AUTO_FIELD="django.db.models.BigAutoField",
+    )
+    django.setup()
+    call_command("migrate", interactive=False, verbosity=0)
+    call_command("check_launch", database_only=True)
+    call_command("import_subjects")
+    print("Initialisation terminée.")
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] not in (["audit"], ["init"]):
+        sys.exit("Choisir audit ou init.")
+    if not os.environ.get("NEON_DIRECT_URL"):
+        sys.exit("Secret NEON_DIRECT_URL absent.")
+    try:
+        prepare(target(os.environ.pop("NEON_DIRECT_URL")), sys.argv[1] == "init")
+    except Exception as error:
+        # Les messages du pilote peuvent contenir une partie de la connexion.
+        sys.exit(
+            f"Échec ({type(error).__name__}). Vérifier la connexion directe, les droits et le schéma public vide avant toute initialisation."
+        )

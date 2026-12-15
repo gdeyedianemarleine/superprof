@@ -1,0 +1,30 @@
+name: Base Neon MINPROF
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Audit en lecture seule ou initialisation de neondb vide"
+        required: true
+        type: choice
+        options: [audit, init]
+        default: audit
+permissions:
+  contents: read
+concurrency:
+  group: minprof-neon
+  cancel-in-progress: false
+jobs:
+  database:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: docker build -t minprof-neon -f apps/services/api/Dockerfile .
+      - name: Contrôler la base et exécuter le mode choisi
+        env:
+          NEON_DIRECT_URL: ${{ secrets.NEON_DIRECT_URL }}
+          MODE: ${{ inputs.mode }}
+        run: docker run --rm --user 10001:10001 -e NEON_DIRECT_URL minprof-neon python neon_setup.py "$MODE"
