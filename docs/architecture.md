@@ -38,7 +38,7 @@ Les comptes portent le rôle et l’agenda. Une présence par répétiteur. Un e
 
 ## Contrat de développement
 
-Routes dans [openapi.json](openapi.json), exportées depuis le même registre que le serveur. Cet inventaire ne décrit pas tous les schémas. Les exemples exécutables sont dans services/api/core/tests.py. Le préfixe est /api/v1. Envoyer X-Minprof avec la valeur 1 et Content-Type application/json. X-Mobile à 1 retourne un token pour Authorization Bearer. Après identification, le client joint X-Minprof-Session avec le session_id reçu pour écarter les requêtes issues d’un onglet resté sur une autre session. Les écritures de séance exigent Idempotency-Key sauf génération du code. Une commande exige la version retournée par GET bookings.
+Routes dans [openapi.json](openapi.json), exportées depuis le même registre que le serveur. Cet inventaire ne décrit pas tous les schémas. Les exemples exécutables sont dans apps/services/api/core/tests.py. Le préfixe est /api/v1. Envoyer X-Minprof avec la valeur 1 et Content-Type application/json. X-Mobile à 1 retourne un token pour Authorization Bearer. Après identification, le client joint X-Minprof-Session avec le session_id reçu pour écarter les requêtes issues d’un onglet resté sur une autre session. Les écritures de séance exigent Idempotency-Key sauf génération du code. Une commande exige la version retournée par GET bookings.
 
 | Étape | Corps JSON ou résultat |
 |---|---|

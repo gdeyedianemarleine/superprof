@@ -19,11 +19,11 @@ docker compose exec -e MINPROF_ENV=test -e DB_NAME=minprof_loadpilot api python 
 L’exécution mesurée utilisait Python sur l’hôte et PostgreSQL/PostGIS et Redis locaux dans des conteneurs. Le système Linux partagé disposait d’un quota de quatre processeurs et de 16 Gio de mémoire. Avec les dépendances Python installées et les ports locaux PostgreSQL et Redis accessibles, la commande équivalente est la suivante.
 
 ```sh
-cd services/api
+cd apps/services/api
 MINPROF_ENV=test DB_NAME=minprof_loadpilot python manage.py loadpilot
 ```
 
-La [commande](../services/api/core/management/commands/loadpilot.py) exige le mode test et le nom réservé indiqué. Elle crée une base PostgreSQL de test au nom aléatoire, applique les migrations, puis la supprime en fin d’exécution. Le compte local doit avoir le droit de créer une base et les extensions spatiales. Les compteurs de quotas expirent dans la base Redis de test. Aucun appel ne vise le serveur de démonstration.
+La [commande](../apps/services/api/core/management/commands/loadpilot.py) exige le mode test et le nom réservé indiqué. Elle crée une base PostgreSQL de test au nom aléatoire, applique les migrations, puis la supprime en fin d’exécution. Le compte local doit avoir le droit de créer une base et les extensions spatiales. Les compteurs de quotas expirent dans la base Redis de test. Aucun appel ne vise le serveur de démonstration.
 
 ## Ce qui est chronométré
 

@@ -12,7 +12,7 @@ Les contrôles passent par les routes HTTP de Django avec des comptes de démons
 | P0 | Indicateurs | `test_education_is_admin_only` vérifie le refus sans session et pour les rôles parent, professeur, assistance et vérification. |
 | P1 | Provenance | `test_education_aggregates_only` contrôle le pays CIV, les liens HTTPS Banque mondiale, la dernière observation, l’unicité des années et l’absence des identifiants de la séance témoin. |
 
-## Reproduction depuis services/api
+## Reproduction depuis apps/services/api
 
 Validation sur la base de test isolée avec la migration 0006 appliquée. Les 19 tests ont réussi, dont les huit contrôles indépendants ci-dessus.
 

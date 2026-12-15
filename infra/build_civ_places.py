@@ -9,7 +9,7 @@ import zipfile
 from pathlib import Path
 
 URL = "https://download.geonames.org/export/dump/CI.zip"
-DEST = Path(__file__).resolve().parents[1] / "services/api/core/civ_places.json"
+DEST = Path(__file__).resolve().parents[1] / "apps/services/api/core/civ_places.json"
 KINDS = {
     "PPL": "localité",
     "PPLL": "localité",

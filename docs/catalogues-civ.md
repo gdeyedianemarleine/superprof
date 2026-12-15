@@ -1,6 +1,6 @@
 # Répertoires géographiques de Côte d’Ivoire
 
-Ces deux bases de points ouvertes sont distribuées séparément dans `services/api/core`. Elles contiennent des points publics de référence et aucune position d’utilisateur. Les coordonnées sont en degrés WGS84. Dans `items`, chaque ligne donne le nom, la catégorie indicative, la zone connue, la latitude, la longitude et l’identifiant.
+Ces deux bases de points ouvertes sont distribuées séparément dans `apps/services/api/core`. Elles contiennent des points publics de référence et aucune position d’utilisateur. Les coordonnées sont en degrés WGS84. Dans `items`, chaque ligne donne le nom, la catégorie indicative, la zone connue, la latitude, la longitude et l’identifiant.
 
 ## Attribution et droits de réutilisation
 
@@ -19,7 +19,7 @@ python -m pip install osmium==4.4.0
 curl -fL https://download.geofabrik.de/africa/ivory-coast-latest.osm.pbf -o /tmp/ci.osm.pbf
 python infra/build_civ_osm.py /tmp/ci.osm.pbf
 python infra/build_civ_boundaries.py /tmp/ci.osm.pbf
-python -m unittest discover -s services/api/core -p test_civ_catalogs.py
+python -m unittest discover -s apps/services/api/core -p test_civ_catalogs.py
 ```
 
 Pour rejouer avec des archives figées, passer le chemin du ZIP GeoNames en argument du premier script et conserver le fichier PBF initial. Les champs sha256 identifient respectivement CI.txt décompressé et le PBF. Les URL de téléchargement pointent vers des sources évolutives. Examiner les variations et les cas ambigus avant de publier, puis redémarrer les processus de l’API pour renouveler l’index.

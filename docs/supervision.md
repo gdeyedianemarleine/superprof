@@ -6,7 +6,7 @@ Le [diagnostic initial](strategie/confiance.md) décrit la base `17f5c56`. Ce do
 
 ## Contrôles et décisions
 
-Les méthodes citées sans préfixe sont dans [test_supervision.py](../services/api/core/test_supervision.py), avec le préfixe `test_`. Les autres fichiers Python sont dans [core](../services/api/core) et les tests de widgets dans [flutter/test](../apps/flutter/test).
+Les méthodes citées sans préfixe sont dans [test_supervision.py](../apps/services/api/core/test_supervision.py), avec le préfixe `test_`. Les autres fichiers Python sont dans [core](../apps/services/api/core) et les tests de widgets dans [flutter/test](../apps/flutter/test).
 
 | Module | Priorité | Preuve et verdict | Réserve ou contrôle suivant |
 |---|---|---|---|
@@ -26,7 +26,7 @@ Les méthodes citées sans préfixe sont dans [test_supervision.py](../services/
 Depuis le dépôt, avec PostgreSQL/PostGIS, Redis et les dépendances de développement disponibles localement. Réserver le nom de base au processus de QA. Django crée puis détruit sa base de test. Ne jamais viser une base de production.
 
 ```sh
-cd services/api
+cd apps/services/api
 DB_NAME=minprof_qa MINPROF_ENV=test /workspace/.venv/bin/python manage.py test core.test_supervision
 ```
 

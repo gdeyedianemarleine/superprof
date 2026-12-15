@@ -1,6 +1,6 @@
 # Repères publics de Cocody
 
-Le fichier `services/api/core/landmarks.json` contient trois lieux connus de la commune de Cocody à Abidjan. Ils servent d’origines approximatives pour explorer une zone sans GPS. Les coordonnées sont celles de sites publiquement référencés. Elles ne désignent aucun domicile et ne prouvent ni la fréquentation d’une école, ni un lien avec un établissement de santé.
+Le fichier `apps/services/api/core/landmarks.json` contient trois lieux connus de la commune de Cocody à Abidjan. Ils servent d’origines approximatives pour explorer une zone sans GPS. Les coordonnées sont celles de sites publiquement référencés. Elles ne désignent aucun domicile et ne prouvent ni la fréquentation d’une école, ni un lien avec un établissement de santé.
 
 ## Sources et contrôle
 

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import osmium
 
-DEST = Path(__file__).resolve().parents[1] / "services/api/core/civ_osm.json"
+DEST = Path(__file__).resolve().parents[1] / "apps/services/api/core/civ_osm.json"
 KINDS = {
     "suburb": "quartier",
     "quarter": "quartier",

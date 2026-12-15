@@ -1,6 +1,6 @@
 # Recette MINPROF
 
-Périmètre local, décembre 2026. « Testé » désigne le comportement couvert, sans homologation de production. « Partiel » précise les écarts. Voir aussi [la supervision par module](supervision.md). Les noms de tests désignent les méthodes des fichiers tests.py et test_*.py de services/api/core sans le préfixe test_. Les routes sont relatives à /api/v1. Les modules serveur se trouvent dans services/api/core et les vues dans apps/flutter/lib/features.
+Périmètre local, décembre 2026. « Testé » désigne le comportement couvert, sans homologation de production. « Partiel » précise les écarts. Voir aussi [la supervision par module](supervision.md). Les noms de tests désignent les méthodes des fichiers tests.py et test_*.py de apps/services/api/core sans le préfixe test_. Les routes sont relatives à /api/v1. Les modules serveur se trouvent dans apps/services/api/core et les vues dans apps/flutter/lib/features.
 
 ## Exécutions
 

@@ -2,7 +2,7 @@
 
 ## Diagnostic du dépôt
 
-Au commit `17f5c56`, [index.html](../../apps/flutter/web/index.html) déclare le français, un titre et une description pour Abidjan. Son corps contient le script de démarrage Flutter. Avant exécution de JavaScript, une famille ne peut y lire ni tarif, ni zone, ni explication de la démarche. [Le manifeste](../../apps/flutter/web/manifest.json) décrit encore « A new Flutter project. » et conserve le bleu Flutter. [WhiteNoise](../../services/api/core/settings.py) sert la compilation à la racine. Les [routes Django](../../services/api/core/urls.py) concernent l’API et son inventaire. Aucun plan de site, lien canonique ou fichier robots dédié n’apparaît dans ces sources.
+Au commit `17f5c56`, [index.html](../../apps/flutter/web/index.html) déclare le français, un titre et une description pour Abidjan. Son corps contient le script de démarrage Flutter. Avant exécution de JavaScript, une famille ne peut y lire ni tarif, ni zone, ni explication de la démarche. [Le manifeste](../../apps/flutter/web/manifest.json) décrit encore « A new Flutter project. » et conserve le bleu Flutter. [WhiteNoise](../../apps/services/api/core/settings.py) sert la compilation à la racine. Les [routes Django](../../apps/services/api/core/urls.py) concernent l’API et son inventaire. Aucun plan de site, lien canonique ou fichier robots dédié n’apparaît dans ces sources.
 
 Cela décrit les fichiers, sans établir l’état d’indexation de Google. Aucune donnée Search Console, estimation de volume ou position par mot clé n’a été fournie. La démo ouvre automatiquement un foyer fictif dans [boot()](../../apps/flutter/lib/main.dart). **Garder cette démo privée.** Le référencement ne doit commencer qu’après séparation de la vitrine et du service authentifié.
 

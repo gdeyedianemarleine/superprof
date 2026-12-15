@@ -9,7 +9,7 @@ import sys
 from django.contrib.gis.geos import MultiPolygon, Polygon
 import osmium
 
-DEST = Path(__file__).resolve().parents[1] / "services/api/core/civ_boundaries.json"
+DEST = Path(__file__).resolve().parents[1] / "apps/services/api/core/civ_boundaries.json"
 TOLERANCE = 0.00027
 
 

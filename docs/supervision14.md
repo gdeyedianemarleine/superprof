@@ -35,7 +35,7 @@ Les 280 tests Django, les 153 tests Flutter et les trois tests du relais Vercel 
 
 Appliquer la migration 0022 avec `python manage.py migrate`. Les [87 chemins OpenAPI](openapi.json) incluent la recherche, le géocodage inverse et la gestion des secteurs. Les tests vérifient les permissions, l’isolement des données de recette, les homonymes, les modifications concurrentes par version et le refus d’un point éloigné. Les contrôles des polygones couvrent les frontières, les enclaves et les chevauchements.
 
-Pour rejouer les parcours Web, compiler Flutter avant de démarrer le serveur. Employer une base PostgreSQL/PostGIS de recette vide, Redis, Chromium et Playwright. Dans services/api, exécuter les commandes suivantes.
+Pour rejouer les parcours Web, compiler Flutter avant de démarrer le serveur. Employer une base PostgreSQL/PostGIS de recette vide, Redis, Chromium et Playwright. Dans apps/services/api, exécuter les commandes suivantes.
 
 ```sh
 export MINPROF_ENV=test DB_NAME=minprof_ui14

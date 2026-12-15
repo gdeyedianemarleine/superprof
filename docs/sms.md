@@ -29,7 +29,7 @@ Le service envoie un POST JSON par destinataire ivoirien, avec `textMessage.text
 
 ## Vérification sans envoi
 
-Depuis `services/api`, avec PostgreSQL/PostGIS et Redis de test disponibles, lancer la commande suivante dans l’environnement Python du projet.
+Depuis `apps/services/api`, avec PostgreSQL/PostGIS et Redis de test disponibles, lancer la commande suivante dans l’environnement Python du projet.
 
 ```sh
 MINPROF_ENV=test SMS_MODE=simulation DB_NAME=minprof_sms8 python manage.py test core.test_sms core.test_recovery --noinput

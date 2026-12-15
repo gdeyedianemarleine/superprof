@@ -38,7 +38,7 @@ Les 186 tests Django et 89 tests Flutter ont réussi. L’analyse Flutter et la 
 Pour répéter le scénario Chromium, préparer une base PostgreSQL/PostGIS vide nommée uniquement `minprof_ui9` et un cache de test, avec Flutter Web déjà compilé et l’environnement Python actif. Depuis la racine du dépôt, exécuter dans un terminal dédié au test les commandes suivantes.
 
 ```sh
-cd services/api
+cd apps/services/api
 export DB_NAME=minprof_ui9 MINPROF_ENV=test
 python manage.py migrate
 python manage.py shell < ../../tests/dashboard_data.py

@@ -67,7 +67,7 @@ void main() {
       final snapshot =
           jsonDecode(
                 File(
-                  '../../services/api/core/education_civ.json',
+                  '../services/api/core/education_civ.json',
                 ).readAsStringSync(),
               )
               as Data;

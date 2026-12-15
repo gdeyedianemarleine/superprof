@@ -29,7 +29,7 @@ L’adaptateur couvre la demande de paiement et la lecture de son statut. Les re
 
 ## Recette hors ligne
 
-Depuis `services/api`, exécuter `python -m unittest core.test_jeko`. Les tests couvrent la configuration, les montants, les en-têtes, les URL, la correspondance des réponses et les échecs réseau.
+Depuis `apps/services/api`, exécuter `python -m unittest core.test_jeko`. Les tests couvrent la configuration, les montants, les en-têtes, les URL, la correspondance des réponses et les échecs réseau.
 
 ## Documentation officielle consultée
 

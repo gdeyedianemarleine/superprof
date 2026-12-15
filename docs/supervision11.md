@@ -23,7 +23,7 @@ Ce justificatif ne vaut ni facture fiscale ni preuve de reversement. Le test uti
 Utiliser une base PostgreSQL/PostGIS dédiée vide `minprof_ui11`, un cache de test et une compilation Web récente. Depuis la racine avec l’environnement Python actif, lancer dans un terminal dédié les commandes suivantes.
 
 ```sh
-cd services/api
+cd apps/services/api
 export DB_NAME=minprof_ui11 MINPROF_ENV=test
 python manage.py migrate
 python manage.py shell < ../../tests/dashboard_data.py

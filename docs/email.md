@@ -38,7 +38,7 @@ Le service Compose `mailpit` reçoit les courriels de développement, sans relai
 
 ```bash
 docker run -d --rm --name minprof-mailpit-test -p 127.0.0.1:11025:1025 -p 127.0.0.1:18025:8025 axllent/mailpit:v1.27.8
-cd services/api
+cd apps/services/api
 python manage.py shell < ../../tests/mailpit_smoke.py
 docker stop minprof-mailpit-test
 ```

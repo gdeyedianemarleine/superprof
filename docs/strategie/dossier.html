@@ -884,7 +884,7 @@ ne conditionne le règlement.</p>
 <h2 id="revue-du-code-et-décisions-de-mise-en-service">Revue du code et
 décisions de mise en service</h2>
 <p>Référence locale <code>17f5c56</code>. Les fichiers ci-dessous sont
-relatifs à <a href="https://github.com/gdeyedianemarleine/superprof/tree/17f5c56454b1ea3cab8e15f58e93078730fb7003/services/api/core">services/api/core</a>. Les
+relatifs à <a href="https://github.com/gdeyedianemarleine/superprof/tree/17f5c56454b1ea3cab8e15f58e93078730fb7003/apps/services/api/core">apps/services/api/core</a>. Les
 deux contrôles Python décrits plus bas ont été exécutés. Les autres
 constats sont issus de la lecture du code. Les critères de recette
 proposés restent à automatiser.</p>
@@ -1105,7 +1105,7 @@ avant d’accueillir des mineurs en situation réelle.</p>
 <p>Revue statique du commit <code>17f5c56</code>. Les constats reposent
 sur le <a href="https://github.com/gdeyedianemarleine/superprof/tree/17f5c56454b1ea3cab8e15f58e93078730fb7003/docs/cahier.md">cahier</a>, le <a
 href="https://github.com/gdeyedianemarleine/superprof/tree/17f5c56454b1ea3cab8e15f58e93078730fb7003/docs/recette.md">registre de recette</a>, les <a
-href="https://github.com/gdeyedianemarleine/superprof/tree/17f5c56454b1ea3cab8e15f58e93078730fb7003/services/api/core/tests.py">tests existants</a> et les
+href="https://github.com/gdeyedianemarleine/superprof/tree/17f5c56454b1ea3cab8e15f58e93078730fb7003/apps/services/api/core/tests.py">tests existants</a> et les
 fichiers cités. Les scénarios ci-dessous sont proposés pour la prochaine
 recette. Aucun nouveau test, audit externe ou examen juridique n’a été
 effectué pour cette note. Les résultats antérieurs ne constituent pas
@@ -1137,7 +1137,7 @@ détail du signalement à l’autre partie.</li>
 tout ce parcours.</p>
 <h2 id="matrice-des-contrôles-p0">Matrice des contrôles P0</h2>
 <p>Les chemins Python sont relatifs à <a
-href="https://github.com/gdeyedianemarleine/superprof/tree/17f5c56454b1ea3cab8e15f58e93078730fb7003/services/api/core">services/api/core</a>. Les critères
+href="https://github.com/gdeyedianemarleine/superprof/tree/17f5c56454b1ea3cab8e15f58e93078730fb7003/apps/services/api/core">apps/services/api/core</a>. Les critères
 s’appliquent sur une instance isolée avec identités et lieux fictifs.
 Chaque ligne comporte au moins un contrôle ouvert. Les seuils
 complémentaires sont des propositions de recette.</p>
@@ -1330,7 +1330,7 @@ exécuté pour cette note.</p>
 <tbody>
 <tr class="odd">
 <td><a
-href="https://github.com/gdeyedianemarleine/superprof/tree/17f5c56454b1ea3cab8e15f58e93078730fb7003/services/api/core/management/commands/benchmark.py">Banc
+href="https://github.com/gdeyedianemarleine/superprof/tree/17f5c56454b1ea3cab8e15f58e93078730fb7003/apps/services/api/core/management/commands/benchmark.py">Banc
 Django</a> et <a href="https://github.com/gdeyedianemarleine/superprof/tree/17f5c56454b1ea3cab8e15f58e93078730fb7003/docs/architecture.md">mesure consignée</a></td>
 <td>30 appels séquentiels à <code>candidates</code> sur 1 000 offres
 proches et compatibles. Médiane 333,0 ms, p95 empirique 552,7 ms, soit
@@ -1345,14 +1345,14 @@ désactivé. Vérifier le choix naturel de PostgreSQL sur des densités
 réalistes.</td>
 </tr>
 <tr class="odd">
-<td><a href="https://github.com/gdeyedianemarleine/superprof/tree/17f5c56454b1ea3cab8e15f58e93078730fb7003/services/api/core/geo.py">Moteur</a></td>
+<td><a href="https://github.com/gdeyedianemarleine/superprof/tree/17f5c56454b1ea3cab8e15f58e93078730fb7003/apps/services/api/core/geo.py">Moteur</a></td>
 <td>Deux rayons et filtre d’expiration sur le signal en mode immédiat.
 Aucune présence exigée en mode planifié. Tous les candidats proches sont
 matérialisés en Python avant le tri et la limite de 20. Tous les avis
 des 20 profils sont lus pour en afficher au plus dix chacun.</td>
 </tr>
 <tr class="even">
-<td><a href="https://github.com/gdeyedianemarleine/superprof/tree/17f5c56454b1ea3cab8e15f58e93078730fb7003/services/api/core/asgi.py">Canal</a> et <a
+<td><a href="https://github.com/gdeyedianemarleine/superprof/tree/17f5c56454b1ea3cab8e15f58e93078730fb7003/apps/services/api/core/asgi.py">Canal</a> et <a
 href="https://github.com/gdeyedianemarleine/superprof/tree/17f5c56454b1ea3cab8e15f58e93078730fb7003/apps/flutter/lib/features/discovery/feed.dart">flux
 Flutter</a></td>
 <td>Un recalcul complet par abonnement, puis trois secondes de pause.
@@ -1361,7 +1361,7 @@ minutes. Le client lance le repli HTTP après une erreur ou fermeture du
 canal. Un canal muet peut rester ouvert sans déclencher ce repli.</td>
 </tr>
 <tr class="odd">
-<td><a href="https://github.com/gdeyedianemarleine/superprof/tree/17f5c56454b1ea3cab8e15f58e93078730fb7003/services/api/core/tests.py">Tests serveur</a></td>
+<td><a href="https://github.com/gdeyedianemarleine/superprof/tree/17f5c56454b1ea3cab8e15f58e93078730fb7003/apps/services/api/core/tests.py">Tests serveur</a></td>
 <td>Les cas de référence incluent les bornes de rayon, l’expiration à 90
 secondes et la remontée du second professeur après retrait. Le test de
 flux observe un abonnement.</td>
@@ -1510,9 +1510,9 @@ le script de démarrage Flutter. Avant exécution de JavaScript, une
 famille ne peut y lire ni tarif, ni zone, ni explication de la démarche.
 <a href="https://github.com/gdeyedianemarleine/superprof/tree/17f5c56454b1ea3cab8e15f58e93078730fb7003/apps/flutter/web/manifest.json">Le manifeste</a> décrit
 encore « A new Flutter project. » et conserve le bleu Flutter. <a
-href="https://github.com/gdeyedianemarleine/superprof/tree/17f5c56454b1ea3cab8e15f58e93078730fb7003/services/api/core/settings.py">WhiteNoise</a> sert la
+href="https://github.com/gdeyedianemarleine/superprof/tree/17f5c56454b1ea3cab8e15f58e93078730fb7003/apps/services/api/core/settings.py">WhiteNoise</a> sert la
 compilation à la racine. Les <a
-href="https://github.com/gdeyedianemarleine/superprof/tree/17f5c56454b1ea3cab8e15f58e93078730fb7003/services/api/core/urls.py">routes Django</a> concernent
+href="https://github.com/gdeyedianemarleine/superprof/tree/17f5c56454b1ea3cab8e15f58e93078730fb7003/apps/services/api/core/urls.py">routes Django</a> concernent
 l’API et son inventaire. Aucun plan de site, lien canonique ou fichier
 robots dédié n’apparaît dans ces sources.</p>
 <p>Cela décrit les fichiers, sans établir l’état d’indexation de Google.

@@ -13,7 +13,7 @@ Cette recette vérifie les décisions du serveur avec des sessions distinctes et
 | P0 · F41 | `test_message_appeal_restores_only_after_staff_decision` | La décision périmée échoue. Le message reste masqué pendant le recours. Seule une décision favorable le rétablit. Le motif, les précisions, le contenu et la décision restent hors du journal administratif. |
 | P0 · F28 et F41 | `test_block_cannot_be_bypassed_using_message_appeal` | L’auteur conserve un accès au dossier de recours limité à l’identifiant, l’état, la version et la décision. Après rétablissement du message par l’assistance, les deux participants restent privés de lecture et d’envoi. La séance reste en revue. |
 
-## Reproduction depuis services/api
+## Reproduction depuis apps/services/api
 
 Les 18 tests ont réussi sur la base isolée, dont les huit contrôles indépendants ci-dessus.
 

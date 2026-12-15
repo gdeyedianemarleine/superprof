@@ -13,7 +13,7 @@ Les contrôles portent sur le code serveur 3c7a77a et Flutter bb68ab9. Toutes le
 | F59 · Villes | Abidjan et Bouaké ont des instances séparées. Les tests vérifient la configuration, la recherche locale et les refus hors zone. Deux contrôles ont été rejoués avec la configuration Bouaké. | Le point Bouaké Centre est indicatif. Les zones, les offres et les tarifs du pilote restent à valider sur place. |
 | F60 · Langues | Dans [Compte](v13-english.png), choisir English puis Lessons. Chromium a vérifié le même identifiant de session et le solde de quatre séances. Flutter vérifie aussi la conservation des réservations. | Traduction partielle de la navigation et des titres. Des contenus pédagogiques, erreurs et écrans financiers restent en français. Le choix est temporaire. |
 
-Les contrôles serveur sont regroupés dans test_settlements.py, test_packages.py, test_material_scan.py et test_territories.py sous services/api/core. La suite complète a réussi avec 263 tests Django sur PostgreSQL/PostGIS et Redis, puis 138 tests Flutter. L’analyse Dart et la compilation Flutter Web ont réussi. Suivre les compilations mobiles dans [GitHub Actions](https://github.com/gdeyedianemarleine/superprof/actions/runs/49408391288).
+Les contrôles serveur sont regroupés dans test_settlements.py, test_packages.py, test_material_scan.py et test_territories.py sous apps/services/api/core. La suite complète a réussi avec 263 tests Django sur PostgreSQL/PostGIS et Redis, puis 138 tests Flutter. L’analyse Dart et la compilation Flutter Web ont réussi. Suivre les compilations mobiles dans [GitHub Actions](https://github.com/gdeyedianemarleine/superprof/actions/runs/49408391288).
 
 ## Mise à niveau et confidentialité
 
@@ -23,7 +23,7 @@ Pour les documents, limiter chaque binaire à 1 Mio avant et après traitement, 
 
 ## Rejouer le pilote dans Chromium
 
-Utiliser une base PostgreSQL/PostGIS de test vide nommée minprof_bouake_ui13 et un Redis de recette. Préparer le build Web et installer Playwright et Chromium. Depuis services/api, lancer les commandes suivantes.
+Utiliser une base PostgreSQL/PostGIS de test vide nommée minprof_bouake_ui13 et un Redis de recette. Préparer le build Web et installer Playwright et Chromium. Depuis apps/services/api, lancer les commandes suivantes.
 
 ```sh
 export MINPROF_CITY=bouake DB_NAME=minprof_bouake_ui13 MINPROF_ENV=test

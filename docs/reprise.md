@@ -18,15 +18,15 @@ Appliquer les migrations 0018 et 0019 et vérifier la tâche périodique de disp
 
 ## Passage à la V11
 
-Sauvegarder PostgreSQL. Dans `services/api`, lancer `python manage.py migrate` pour appliquer `0016_reschedule` et `0017_assessment`. Les réservations existantes commencent sans proposition de report et sans évaluation chiffrée. Relancer ASGI, Celery et le planificateur unique, servir la compilation Flutter, puis vérifier `python manage.py check_services` après le premier nettoyage. La génération d’un justificatif relit une confirmation existante. Elle n’active aucun connecteur de paiement. [Recette des séances](supervision11.md).
+Sauvegarder PostgreSQL. Dans `apps/services/api`, lancer `python manage.py migrate` pour appliquer `0016_reschedule` et `0017_assessment`. Les réservations existantes commencent sans proposition de report et sans évaluation chiffrée. Relancer ASGI, Celery et le planificateur unique, servir la compilation Flutter, puis vérifier `python manage.py check_services` après le premier nettoyage. La génération d’un justificatif relit une confirmation existante. Elle n’active aucun connecteur de paiement. [Recette des séances](supervision11.md).
 
 ## Passage à la V10
 
-Sauvegarder la base, puis lancer `python manage.py migrate` dans `services/api`. Les migrations `0014_favorites` et `0015_coverage` créent des tables vides. Relancer ASGI, le worker et son planificateur unique. Servir le nouveau client Flutter. Après le premier passage de la tâche périodique, vérifier `python manage.py check_services`. En Compose, `bash infra/check.sh` intègre ce contrôle. Voir [les alertes et la recette V10](supervision10.md).
+Sauvegarder la base, puis lancer `python manage.py migrate` dans `apps/services/api`. Les migrations `0014_favorites` et `0015_coverage` créent des tables vides. Relancer ASGI, le worker et son planificateur unique. Servir le nouveau client Flutter. Après le premier passage de la tâche périodique, vérifier `python manage.py check_services`. En Compose, `bash infra/check.sh` intègre ce contrôle. Voir [les alertes et la recette V10](supervision10.md).
 
 ## Mise à jour des tableaux de bord
 
-Sauvegarder la base. Dans `services/api`, exécuter `python manage.py migrate` jusqu’à `0013_home_lessons`. Relancer ASGI, le worker Celery et le planificateur périodique, puis servir la nouvelle compilation Flutter. Garder une seule instance du planificateur. Vérifier le passage de `core.tasks.cleanup` pour la réattribution des dossiers.
+Sauvegarder la base. Dans `apps/services/api`, exécuter `python manage.py migrate` jusqu’à `0013_home_lessons`. Relancer ASGI, le worker Celery et le planificateur périodique, puis servir la nouvelle compilation Flutter. Garder une seule instance du planificateur. Vérifier le passage de `core.tasks.cleanup` pour la réattribution des dossiers.
 
 Avec la [passerelle SMS](sms.md) configurée, un opérateur habilité peut créer un nouveau compte interne dédié avec `python manage.py provision_staff admin`, `support` ou `verifier` comme unique argument de rôle. Saisir deux fois le numéro professionnel dans le terminal. La commande refuse un numéro déjà inscrit. La connexion dans **Espace du personnel** exige une vérification SMS. Isoler le pilote et la production dans des bases et des caches distincts. [Contrôles et limites](supervision9.md).
 
@@ -44,11 +44,11 @@ La commande de développement `MINPROF_ENV=test python manage.py benchmark` a ef
 
 ## Troisième itération
 
-Le contrat comprend maintenant 40 chemins. Pour mettre à jour une base de démonstration existante, exécuter `python manage.py demo` depuis services/api pour ajouter le compte d’administration. Aucune nouvelle migration. Voir [le rapport de contrôle](supervision3.md) et [les mesures sous charge](charge.md). Les 520 requêtes du banc concurrent ont un périmètre différent des 30 recherches séquentielles de l’itération précédente. Les mesures ne sont pas directement comparables.
+Le contrat comprend maintenant 40 chemins. Pour mettre à jour une base de démonstration existante, exécuter `python manage.py demo` depuis apps/services/api pour ajouter le compte d’administration. Aucune nouvelle migration. Voir [le rapport de contrôle](supervision3.md) et [les mesures sous charge](charge.md). Les 520 requêtes du banc concurrent ont un périmètre différent des 30 recherches séquentielles de l’itération précédente. Les mesures ne sont pas directement comparables.
 
 ## Quatrième itération
 
-Appliquer les migrations 0005 puis 0006 avec `python manage.py migrate` dans services/api et redémarrer le serveur et les workers avec une seule instance Beat. Une base neuve et la base pilote précédemment en 0004 ont reçu les deux migrations. Le traitement périodique reprend les dossiers en quarantaine. Les [45 chemins API](openapi.json) incluent la modération et la vue nationale. L’import externe est explicite et se fait par `python manage.py refresh_education`. Consulter [les conditions d’utilisation et limites](donnees-education.md).
+Appliquer les migrations 0005 puis 0006 avec `python manage.py migrate` dans apps/services/api et redémarrer le serveur et les workers avec une seule instance Beat. Une base neuve et la base pilote précédemment en 0004 ont reçu les deux migrations. Le traitement périodique reprend les dossiers en quarantaine. Les [45 chemins API](openapi.json) incluent la modération et la vue nationale. L’import externe est explicite et se fait par `python manage.py refresh_education`. Consulter [les conditions d’utilisation et limites](donnees-education.md).
 
 ## Cinquième itération
 
@@ -72,7 +72,7 @@ Consulter [la supervision](supervision7.md) et [les parcours](guides.md). Les fr
 
 Appliquer les migrations 0011 et 0012, puis redémarrer ASGI et Celery avec Beat. Le contrat OpenAPI expose 58 chemins. Compose ajoute Mailpit et transmet les variables de connexion au serveur concerné. Le simulateur ne reçoit ni clé marchande ni identifiants de passerelle. Les paramètres par défaut n’envoient rien à l’extérieur.
 
-Depuis le dossier `services/api`, exécuter `python manage.py check_integrations` dans l’environnement du serveur API. Avec Compose, utiliser `docker compose exec api python manage.py check_integrations`. Cette commande vérifie les modes et la présence des paramètres nécessaires. Elle ne révèle aucun identifiant, ne teste pas la validité des clés et ne contacte aucun prestataire. Une configuration demandée mais incomplète produit un code de sortie non nul.
+Depuis le dossier `apps/services/api`, exécuter `python manage.py check_integrations` dans l’environnement du serveur API. Avec Compose, utiliser `docker compose exec api python manage.py check_integrations`. Cette commande vérifie les modes et la présence des paramètres nécessaires. Elle ne révèle aucun identifiant, ne teste pas la validité des clés et ne contacte aucun prestataire. Une configuration demandée mais incomplète produit un code de sortie non nul.
 
 Toute connexion externe exige un environnement isolé des comptes de démonstration, des bases et caches distincts, une clé `DJANGO_SECRET` générée aléatoirement et conservée dans un gestionnaire de secrets. Le serveur rejette les clés courtes ou manifestement faibles en mode externe. La clé protège aussi les données chiffrées du pilote. Ne jamais la remplacer sur une base existante sans procédure de migration des données et de révocation des sessions. Les comptes fictifs et leurs sessions sont refusés en mode externe. Ne pas utiliser les commandes de peuplement ou le simulateur pour un essai réel.
 

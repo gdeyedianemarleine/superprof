@@ -46,7 +46,7 @@ La recette Chromium a validé comparaison, ajout et retrait d’un favori, tél�
 Pour reproduire sur une base PostgreSQL/PostGIS vide dédiée et un cache de test, compiler le Web et activer l’environnement Python. Depuis la racine du dépôt, lancer le serveur dans un premier terminal.
 
 ```sh
-cd services/api
+cd apps/services/api
 export DB_NAME=minprof_ui10 MINPROF_ENV=test
 python manage.py migrate
 python manage.py shell < ../../tests/pilot10_data.py
@@ -56,7 +56,7 @@ uvicorn core.asgi:application --host 127.0.0.1 --port 3210 --no-access-log
 Depuis la racine dans un second terminal, simuler les disponibilités juste avant la recette. Elles expirent après 90 secondes.
 
 ```sh
-DB_NAME=minprof_ui10 MINPROF_ENV=test python services/api/manage.py shell -c 'from core.management.commands.simulate import tick; tick(True)'
+DB_NAME=minprof_ui10 MINPROF_ENV=test python apps/services/api/manage.py shell -c 'from core.management.commands.simulate import tick; tick(True)'
 python tests/pilot10_web.py
 ```
 

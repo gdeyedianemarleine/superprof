@@ -30,12 +30,12 @@ MP-11111111111111111111111111111111,4500,XOF
 
 ## Installation et recette
 
-Sauvegarder la base du pilote puis lancer `python manage.py migrate` dans `services/api`. Les migrations `0018_materials` et `0019_waitlist` créent des tables vides. Relancer ASGI et Celery avec un seul planificateur, puis servir la nouvelle compilation Flutter. Vérifier le passage de `core.tasks.check_availability` dans les journaux et la commande `python manage.py check_services` après le premier nettoyage.
+Sauvegarder la base du pilote puis lancer `python manage.py migrate` dans `apps/services/api`. Les migrations `0018_materials` et `0019_waitlist` créent des tables vides. Relancer ASGI et Celery avec un seul planificateur, puis servir la nouvelle compilation Flutter. Vérifier le passage de `core.tasks.check_availability` dans les journaux et la commande `python manage.py check_services` après le premier nettoyage.
 
 Pour reproduire le test Chromium, utiliser un environnement Python actif, une compilation Web à jour et une base PostgreSQL/PostGIS vide nommée `minprof_ui12`. Utiliser un cache de test et laisser le simulateur de présence arrêté pour obtenir une recherche vide.
 
 ```sh
-cd services/api
+cd apps/services/api
 export DB_NAME=minprof_ui12 MINPROF_ENV=test
 python manage.py migrate
 python manage.py shell < ../../tests/dashboard_data.py

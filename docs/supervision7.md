@@ -15,7 +15,7 @@ La recette indépendante exécute les routes HTTP de Django avec des comptes de 
 | P0 · F39 | `test_replaced_document_requires_fresh_review` | Un nouveau diplôme invalide la version précédente du dossier. Le nouvel identifiant et sa lecture sont indispensables. |
 | P0 · F39 | `test_verifier_cannot_inherit_another_agents_read_receipts` | Après réaffectation, l’ancien agent perd l’accès et le nouvel agent doit consulter les pièces lui-même. |
 
-## Reproduction depuis services/api
+## Reproduction depuis apps/services/api
 
 Les dix tests indépendants ont réussi sur la base isolée.
 

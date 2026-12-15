@@ -12,7 +12,7 @@ Le bilan indique par exemple « Avec un rappel de la formule, l’élève a trou
 
 ## Revue du code et décisions de mise en service
 
-Référence locale `17f5c56`. Les fichiers ci-dessous sont relatifs à [services/api/core](../../services/api/core/). Les deux contrôles Python décrits plus bas ont été exécutés. Les autres constats sont issus de la lecture du code. Les critères de recette proposés restent à automatiser.
+Référence locale `17f5c56`. Les fichiers ci-dessous sont relatifs à [apps/services/api/core](../../apps/services/api/core/). Les deux contrôles Python décrits plus bas ont été exécutés. Les autres constats sont issus de la lecture du code. Les critères de recette proposés restent à automatiser.
 
 | Priorité et constat | Changement attendu | Critère d’acceptation |
 |---|---|---|

@@ -23,6 +23,6 @@ Depuis la racine, `docker compose --profile scan up --build` démarre le dévelo
 
 ## Tests
 
-La suite Django nécessite PostgreSQL avec PostGIS et Redis isolés. Depuis services/api, exécuter `MINPROF_ENV=test python manage.py test core --parallel 2 --noinput` après installation des dépendances de requirements.txt. Les jeux de tests automatisés restent séparés du site et exclus de l’image Docker. Ne jamais lancer la suite avec des identifiants de production.
+La suite Django nécessite PostgreSQL avec PostGIS et Redis isolés. Depuis apps/services/api, exécuter `MINPROF_ENV=test python manage.py test core --parallel 2 --noinput` après installation des dépendances de requirements.txt. Les jeux de tests automatisés restent séparés du site et exclus de l’image Docker. Ne jamais lancer la suite avec des identifiants de production.
 
 Les scripts de parcours historiques tests/pilot*.py et les captures des versions précédentes ne servent pas à la mise en service. Le contrôle courant est tests/launch_web.py. Il vérifie la page publique sans saisir de numéro ni envoyer de message.

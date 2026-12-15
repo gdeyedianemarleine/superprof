@@ -18,7 +18,7 @@ L’Institut de statistique de l’UNESCO fournit les séries diffusées par la 
 - Le cache utilise une nouvelle clé afin qu’une copie des deux anciennes séries ne masque pas le nouvel indicateur. Une consultation de la rubrique Administration → Éducation ne déclenche aucun appel externe.
 - Les cinq tests Flutter incluent deux affichages du véritable extrait local à 360 et 1 200 pixels. Ils sélectionnent la troisième série et vérifient la valeur de 65,3 %, la définition et l’adresse de la source.
 
-Depuis `services/api` avec PostgreSQL et Redis de test disponibles, puis depuis `apps/flutter` avec le SDK du projet, exécuter les commandes suivantes.
+Depuis `apps/services/api` avec PostgreSQL et Redis de test disponibles, puis depuis `apps/flutter` avec le SDK du projet, exécuter les commandes suivantes.
 
 ```sh
 DB_NAME=minprof_sup8 MINPROF_ENV=test python manage.py test core.test_education_data core.test_supervision4.Supervision4.test_education_aggregates_only core.test_supervision4.Supervision4.test_education_is_admin_only

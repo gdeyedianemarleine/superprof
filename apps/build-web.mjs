@@ -73,6 +73,10 @@ function build(root) {
   }
   const online = config(process.env);
   if (!online) console.warn('Préouverture Flutter. Connexions fermées.');
+  const output = join(root, 'public');
+  if (existsSync(join(output, 'flutter_bootstrap.js'))) {
+    rmSync(output, {recursive:true});
+  }
   const temp = mkdtempSync(join(tmpdir(), 'minprof-web-'));
   try {
     if (restore(root, temp, online)) return;

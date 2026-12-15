@@ -12,7 +12,7 @@ La recette utilise les comptes fictifs du pilote et les routes HTTP de Django su
 | P0 · F22 | Minimisation | `test_slots_week_bounded_and_private` exige au plus trois suggestions par jour sur sept dates, en ordre chronologique UTC. La réponse ne contient ni agenda brut ni position. La consultation ne réserve rien. |
 | P0 · F13 et F22 | Parcours planifié | `test_planning_without_gps_respects_exceptions_and_requotes` ferme une journée par exception et conserve un seul créneau de 90 minutes. Une nouvelle recherche confirme l’offre et le devis à 5 000 F CFA. Si l’enseignant ferme ensuite l’agenda, la demande échoue sans créer de réservation. |
 
-## Reproduction depuis services/api
+## Reproduction depuis apps/services/api
 
 Les 10 tests ont réussi sur la base isolée, dont sept contrôles indépendants et les trois contrôles du module de suggestions. Le test complémentaire de concurrence simultanée figure dans `core.test_schedule.ScheduleTests.test_concurrent_calendar_edit`.
 

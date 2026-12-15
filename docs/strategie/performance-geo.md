@@ -8,11 +8,11 @@ Revue du code et des rapports existants. Aucun nouveau banc de charge exécuté 
 
 | Élément vérifié | Interprétation |
 |---|---|
-| [Banc Django](../../services/api/core/management/commands/benchmark.py) et [mesure consignée](../architecture.md) | 30 appels séquentiels à `candidates` sur 1 000 offres proches et compatibles. Médiane 333,0 ms, p95 empirique 552,7 ms, soit la 29e valeur triée. Heure figée, une famille et une transaction annulée. Cette mesure exclut les avis, la concurrence, le réseau et Flutter. |
+| [Banc Django](../../apps/services/api/core/management/commands/benchmark.py) et [mesure consignée](../architecture.md) | 30 appels séquentiels à `candidates` sur 1 000 offres proches et compatibles. Médiane 333,0 ms, p95 empirique 552,7 ms, soit la 29e valeur triée. Heure figée, une famille et une transaction annulée. Cette mesure exclut les avis, la concurrence, le réseau et Flutter. |
 | [Plan spatial](../plan.txt) | Index utilisable pour ST_DWithin, avec parcours séquentiel désactivé. Vérifier le choix naturel de PostgreSQL sur des densités réalistes. |
-| [Moteur](../../services/api/core/geo.py) | Deux rayons et filtre d’expiration sur le signal en mode immédiat. Aucune présence exigée en mode planifié. Tous les candidats proches sont matérialisés en Python avant le tri et la limite de 20. Tous les avis des 20 profils sont lus pour en afficher au plus dix chacun. |
-| [Canal](../../services/api/core/asgi.py) et [flux Flutter](../../apps/flutter/lib/features/discovery/feed.dart) | Un recalcul complet par abonnement, puis trois secondes de pause. Chaque réponse réécrit la recherche et repousse son échéance de dix minutes. Le client lance le repli HTTP après une erreur ou fermeture du canal. Un canal muet peut rester ouvert sans déclencher ce repli. |
-| [Tests serveur](../../services/api/core/tests.py) | Les cas de référence incluent les bornes de rayon, l’expiration à 90 secondes et la remontée du second professeur après retrait. Le test de flux observe un abonnement. |
+| [Moteur](../../apps/services/api/core/geo.py) | Deux rayons et filtre d’expiration sur le signal en mode immédiat. Aucune présence exigée en mode planifié. Tous les candidats proches sont matérialisés en Python avant le tri et la limite de 20. Tous les avis des 20 profils sont lus pour en afficher au plus dix chacun. |
+| [Canal](../../apps/services/api/core/asgi.py) et [flux Flutter](../../apps/flutter/lib/features/discovery/feed.dart) | Un recalcul complet par abonnement, puis trois secondes de pause. Chaque réponse réécrit la recherche et repousse son échéance de dix minutes. Le client lance le repli HTTP après une erreur ou fermeture du canal. Un canal muet peut rester ouvert sans déclencher ce repli. |
+| [Tests serveur](../../apps/services/api/core/tests.py) | Les cas de référence incluent les bornes de rayon, l’expiration à 90 secondes et la remontée du second professeur après retrait. Le test de flux observe un abonnement. |
 
 ## Budget de charge à éprouver
 

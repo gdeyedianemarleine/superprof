@@ -2,7 +2,7 @@
 
 **Décision** — les contrôles F03, F40 et F42 passent dans l’environnement de test local. Le changement de numéro exige encore un prestataire réel et une validation de la procédure de récupération avant toute utilisation avec de vraies familles.
 
-La revue compare les modifications à la base `2e1203e`. Les [six tests indépendants](../services/api/core/test_supervision3.py) vérifient les réponses HTTP, les sessions, le cache, les événements, les réservations et les allocations. Les comptes, données scolaires, messages et repères sont fictifs. Le client de la [recette précédente](../services/api/core/test_supervision.py) vérifie également la directive de cache `no-store`. Pour les essais de changement de numéro, deux sessions du même parent sont préparées en base sans envoi de code SMS.
+La revue compare les modifications à la base `2e1203e`. Les [six tests indépendants](../apps/services/api/core/test_supervision3.py) vérifient les réponses HTTP, les sessions, le cache, les événements, les réservations et les allocations. Les comptes, données scolaires, messages et repères sont fictifs. Le client de la [recette précédente](../apps/services/api/core/test_supervision.py) vérifie également la directive de cache `no-store`. Pour les essais de changement de numéro, deux sessions du même parent sont préparées en base sans envoi de code SMS.
 
 ## Résultats et preuves
 
@@ -20,16 +20,16 @@ La revue compare les modifications à la base `2e1203e`. Les [six tests indépen
 Avec PostgreSQL/PostGIS et Redis locaux, depuis le dépôt. Les tests utilisent la base éphémère `test_minprof_sup3`. Éviter les exécutions simultanées sur ce nom.
 
 ```sh
-cd services/api
+cd apps/services/api
 DB_NAME=minprof_sup3 MINPROF_ENV=test /workspace/.venv/bin/python manage.py test core.test_supervision3
 DB_NAME=minprof_sup3 MINPROF_ENV=test /workspace/.venv/bin/python manage.py test core.test_supervision3 core.test_supervision core.test_operations
 ```
 
-Première passe, **6 sur 6** en 4,562 s. Passe combinée, **20 sur 20** en 15,089 s, y compris les six précédents. Après correction du libellé du conflit de numéro, les six tests ont de nouveau réussi en 5,226 s, y compris la vérification du message « Numéro indisponible. ». Aucun problème détecté par le contrôle Django. Les trois tests complémentaires de [test_operations.py](../services/api/core/test_operations.py) couvrent entre autres l’acceptation d’une demande déjà envoyée avant retrait de la matière. Les onze contrôles antérieurs confirment la continuité de la protection des séances, du suivi pédagogique et des flux géographiques sur cet échantillon.
+Première passe, **6 sur 6** en 4,562 s. Passe combinée, **20 sur 20** en 15,089 s, y compris les six précédents. Après correction du libellé du conflit de numéro, les six tests ont de nouveau réussi en 5,226 s, y compris la vérification du message « Numéro indisponible. ». Aucun problème détecté par le contrôle Django. Les trois tests complémentaires de [test_operations.py](../apps/services/api/core/test_operations.py) couvrent entre autres l’acceptation d’une demande déjà envoyée avant retrait de la matière. Les onze contrôles antérieurs confirment la continuité de la protection des séances, du suivi pédagogique et des flux géographiques sur cet échantillon.
 
 ## Limites de validation
 
-- **Identité.** Dans [recovery.py](../services/api/core/recovery.py), les deux codes sont retournés au même client de développement et l’avis est simulé dans Redis. Cette démonstration ne prouve pas la possession de deux lignes. Exiger deux canaux réels distincts et une procédure contrôlée de perte de l’ancienne ligne. La livraison SMS, les quotas en charge, la perte réseau et l’expiration en temps réel ne sont pas certifiés par cette passe.
-- **Journal.** [operations.py](../services/api/core/operations.py) limite la consultation aux opérations autorisées, avec 100 lignes au maximum et indicateur de troncature. La liste de sélection contient les identifiants techniques des agents. Le journal reste pseudonymisé. Valider les habilitations, la durée de conservation, la traçabilité des consultations et les besoins de pagination avant ouverture.
-- **Catalogue.** [geo.py](../services/api/core/geo.py) conserve le traitement des demandes précédemment émises. Le scénario de conflit de version est séquentiel. Une course réelle entre retrait de matière, création d’offre et émission d’un devis reste à mesurer.
+- **Identité.** Dans [recovery.py](../apps/services/api/core/recovery.py), les deux codes sont retournés au même client de développement et l’avis est simulé dans Redis. Cette démonstration ne prouve pas la possession de deux lignes. Exiger deux canaux réels distincts et une procédure contrôlée de perte de l’ancienne ligne. La livraison SMS, les quotas en charge, la perte réseau et l’expiration en temps réel ne sont pas certifiés par cette passe.
+- **Journal.** [operations.py](../apps/services/api/core/operations.py) limite la consultation aux opérations autorisées, avec 100 lignes au maximum et indicateur de troncature. La liste de sélection contient les identifiants techniques des agents. Le journal reste pseudonymisé. Valider les habilitations, la durée de conservation, la traçabilité des consultations et les besoins de pagination avant ouverture.
+- **Catalogue.** [geo.py](../apps/services/api/core/geo.py) conserve le traitement des demandes précédemment émises. Le scénario de conflit de version est séquentiel. Une course réelle entre retrait de matière, création d’offre et émission d’un devis reste à mesurer.
 - **Périmètre.** Relecture des interfaces Flutter et du contrat serveur. Les résultats ci-dessus concernent le serveur. Le contrôle complémentaire tests/admin_web.py a chargé le catalogue puis le journal dans Chromium à 360 px. Les tests sur téléphone, le lecteur d’écran et le traitement effectif par des agents humains exigent des preuves distinctes.

@@ -2,7 +2,7 @@
 
 **Avis de recette — maintenir la démonstration sur données fictives.** Une famille doit pouvoir demander de l’aide sans rendre son domicile public, interrompre un contact et savoir qui a consulté ses informations. Ces trois résultats doivent être vérifiés avant d’accueillir des mineurs en situation réelle.
 
-Revue statique du commit `17f5c56`. Les constats reposent sur le [cahier](../cahier.md), le [registre de recette](../recette.md), les [tests existants](../../services/api/core/tests.py) et les fichiers cités. Les scénarios ci-dessous sont proposés pour la prochaine recette. Aucun nouveau test, audit externe ou examen juridique n’a été effectué pour cette note. Les résultats antérieurs ne constituent pas une certification.
+Revue statique du commit `17f5c56`. Les constats reposent sur le [cahier](../cahier.md), le [registre de recette](../recette.md), les [tests existants](../../apps/services/api/core/tests.py) et les fichiers cités. Les scénarios ci-dessous sont proposés pour la prochaine recette. Aucun nouveau test, audit externe ou examen juridique n’a été effectué pour cette note. Les résultats antérieurs ne constituent pas une certification.
 
 ## Ce que la famille doit pouvoir vérifier
 
@@ -15,7 +15,7 @@ Ces textes sont des propositions. Le service ne fournit pas encore tout ce parco
 
 ## Matrice des contrôles P0
 
-Les chemins Python sont relatifs à [services/api/core](../../services/api/core). Les critères s’appliquent sur une instance isolée avec identités et lieux fictifs. Chaque ligne comporte au moins un contrôle ouvert. Les seuils complémentaires sont des propositions de recette.
+Les chemins Python sont relatifs à [apps/services/api/core](../../apps/services/api/core). Les critères s’appliquent sur une instance isolée avec identités et lieux fictifs. Chaque ligne comporte au moins un contrôle ouvert. Les seuils complémentaires sont des propositions de recette.
 
 | Contrôle et responsable | Protection observée | Condition de levée et preuve attendue |
 |---|---|---|
