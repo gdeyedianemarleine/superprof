@@ -110,6 +110,52 @@ def isolated_database(db):
     return db
 
 
+def redis_url(env):
+    ensure(
+        env.get("MINPROF_REDIS_SINGLE_DB", "false") in {"true", "false"},
+        "MINPROF_REDIS_SINGLE_DB",
+    )
+    redis = env.get("REDIS_URL", "")
+    url = endpoint(redis, "REDIS_URL")
+    ensure(
+        url.scheme == "rediss" or (url.scheme == "redis" and internal(url.hostname)),
+        "REDIS_URL",
+    )
+    ensure(
+        len(unquote(url.password or "")) >= 16 and url.path in {"", "/", "/0"},
+        "REDIS_URL",
+    )
+    redis = redis.removesuffix("/0").rstrip("/")
+    return redis
+
+
+def cache_config(url, city, single):
+    cache = {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": url + ("/0" if single else "/1"),
+    }
+    if single:
+        cache["KEY_PREFIX"] = "minprof:" + city + ":cache"
+    elif city != "abidjan":
+        cache["KEY_PREFIX"] = "minprof:" + city
+    return cache
+
+
+def validate_sms(env):
+    ensure(env.get("SMS_MODE") == "gateway", "SMS_MODE")
+    sms = endpoint(env.get("SMS_GATEWAY_URL", ""), "SMS_GATEWAY_URL")
+    ensure(
+        sms.scheme == "https"
+        and sms.username is None
+        and sms.path.endswith("/messages")
+        and public_dns(sms.hostname),
+        "SMS_GATEWAY_URL",
+    )
+    user = env.get("SMS_GATEWAY_USER", "")
+    ensure(user.strip() and ":" not in user, "SMS_GATEWAY_USER")
+    ensure(env.get("SMS_GATEWAY_PASSWORD", "").strip(), "SMS_GATEWAY_PASSWORD")
+
+
 def configure(env):
     """Retourne les paramètres vérifiés sans jamais journaliser les valeurs."""
 
@@ -163,28 +209,8 @@ def configure(env):
             "MINPROF_DB_SCHEMA",
         )
         isolated_database(db)
-    redis = required("REDIS_URL")
-    url = endpoint(redis, "REDIS_URL")
-    ensure(
-        url.scheme == "rediss" or (url.scheme == "redis" and internal(url.hostname)),
-        "REDIS_URL",
-    )
-    ensure(
-        len(unquote(url.password or "")) >= 16 and url.path in {"", "/", "/0"},
-        "REDIS_URL",
-    )
-    redis = redis.removesuffix("/0").rstrip("/")
-    ensure(env.get("SMS_MODE") == "gateway", "SMS_MODE")
-    sms = endpoint(required("SMS_GATEWAY_URL"), "SMS_GATEWAY_URL")
-    ensure(
-        sms.scheme == "https"
-        and sms.username is None
-        and sms.path.endswith("/messages")
-        and public_dns(sms.hostname),
-        "SMS_GATEWAY_URL",
-    )
-    ensure(":" not in required("SMS_GATEWAY_USER"), "SMS_GATEWAY_USER")
-    required("SMS_GATEWAY_PASSWORD")
+    redis = redis_url(env)
+    validate_sms(env)
     if env.get("MINPROF_SMTP_HOST") or env.get("MINPROF_SMTP_EXTERNAL") == "true":
         ensure(
             env.get("MINPROF_SMTP_EXTERNAL") == "true"

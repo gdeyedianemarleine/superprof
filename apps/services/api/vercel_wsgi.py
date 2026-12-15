@@ -66,7 +66,10 @@ def health(request):
     if not configured:
         from core.neon_health import status
 
+        from core.service_health import services
+
         payload["database"] = status()
+        payload.update(services())
     return JsonResponse(payload)
 
 

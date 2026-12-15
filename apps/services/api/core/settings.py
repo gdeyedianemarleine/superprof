@@ -47,7 +47,7 @@ DATABASES = {
 }
 REDIS = os.getenv("REDIS_URL", "redis://127.0.0.1:6379")
 if PRODUCTION:
-    from .production import configure
+    from .production import configure, cache_config
 
     ALLOWED_HOSTS, _database, REDIS = configure(os.environ)
     DATABASES["default"].update(_database)
@@ -80,6 +80,10 @@ CACHES = {
 if CITY_CODE != "abidjan":
     CACHES["default"]["KEY_PREFIX"] = "minprof:" + CITY_CODE
     CHANNEL_LAYERS["default"]["CONFIG"]["prefix"] = "minprof-" + CITY_CODE
+if PRODUCTION:
+    CACHES["default"] = cache_config(
+        REDIS, CITY_CODE, os.getenv("MINPROF_REDIS_SINGLE_DB") == "true"
+    )
 TIME_ZONE = "Africa/Abidjan"
 USE_TZ = True
 WEB = Path(__file__).resolve().parents[3] / "apps/flutter/build/web"

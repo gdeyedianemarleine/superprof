@@ -66,3 +66,44 @@ if not configured:
         assert neon_health.check() == "incomplete"
         connect.side_effect = psycopg.OperationalError("private")
         assert neon_health.check() == "unavailable"
+
+if not configured:
+    from core.service_health import check
+    from core.production import cache_config
+    from redis.exceptions import RedisError
+
+    assert check({}) == {
+        "sms": "configuration_required",
+        "redis": "configuration_required",
+    }
+    gateway = dict(
+        SMS_MODE="gateway",
+        SMS_GATEWAY_URL="https://sms.example.org/messages",
+        SMS_GATEWAY_USER="test",
+        SMS_GATEWAY_PASSWORD=secrets.token_hex(16),
+    )
+    url = "rediss://:" + secrets.token_hex(16) + "@redis.example.org:6379"
+    with patch("core.service_health.Redis.from_url") as connect:
+        assert (
+            check(dict(gateway, REDIS_URL=url + "?ssl_cert_reqs=none"))["redis"]
+            == "configuration_required"
+        )
+        connect.assert_not_called()
+        assert check(dict(gateway, REDIS_URL=url)) == {
+            "sms": "configured",
+            "redis": "reachable",
+        }
+        assert [c.args[0] for c in connect.call_args_list] == [url + "/0", url + "/1"]
+        connect.reset_mock()
+        assert (
+            check(dict(REDIS_URL=url, MINPROF_REDIS_SINGLE_DB="true"))["redis"]
+            == "reachable"
+        )
+        assert connect.call_count == 1
+        connect.side_effect = RedisError("private")
+        assert check(dict(REDIS_URL=url))["redis"] == "unavailable"
+    cfg = cache_config(url, "abidjan", True)
+    assert (
+        cfg["LOCATION"] == url + "/0" and cfg["KEY_PREFIX"] == "minprof:abidjan:cache"
+    )
+    assert cache_config(url, "abidjan", False)["LOCATION"] == url + "/1"
