@@ -7,6 +7,7 @@ from uuid import uuid4
 
 from django.conf import settings
 from django.core.cache import cache
+from .production import smtp_credentials
 from django.core.exceptions import ValidationError
 from django.core.mail import EmailMessage
 from django.core.mail.backends.smtp import EmailBackend
@@ -41,8 +42,7 @@ def configuration(session):
     host = os.getenv("MINPROF_SMTP_HOST", "").strip()
     security = os.getenv("MINPROF_SMTP_SECURITY", "starttls")
     sender = os.getenv("MINPROF_EMAIL_FROM", "noreply@minprof.test")
-    user = os.getenv("MINPROF_SMTP_USER", "")
-    password = os.getenv("MINPROF_SMTP_PASSWORD", "")
+    user, password = smtp_credentials(os.environ)
     if (
         not host
         or security not in ("local", "starttls", "tls")

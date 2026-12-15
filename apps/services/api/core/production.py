@@ -160,6 +160,14 @@ def validate_sms(env):
     ensure(env.get("SMS_GATEWAY_PASSWORD", "").strip(), "SMS_GATEWAY_PASSWORD")
 
 
+def smtp_credentials(env):
+    user = env.get("MINPROF_SMTP_USER", "")
+    password = env.get("MINPROF_SMTP_PASSWORD", "")
+    if env.get("MINPROF_SMTP_HOST", "").strip().lower() == "smtp-relay.brevo.com":
+        return user.strip(), password.strip()
+    return user, password
+
+
 def configure(env):
     """Retourne les paramètres vérifiés sans jamais journaliser les valeurs."""
 
@@ -230,9 +238,12 @@ def configure(env):
             smtp_port.isdigit() and len(smtp_port) <= 5 and 0 < int(smtp_port) <= 65535,
             "MINPROF_SMTP_PORT",
         )
+        user, password = smtp_credentials(env)
         ensure(
-            bool(env.get("MINPROF_SMTP_USER"))
-            == bool(env.get("MINPROF_SMTP_PASSWORD")),
+            bool(user) == bool(password)
+            and (
+                bool(user) or env["MINPROF_SMTP_HOST"].lower() != "smtp-relay.brevo.com"
+            ),
             "MINPROF_SMTP_USER / MINPROF_SMTP_PASSWORD",
         )
         sender = required("MINPROF_EMAIL_FROM")

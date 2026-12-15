@@ -7,6 +7,7 @@ import smtplib
 import ssl
 import time
 
+from .production import smtp_credentials
 from django.core.exceptions import ValidationError
 from django.core.mail.backends.smtp import EmailBackend
 from django.core.validators import validate_email
@@ -29,16 +30,23 @@ def verify(request):
     host = os.getenv("MINPROF_SMTP_HOST", "")
     port = os.getenv("MINPROF_SMTP_PORT", "")
     security = os.getenv("MINPROF_SMTP_SECURITY", "")
-    user = os.getenv("MINPROF_SMTP_USER", "")
-    key = os.getenv("MINPROF_SMTP_PASSWORD", "")
+    user, key = smtp_credentials(os.environ)
     if os.getenv("MINPROF_SMTP_EXTERNAL") != "true":
         return {"smtp": "external_disabled"}
     if host != "smtp-relay.brevo.com":
         return {"smtp": "host_invalid"}
     if (port, security) not in {("465", "tls"), ("587", "starttls")}:
         return {"smtp": "port_security_invalid"}
-    if not user or not key or user != user.strip() or key != key.strip():
-        return {"smtp": "credential_format"}
+    if not user or not key:
+        return {
+            "smtp": (
+                "missing_both"
+                if not user and not key
+                else "missing_user" if not user else "missing_key"
+            )
+        }
+    if any(c.isspace() for c in user + key):
+        return {"smtp": "internal_space"}
     try:
         validate_email(os.getenv("MINPROF_EMAIL_FROM", ""))
     except ValidationError:

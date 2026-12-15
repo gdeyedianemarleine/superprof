@@ -119,6 +119,24 @@ assert client.post("/api/v1/auth/demo", secure=True).status_code == 404
         with self.assertRaises(ImproperlyConfigured):
             configure(self.params | {"DATABASE_URL": url})
 
+    def test_brevo_credentials(self):
+        from .production import smtp_credentials
+
+        env = dict(
+            self.params,
+            MINPROF_SMTP_EXTERNAL="true",
+            MINPROF_SMTP_HOST="smtp-relay.brevo.com",
+            MINPROF_EMAIL_FROM="sender@example.org",
+            MINPROF_SMTP_USER=" login ",
+            MINPROF_SMTP_PASSWORD=" key\n",
+        )
+        configure(env)
+        self.assertEqual(smtp_credentials(env), ("login", "key"))
+        with self.assertRaises(ImproperlyConfigured):
+            configure(dict(env, MINPROF_SMTP_PASSWORD=" "))
+        env["MINPROF_SMTP_HOST"] = "mail.example.org"
+        self.assertEqual(smtp_credentials(env)[1], " key\n")
+
     def test_missing_rejected(self):
         for name in self.params.keys() - {"MINPROF_ENV", "MINPROF_HSTS_PRELOAD"}:
             with self.subTest(name=name), self.assertRaises(
