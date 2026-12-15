@@ -18,28 +18,17 @@ env:
   FLUTTER_VERSION: '3.35.7'
   FLUTTER_REVISION: adc901062556672b4138e18a4dc62a4be8f4b3c2
   FLUTTER_SUPPRESS_ANALYTICS: 'true'
-  MOBILE_API: ${{ vars.MINPROF_API_URL }}
+  MOBILE_API: ${{ vars.MINPROF_API_URL || 'https://superprof-apps.vercel.app' }}
 
 jobs:
   check:
-    outputs:
-      targets: ${{ steps.platforms.outputs.targets }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
-      - id: platforms
-        run: |
-          if [[ -n "$MOBILE_API" ]]; then
-            echo 'targets=["web","android","ios"]' >> "$GITHUB_OUTPUT"
-            bash infra/android-debug.sh --check "$MOBILE_API"
-          else
-            echo 'targets=["web"]' >> "$GITHUB_OUTPUT"
-            bash infra/android-debug.sh --check
-            echo "::notice::Renseigner MINPROF_API_URL pour obtenir les fichiers mobiles connectés."
-          fi
+      - run: bash infra/android-debug.sh --check "$MOBILE_API"
       - run: bash infra/flutter-sdk.sh
       - working-directory: apps/flutter
         run: |
@@ -52,7 +41,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: ${{ fromJSON(needs.check.outputs.targets) }}
+        target: [web, android, ios]
     runs-on: ${{ matrix.target == 'ios' && 'macos-15' || 'ubuntu-24.04' }}
     timeout-minutes: 40
     steps:
