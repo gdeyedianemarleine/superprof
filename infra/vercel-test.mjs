@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { config, prepare } from './vercel-output.mjs';
@@ -26,14 +26,20 @@ test('confidentialité du proxy et accès refusés', () => {
   assert.equal('/api/v1/locations'.replace(new RegExp(api.src),api.dest), env.MINPROF_API_URL+'/api/v1/locations');
 });
 
-test('export du build Web local dans un dossier isolé', () => {
+test('export Web dans un dossier isolé', () => {
   const out = mkdtempSync(join(tmpdir(),'minprof-export-'));
+  const web = mkdtempSync(join(tmpdir(),'minprof-static-'));
   try {
-    prepare(env, 'apps/flutter/build/web', out);
+    assert.throws(() => prepare(env, web, out));
+    for (const file of ['index.html','main.dart.js','flutter_bootstrap.js']) {
+      writeFileSync(join(web,file), 'test');
+    }
+    prepare(env, web, out);
     assert.ok(statSync(join(out,'static/main.dart.js')).size > 0);
     assert.deepEqual(JSON.parse(readFileSync(join(out,'config.json'))), config(env));
-    assert.throws(() => prepare(env, 'apps/flutter/build/web', out));
+    assert.throws(() => prepare(env, web, out));
   } finally {
+    rmSync(web, {recursive:true});
     rmSync(out, {recursive:true});
   }
 });
