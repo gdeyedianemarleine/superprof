@@ -58,7 +58,7 @@ A056,Parents — email vérifié,À examiner,,,
 A057,Parents — enfants associés,À examiner,,,
 A058,Parents — réservations,À examiner,,,
 A059,Parents — paiements,À examiner,,,
-A060,Parents — abonnements,À examiner,,,
+A060,Parents — abonnements,Travaux à valider,"Encaissements vérifiés sur 30 jours, échéances et reprise des demandes. Pas de prélèvement récurrent.",apps/services/api/core/test_paid_plans.py,apps/flutter/test/subscription_monitor_test.dart
 A061,Parents — réclamations,À examiner,,,
 A062,Parents — remboursements,À examiner,,,
 A063,Parents — fidélité,À examiner,,,
@@ -156,34 +156,34 @@ A154,Finances — attente,Travaux à valider,"Contrôle des demandes Jèko sur 7
 A155,Finances — références,Travaux à valider,"Contrôle des demandes Jèko sur 7, 30 ou 90 jours, références internes et commissions vérifiées. Lecture journalisée, sans interrogation du prestataire.",apps/services/api/core/test_payment_review.py,apps/flutter/test/payment_review_test.dart
 A156,Finances — doubles paiements,À examiner,,,
 A157,Finances — rapprochement,Travaux à valider,"Contrôle des demandes Jèko sur 7, 30 ou 90 jours, références internes et commissions vérifiées. Lecture journalisée, sans interrogation du prestataire.",apps/services/api/core/test_payment_review.py,apps/flutter/test/payment_review_test.dart
-A158,Finances — factures,À examiner,,,
-A159,Finances — reçus PDF,À examiner,,,
-A160,Finances — avoirs,À examiner,,,
-A161,Finances — journal recettes,À examiner,,,
+A158,Finances — factures,Travaux à valider,"Registre mensuel, justificatifs PDF non fiscaux, avoirs liés aux reçus et export CSV. Facturation normalisée à traiter.",apps/services/api/core/test_billing.py,apps/flutter/test/billing_desk_test.dart
+A159,Finances — reçus PDF,Travaux à valider,"Registre mensuel, justificatifs PDF non fiscaux, avoirs liés aux reçus et export CSV. Facturation normalisée à traiter.",apps/services/api/core/test_billing.py,apps/flutter/test/billing_desk_test.dart
+A160,Finances — avoirs,Travaux à valider,"Registre mensuel, justificatifs PDF non fiscaux, avoirs liés aux reçus et export CSV. Facturation normalisée à traiter.",apps/services/api/core/test_billing.py,apps/flutter/test/billing_desk_test.dart
+A161,Finances — journal recettes,Travaux à valider,"Registre mensuel, justificatifs PDF non fiscaux, avoirs liés aux reçus et export CSV. Facturation normalisée à traiter.",apps/services/api/core/test_billing.py,apps/flutter/test/billing_desk_test.dart
 A162,Finances — journal dépenses,À examiner,,,
 A163,Finances — charges,À examiner,,,
 A164,Finances — taxes,À examiner,,,
 A165,Finances — rentabilité,À examiner,,,
 A166,Finances — budgets,À examiner,,,
 A167,Finances — prévisions,À examiner,,,
-A168,Finances — export comptable,À examiner,,,
+A168,Finances — export comptable,Travaux à valider,"Registre mensuel, justificatifs PDF non fiscaux, avoirs liés aux reçus et export CSV. Facturation normalisée à traiter.",apps/services/api/core/test_billing.py,apps/flutter/test/billing_desk_test.dart
 A169,Finances — rapports,À examiner,,,
 A170,Finances — audit,Travaux à valider,"Contrôle des demandes Jèko sur 7, 30 ou 90 jours, références internes et commissions vérifiées. Lecture journalisée, sans interrogation du prestataire.",apps/services/api/core/test_payment_review.py,apps/flutter/test/payment_review_test.dart
 A171,Abonnements — gratuit,Travaux à valider,"Gratuit et essais, devis sans débit pour les offres payantes.",apps/services/api/core/test_plans.py,apps/flutter/test/plan_desk_test.dart
-A172,Abonnements — Premium,Travaux à valider,"Gratuit et essais, devis sans débit pour les offres payantes.",apps/services/api/core/test_plans.py,apps/flutter/test/plan_desk_test.dart
-A173,Abonnements — professionnel,Travaux à valider,"Gratuit et essais, devis sans débit pour les offres payantes.",apps/services/api/core/test_plans.py,apps/flutter/test/plan_desk_test.dart
-A174,Abonnements — tarifs,Travaux à valider,"Gratuit et essais, devis sans débit pour les offres payantes.",apps/services/api/core/test_plans.py,apps/flutter/test/plan_desk_test.dart
-A175,Abonnements — durées,Travaux à valider,"Gratuit et essais, devis sans débit pour les offres payantes.",apps/services/api/core/test_plans.py,apps/flutter/test/plan_desk_test.dart
+A172,Abonnements — Premium,Travaux à valider,"Devis versionné avec remise éventuelle, paiement Jèko et activation après vérification serveur. Renouvellement manuel.",apps/services/api/core/test_paid_plans.py,apps/flutter/test/paid_plan_test.dart
+A173,Abonnements — professionnel,Travaux à valider,"Devis versionné avec remise éventuelle, paiement Jèko et activation après vérification serveur. Renouvellement manuel.",apps/services/api/core/test_paid_plans.py,apps/flutter/test/paid_plan_test.dart
+A174,Abonnements — tarifs,Travaux à valider,"Devis versionné avec remise éventuelle, paiement Jèko et activation après vérification serveur. Renouvellement manuel.",apps/services/api/core/test_paid_plans.py,apps/flutter/test/paid_plan_test.dart
+A175,Abonnements — durées,Travaux à valider,"Devis versionné avec remise éventuelle, paiement Jèko et activation après vérification serveur. Renouvellement manuel.",apps/services/api/core/test_paid_plans.py,apps/flutter/test/paid_plan_test.dart
 A176,Abonnements — essai,Travaux à valider,"Gratuit et essais, devis sans débit pour les offres payantes.",apps/services/api/core/test_plans.py,apps/flutter/test/plan_desk_test.dart
 A177,Abonnements — renouvellement,Travaux à valider,Renouvellement ou changement manuel après expiration ou annulation.,apps/services/api/core/test_plans.py,apps/flutter/test/plan_desk_test.dart
-A178,Abonnements — expiration,Travaux à valider,"Gratuit et essais, devis sans débit pour les offres payantes.",apps/services/api/core/test_plans.py,apps/flutter/test/plan_desk_test.dart
+A178,Abonnements — expiration,Travaux à valider,"Devis versionné avec remise éventuelle, paiement Jèko et activation après vérification serveur. Renouvellement manuel.",apps/services/api/core/test_paid_plans.py,apps/flutter/test/paid_plan_test.dart
 A179,Abonnements — changement formule,Travaux à valider,Renouvellement ou changement manuel après expiration ou annulation.,apps/services/api/core/test_plans.py,apps/flutter/test/plan_desk_test.dart
-A180,Abonnements — coupons,Travaux à valider,Réduction sur devis uniquement.,apps/services/api/core/test_plans.py,apps/flutter/test/plan_desk_test.dart
-A181,Abonnements — réductions,Travaux à valider,Réduction sur devis uniquement.,apps/services/api/core/test_plans.py,apps/flutter/test/plan_desk_test.dart
+A180,Abonnements — coupons,Travaux à valider,"Devis versionné avec remise éventuelle, paiement Jèko et activation après vérification serveur. Renouvellement manuel.",apps/services/api/core/test_paid_plans.py,apps/flutter/test/paid_plan_test.dart
+A181,Abonnements — réductions,Travaux à valider,"Devis versionné avec remise éventuelle, paiement Jèko et activation après vérification serveur. Renouvellement manuel.",apps/services/api/core/test_paid_plans.py,apps/flutter/test/paid_plan_test.dart
 A182,Abonnements — forfaits horaires,Travaux à valider,Paramètres descriptifs. Aucun quota ni avantage automatisé.,apps/services/api/core/test_plans.py,apps/flutter/test/plan_desk_test.dart
 A183,Abonnements — offres familiales,Travaux à valider,Paramètres descriptifs. Aucun quota ni avantage automatisé.,apps/services/api/core/test_plans.py,apps/flutter/test/plan_desk_test.dart
 A184,Abonnements — sponsoring,Travaux à valider,Paramètres descriptifs. Aucun quota ni avantage automatisé.,apps/services/api/core/test_plans.py,apps/flutter/test/plan_desk_test.dart
-A185,Abonnements — revenus récurrents,À examiner,,,
+A185,Abonnements — revenus récurrents,Travaux à valider,"Encaissements vérifiés sur 30 jours, échéances et reprise des demandes. Pas de prélèvement récurrent.",apps/services/api/core/test_paid_plans.py,apps/flutter/test/subscription_monitor_test.dart
 A186,Marketing — push,À examiner,,,
 A187,Marketing — SMS,À examiner,,,
 A188,Marketing — email,À examiner,,,
@@ -259,7 +259,7 @@ A257,Sécurité et support — incidents,À examiner,,,
 A258,Sécurité et support — signalements mineurs,À examiner,,,
 A259,Sécurité et support — administrateurs,À examiner,,,
 A260,Sécurité et support — rôles,Travaux à valider,"Rôles assistance et vérification. Attribution limitée au personnel, sans élévation au rôle administrateur.",apps/services/api/core/test_admin_dashboard.py,apps/flutter/test/admin_dashboard_test.dart
-A261,Sécurité et support — permissions,Travaux à valider,"Rôles assistance et vérification. Attribution limitée au personnel, sans élévation au rôle administrateur.",apps/services/api/core/test_admin_dashboard.py,apps/flutter/test/admin_dashboard_test.dart
+A261,Sécurité et support — permissions,Travaux à valider,"Six restrictions individuelles sur les deux rôles internes, avec motif chiffré, contrôle serveur et révocation des sessions.",apps/services/api/core/test_permissions.py,apps/flutter/test/permission_editor_test.dart
 A262,Sécurité et support — MFA,À examiner,,,
 A263,Sécurité et support — connexions,Travaux à valider,"Consultation des 50 dernières sessions actives hors administration. Révocation individuelle ou globale motivée, sans divulgation de jeton.",apps/services/api/core/test_admin_dashboard.py,apps/flutter/test/admin_dashboard_test.dart
 A264,Sécurité et support — sessions,Travaux à valider,"Consultation des 50 dernières sessions actives hors administration. Révocation individuelle ou globale motivée, sans divulgation de jeton.",apps/services/api/core/test_admin_dashboard.py,apps/flutter/test/admin_dashboard_test.dart
@@ -627,13 +627,13 @@ P135,Paiements — carte,À examiner,,,
 P136,Paiements — espèces autorisées,À examiner,,,
 P137,Paiements — séance,À examiner,,,
 P138,Paiements — forfait,À examiner,,,
-P139,Paiements — abonnement,Travaux à valider,"Gratuit et essais, devis sans débit pour les offres payantes.",apps/services/api/core/test_plans.py,apps/flutter/test/plan_desk_test.dart
+P139,Paiements — abonnement,Travaux à valider,"Devis versionné avec remise éventuelle, paiement Jèko et activation après vérification serveur. Renouvellement manuel.",apps/services/api/core/test_paid_plans.py,apps/flutter/test/paid_plan_test.dart
 P140,Paiements — récapitulatif,Travaux à valider,"Dépenses confirmées, remboursements et alerte interne. Reçu texte.",apps/services/api/core/test_family_budget.py,apps/flutter/test/family_budget_test.dart
 P141,Paiements — statut,Travaux à valider,"Dépenses confirmées, remboursements et alerte interne. Reçu texte.",apps/services/api/core/test_family_budget.py,apps/flutter/test/family_budget_test.dart
 P142,Paiements — relance échec,À examiner,,,
-P143,Paiements — reçu,Travaux à valider,"Dépenses confirmées, remboursements et alerte interne. Reçu texte.",apps/services/api/core/test_family_budget.py,apps/flutter/test/family_budget_test.dart
-P144,Paiements — facture,À examiner,,,
-P145,Paiements — historique,Travaux à valider,"Dépenses confirmées, remboursements et alerte interne. Reçu texte.",apps/services/api/core/test_family_budget.py,apps/flutter/test/family_budget_test.dart
+P143,Paiements — reçu,Travaux à valider,"Registre mensuel, justificatifs PDF non fiscaux, avoirs liés aux reçus et export CSV. Facturation normalisée à traiter.",apps/services/api/core/test_billing.py,apps/flutter/test/billing_desk_test.dart
+P144,Paiements — facture,Travaux à valider,"Registre mensuel, justificatifs PDF non fiscaux, avoirs liés aux reçus et export CSV. Facturation normalisée à traiter.",apps/services/api/core/test_billing.py,apps/flutter/test/billing_desk_test.dart
+P145,Paiements — historique,Travaux à valider,"Registre mensuel, justificatifs PDF non fiscaux, avoirs liés aux reçus et export CSV. Facturation normalisée à traiter.",apps/services/api/core/test_billing.py,apps/flutter/test/billing_desk_test.dart
 P146,Paiements — dépenses enfant,Travaux à valider,"Dépenses confirmées, remboursements et alerte interne. Reçu texte.",apps/services/api/core/test_family_budget.py,apps/flutter/test/family_budget_test.dart
 P147,Paiements — dépenses matière,Travaux à valider,"Dépenses confirmées, remboursements et alerte interne. Reçu texte.",apps/services/api/core/test_family_budget.py,apps/flutter/test/family_budget_test.dart
 P148,Paiements — budget,Travaux à valider,"Dépenses confirmées, remboursements et alerte interne. Reçu texte.",apps/services/api/core/test_family_budget.py,apps/flutter/test/family_budget_test.dart

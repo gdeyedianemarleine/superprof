@@ -28,6 +28,7 @@ def assign_pending():
         PrivacyRequest.objects.filter(state__in=["Reçue", "En cours"]),
         ("owner",),
         "Demande de confidentialité",
+        permission="privacy",
     )
 
 
@@ -126,7 +127,7 @@ def handle(r, route, identifier, s, data):
         kind=kind, state__in=["Reçue", "En cours"]
     ).first()
     if not case:
-        agent = staff(owner.fixture).exclude(pk=owner.pk).first()
+        agent = staff(owner.fixture, "privacy").exclude(pk=owner.pk).first()
         case = PrivacyRequest.objects.create(owner=owner, agent=agent, kind=kind)
         audit(owner, "Demande de confidentialité", case, agent)
     return dict(id=case.pk, state=case.state)

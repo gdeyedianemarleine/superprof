@@ -31,3 +31,15 @@ class Enrollment(Entity):
         indexes = [
             models.Index(fields=["owner", "-created"], name="enrollment_owner_recent")
         ]
+
+
+class PlanPayment(Entity):
+    enrollment = models.OneToOneField(
+        Enrollment, related_name="payment", on_delete=models.PROTECT
+    )
+    amount = models.PositiveIntegerField()
+    method = models.CharField(max_length=12)
+    state = models.CharField(max_length=12, default="review")
+    request_id = models.UUIDField(unique=True, null=True)
+    paid_at = models.DateTimeField(null=True)
+    next_check = models.DateTimeField()

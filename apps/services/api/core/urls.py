@@ -12,6 +12,10 @@ from . import (
     professional,
     homework,
     price_history,
+    paid_plans,
+    permissions,
+    billing,
+    subscription_monitor,
     payment_review,
     platform_status,
     school,
@@ -57,6 +61,10 @@ routes = {
     **professional.ROUTES,
     **homework.ROUTES,
     **price_history.ROUTES,
+    **paid_plans.ROUTES,
+    **permissions.ROUTES,
+    **billing.ROUTES,
+    **subscription_monitor.ROUTES,
     **payment_review.ROUTES,
     **platform_status.ROUTES,
     **school.ROUTES,
@@ -188,6 +196,7 @@ def authenticate(r, p, d):
 
 
 def dispatch(r, p, id, s, d):
+    permissions.enforce(s, p, r.method)
     a = s.owner
     t = now()
     get = r.method == "GET"
@@ -200,6 +209,10 @@ def dispatch(r, p, id, s, d):
         professional,
         homework,
         price_history,
+        paid_plans,
+        permissions,
+        billing,
+        subscription_monitor,
         payment_review,
         platform_status,
         school,

@@ -2082,6 +2082,175 @@ NEW_OPERATIONS["public/subjects", "get"] = (
         )
     ),
 )
+PAYMENT_STATUS = dict(TEXT, enum=["pending", "failed", "review", "paid"])
+NEW_SCHEMAS["PlanPayment"] = {
+    "oneOf": [
+        dict(
+            obj(
+                dict(
+                    action=dict(TEXT, enum=["start"]),
+                    amount=VERSION,
+                    version=VERSION,
+                    method=dict(
+                        TEXT, enum=["wave", "orange", "mtn", "moov", "djamo", "jeko"]
+                    ),
+                )
+            ),
+            additionalProperties=False,
+        ),
+        dict(
+            obj(dict(action=dict(TEXT, enum=["check"]), version=VERSION)),
+            additionalProperties=False,
+        ),
+    ]
+}
+NEW_OPERATIONS["me/plans/{id}/payment", "post"] = (
+    "Initier ou vérifier le paiement ponctuel du devis",
+    "PlanPayment",
+    obj(dict(status=PAYMENT_STATUS, redirect=TEXT, version=VERSION)),
+)
+NEW_OPERATIONS["me/plans", "get"] = (
+    "Formules disponibles et historique",
+    None,
+    obj(
+        dict(
+            items=many(DOC),
+            more=BOOL,
+            methods=many(TEXT),
+            history=many(
+                obj(
+                    dict(
+                        id=UUID,
+                        plan=UUID,
+                        version=VERSION,
+                        revision=VERSION,
+                        name=TEXT,
+                        state=TEXT,
+                        expires=STAMP,
+                        quote=NUMBER,
+                        days=VERSION,
+                        payment=TEXT,
+                        open=BOOL,
+                    )
+                )
+            ),
+        )
+    ),
+)
+READ_FILTERS["admin/subscriptions"] = dict(page=VERSION)
+NEW_OPERATIONS["admin/subscriptions", "get"] = (
+    "Abonnements payants et demandes à contrôler",
+    None,
+    obj(
+        dict(
+            stats=obj(
+                dict(
+                    active=NUMBER,
+                    expiring=NUMBER,
+                    revenue=NUMBER,
+                    pending=NUMBER,
+                    review=NUMBER,
+                )
+            ),
+            page=VERSION,
+            more=BOOL,
+            updated=STAMP,
+            items=many(
+                obj(
+                    dict(
+                        id=UUID,
+                        reference=TEXT,
+                        status=PAYMENT_STATUS,
+                        amount=NUMBER,
+                        method=TEXT,
+                        created=STAMP,
+                        missing=BOOL,
+                    )
+                )
+            ),
+        )
+    ),
+)
+NEW_SCHEMAS["SubscriptionCheck"] = obj(dict(requestId=UUID), optional=("requestId",))
+NEW_OPERATIONS["admin/subscriptions/{id}/verify", "post"] = (
+    "Relire la demande Jèko sans lancer de débit",
+    "SubscriptionCheck",
+    obj(dict(status=PAYMENT_STATUS, verified=BOOL)),
+)
+PERMISSIONS = obj(
+    dict(
+        version=VERSION,
+        roles=many(TEXT),
+        denied=many(TEXT),
+        capabilities=many(obj(dict(key=TEXT, label=TEXT, role=TEXT))),
+    )
+)
+NEW_SCHEMAS["StaffRights"] = obj(
+    dict(
+        version=VERSION,
+        denied=dict(many(TEXT), uniqueItems=True),
+        reason=dict(TEXT, minLength=10, maxLength=300),
+    )
+)
+NEW_OPERATIONS["admin/accounts/{id}/permissions", "get"] = (
+    "Actions autorisées et restrictions individuelles",
+    None,
+    PERMISSIONS,
+)
+NEW_OPERATIONS["admin/accounts/{id}/permissions", "post"] = (
+    "Modifier les restrictions et fermer les sessions de l’agent",
+    "StaffRights",
+    PERMISSIONS,
+)
+for endpoint in ("admin/billing", "me/billing"):
+    READ_FILTERS[endpoint] = dict(
+        month=dict(TEXT, pattern="^20[0-9]{2}-(0[1-9]|1[0-2])$"),
+        page=VERSION,
+        kind=dict(TEXT, enum=["all", "receipt", "credit"]),
+        export=dict(TEXT, enum=["csv", "pdf"]),
+        number=dict(
+            TEXT,
+            pattern="^[RA]-[A-F0-9]{24}$",
+            description="Requis uniquement pour un PDF.",
+        ),
+    )
+    NEW_OPERATIONS[endpoint, "get"] = (
+        "Justificatifs mensuels, PDF individuel et export CSV",
+        None,
+        obj(
+            dict(
+                month=TEXT,
+                kind=TEXT,
+                page=VERSION,
+                more=BOOL,
+                updated=STAMP,
+                items=many(
+                    obj(
+                        dict(
+                            number=TEXT,
+                            kind=TEXT,
+                            source=TEXT,
+                            created=STAMP,
+                            amount=NUMBER,
+                            method=TEXT,
+                            original=TEXT,
+                        )
+                    )
+                ),
+                totals=obj(
+                    dict(
+                        receipts=NUMBER,
+                        credits=NUMBER,
+                        net={"type": "integer"},
+                        count=NUMBER,
+                    )
+                ),
+                csv=TEXT,
+                data=dict(TEXT, format="byte"),
+            )
+        ),
+    )
+
 OPERATIONS.update(NEW_OPERATIONS)
 
 

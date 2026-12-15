@@ -15,20 +15,20 @@ MESSAGE = (
 )
 
 
-def staff(fixture):
+def staff(fixture, permission="tickets"):
     accounts = Account.objects.filter(
         active=True, fixture=fixture, roles__contains=["support"]
     )
     if not fixture:
         accounts = accounts.filter(roles__contained_by=INTERNAL_ROLES)
-    return accounts.order_by("pk")
+    return accounts.exclude(restrictions__denied__contains=[permission]).order_by("pk")
 
 
-def initial_agent(booking, author):
+def initial_agent(booking, author, permission="tickets"):
     if not (booking.tutor.fixture == booking.quote.parent.fixture == author.fixture):
         return None
     return (
-        staff(author.fixture)
+        staff(author.fixture, permission)
         .exclude(pk__in=[author.pk, booking.tutor_id, booking.quote.parent_id])
         .first()
     )
@@ -44,10 +44,11 @@ def assigned(cases, agent, participants):
 
 
 @transaction.atomic
-def reassign(cases, participants, label):
+def reassign(cases, participants, label, permission="tickets"):
     """Réparer les affectations anciennes, y compris lorsque personne n’est disponible."""
     invalid = (
         Q(agent__isnull=True)
+        | Q(agent__restrictions__denied__contains=[permission])
         | Q(agent__active=False)
         | ~Q(agent__roles__contains=["support"])
         | (Q(agent__fixture=False) & ~Q(agent__roles__contained_by=INTERNAL_ROLES))
@@ -73,7 +74,7 @@ def reassign(cases, participants, label):
         if len(scopes) == 1:
             scope = scopes.pop()
             if scope not in pools:
-                pools[scope] = list(staff(scope)[: len(participants) + 1])
+                pools[scope] = list(staff(scope, permission)[: len(participants) + 1])
             agent = next(
                 (user for user in pools[scope] if user.pk not in conflicts), None
             )

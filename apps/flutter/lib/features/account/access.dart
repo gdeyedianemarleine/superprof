@@ -196,6 +196,13 @@ extension _Access on _OperationsPanelState {
                 ),
               if (item['sessions'] > 0)
                 command('Révoquer les sessions', 'revoke'),
+              if (staff && active)
+                button(
+                  'Gérer les permissions',
+                  working ? null : () => editPermissions(item),
+                  icon: Icons.tune,
+                  secondary: true,
+                ),
               if (staff)
                 for (final r in _staffRoles)
                   if (!roles.contains(r) && active)
@@ -335,8 +342,10 @@ class _AccessDialog extends StatefulWidget {
     required this.title,
     required this.action,
     required this.submit,
+    this.summary,
   });
   final String account, title, action;
+  final Widget? summary;
   final Future<void> Function(String reason) submit;
   @override
   State<_AccessDialog> createState() => _AccessDialogState();
@@ -385,6 +394,7 @@ class _AccessDialogState extends State<_AccessDialog> {
           children: [
             bold(widget.account, 16, green),
             gap,
+            if (widget.summary != null) ...[widget.summary!, space],
             if (widget.action == 'suspend')
               txt(
                 'Le compte ne pourra plus se connecter. Les demandes en attente seront annulées. L’assistance examinera les engagements en cours.',

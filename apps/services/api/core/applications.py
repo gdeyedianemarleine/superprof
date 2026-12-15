@@ -69,6 +69,8 @@ def handle(r, route, identifier, s, data):
         Account.objects.filter(
             roles__contains=["verifier"], active=True, fixture=owner.fixture
         )
+        .exclude(restrictions__denied__contains=["applications"])
+        .exclude(restrictions__denied__contains=["documents"])
         .exclude(pk=owner.pk)
         .first()
     )

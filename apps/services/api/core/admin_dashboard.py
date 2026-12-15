@@ -189,9 +189,15 @@ def handle(r, p, id, s, d):
     if p == "admin/accounts/<uuid:id>/history":
         limit(f"account-history:{actor.pk}", 120, 60)
         target = one(_visible(actor), pk=id)
-        labels = set(LABELS.values()) | {
-            f"Rôle {role} {verb}" for role in STAFF for verb in ("attribué", "retiré")
-        }
+        labels = (
+            set(LABELS.values())
+            | {"Permissions modifiées"}
+            | {
+                f"Rôle {role} {verb}"
+                for role in STAFF
+                for verb in ("attribué", "retiré")
+            }
+        )
         events = (
             Event.objects.filter(
                 resource=target.pk,

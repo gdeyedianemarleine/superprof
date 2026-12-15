@@ -47,6 +47,7 @@ OPERATIONS = {
     "Compte suspendu": "Compte suspendu",
     "Compte réactivé": "Compte réactivé",
     "Session individuelle révoquée": "Session individuelle révoquée",
+    "Permissions modifiées": "Permissions modifiées",
     "Sessions révoquées": "Sessions révoquées",
     "Rôle support attribué": "Accès assistance accordé",
     "Rôle support retiré": "Accès assistance retiré",

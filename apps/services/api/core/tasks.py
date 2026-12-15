@@ -80,8 +80,10 @@ def cleanup():
 @app.task
 def check_payments():
     from .checkout import reconcile
+    from .paid_plans import reconcile as reconcile_plans
 
     reconcile()
+    reconcile_plans()
 
 
 app.conf.beat_schedule["jeko"] = {"task": "core.tasks.check_payments", "schedule": 15.0}

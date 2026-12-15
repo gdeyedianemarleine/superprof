@@ -347,7 +347,8 @@ from .recruitment_models import (
 from .budget_models import FamilyBudget
 from .library_models import TeachingResource
 from .campaign_models import Campaign, CampaignPreference, CampaignRead
-from .plan_models import Plan, PlanRevision, Enrollment
+from .plan_models import Plan, PlanRevision, Enrollment, PlanPayment
+from .permission_models import StaffRestrictions
 from .guardian_models import GuardianGrant
 from .professional_models import ProfessionalProfile
 from .homework_models import HomeworkRevision

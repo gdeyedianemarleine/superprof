@@ -57,7 +57,7 @@ def report(identifier, actor, data):
         409,
     )
     reason = clean(data["reason"], 500)
-    agent = initial_agent(booking, actor)
+    agent = initial_agent(booking, actor, "reviews")
     case = ReviewModeration.objects.create(booking=booking, agent=agent, reason=reason)
     audit(actor, "Avis signalé", case, agent)
     return summary(case, author=False)
@@ -68,6 +68,7 @@ def assign_pending():
         ReviewModeration.objects.filter(state__in=(REPORTED, APPEAL)),
         BOOKING,
         "Avis à examiner",
+        permission="reviews",
     )
 
 
@@ -88,7 +89,7 @@ def handle(r, route, identifier, s, data):
         require(case.state == HIDDEN and not case.appeal, "Réexamen indisponible.", 409)
         case.appeal = clean(data["reason"], 500)
         case.state = APPEAL
-        case.agent = initial_agent(case.booking, actor)
+        case.agent = initial_agent(case.booking, actor, "reviews")
         audit(actor, "Réexamen demandé", case, case.agent)
     else:
         require(s.role == "support", "Rôle interdit.", 403)

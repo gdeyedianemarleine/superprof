@@ -61,6 +61,7 @@ def assign_pending():
         MessageModeration.objects.filter(state__in=(REPORTED, APPEAL)),
         MESSAGE,
         "Message à examiner",
+        permission="messages",
     )
 
 
@@ -89,7 +90,7 @@ def report(identifier, s, data):
         "Message déjà traité.",
         409,
     )
-    agent = initial_agent(booking, message.sender)
+    agent = initial_agent(booking, message.sender, "messages")
     case = MessageModeration.objects.create(
         message=message, agent=agent, reason=clean(data["reason"], 500)
     )
@@ -114,7 +115,7 @@ def appeal(cases, identifier, s, data):
     require(case.state == HIDDEN and not case.appeal, "Réexamen indisponible.", 409)
     case.appeal = clean(data["reason"], 500)
     case.state = APPEAL
-    case.agent = initial_agent(case.message.booking, s.owner)
+    case.agent = initial_agent(case.message.booking, s.owner, "messages")
     case.version += 1
     case.save()
     audit(s.owner, "Réexamen du message demandé", case, case.agent)

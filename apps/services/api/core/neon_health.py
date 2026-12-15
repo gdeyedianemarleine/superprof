@@ -36,7 +36,7 @@ def check():
                 cur.execute("""
                     SELECT current_schema() = 'minprof'
                       AND EXISTS (SELECT FROM minprof.django_migrations
-                                  WHERE app='core' AND name='0036_grade_change')
+                                  WHERE app='core' AND name='0037_subscription_permissions')
                       AND EXISTS (SELECT FROM minprof.core_subject WHERE active)
                       AND (SELECT count(*) FROM pg_extension
                            WHERE extname IN ('postgis', 'btree_gist')) = 2

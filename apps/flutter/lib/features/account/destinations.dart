@@ -175,6 +175,14 @@ extension Destinations on AppState {
     entryPath = '/';
     if (role == 'admin') {
       adminSection = adminSections[path] ?? 'overview';
+      if (path == '/admin/parents/abonnements')
+        _afterLoad(
+          () => _page('Suivi des abonnements', SubscriptionMonitor(api: api)),
+          guarded: false,
+        );
+      if (path == '/admin/finances/factures' ||
+          path == '/admin/parents/paiements')
+        _afterLoad(openBilling, guarded: false);
       if (path == '/admin/finances/controle')
         _afterLoad(
           () => _page('Contrôle des paiements', PaymentReview(api: api)),
@@ -226,6 +234,9 @@ extension Destinations on AppState {
       '/parent/recherche/historique': searchHistory,
       '/parent/recherche/favoris': savedTutors,
       '/parent/paiements/abonnement': openPlans,
+      '/parent/paiements/facture': openBilling,
+      '/parent/paiements/historique': openBilling,
+      '/parent/paiements': openBilling,
       '/parent/annonces': openCampaigns,
       '/repetiteur/annonces': openCampaigns,
       '/repetiteur/outils-pedagogiques': library,

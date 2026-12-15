@@ -579,6 +579,16 @@ extension ParentHome on AppState {
               searchHistory,
             ),
             (
+              Icons.card_membership,
+              tr('Formules et abonnements', 'Plans and subscriptions'),
+              openPlans,
+            ),
+            (
+              Icons.receipt_long_outlined,
+              tr('Reçus et avoirs', 'Receipts and credits'),
+              openBilling,
+            ),
+            (
               Icons.savings_outlined,
               tr('Budget et dépenses', 'Budget and spending'),
               () => run(familyBudget),

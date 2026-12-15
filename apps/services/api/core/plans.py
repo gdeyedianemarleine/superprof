@@ -6,6 +6,7 @@ from secrets import compare_digest
 from django.db.models import Count, F, Q
 from .common import audit, limit, now, one, open_box, require, seal
 from .models import Account, Enrollment, Plan, PlanRevision
+from . import jeko, sms
 from .public_text import clean_public
 
 ADMIN = "admin/plans"
@@ -94,7 +95,10 @@ def subscribe(owner, d):
     previous = Enrollment.objects.filter(owner=owner)
     stamp = now()
     require(
-        not previous.filter(expires__gt=stamp, cancelled=None).exists(),
+        not previous.filter(
+            Q(expires__gt=stamp, cancelled=None)
+            | Q(payment__state__in=["pending", "review"])
+        ).exists(),
         "Annulez votre demande ou abonnement en cours avant de changer de formule.",
         409,
     )
@@ -139,12 +143,18 @@ def subscribe(owner, d):
 def state(item, stamp):
     if item.cancelled:
         return "Annulé"
+    if item.mode == "quote" and getattr(
+        getattr(item, "payment", None), "state", ""
+    ) in ("pending", "review"):
+        return "Paiement à vérifier"
     if item.expires <= stamp:
         return "Expiré"
     if item.mode == "quote":
         return "Devis sans accès"
     if item.mode == "trial":
         return "Essai actif"
+    if item.mode == "paid":
+        return "Payant actif"
     return "Gratuit actif"
 
 
@@ -192,6 +202,9 @@ def listing(admin, actor, q):
             quotes=Count("id", filter=Q(mode="quote")),
         )
     else:
+        result["methods"] = (
+            list(jeko.METHODS) if jeko.configured() and sms.gateway_configured() else []
+        )
         result["history"] = [
             dict(
                 id=e.pk,
@@ -202,9 +215,16 @@ def listing(admin, actor, q):
                 state=state(e, stamp),
                 expires=e.expires,
                 quote=e.quote,
-                open=e.cancelled is None and e.expires > stamp,
+                days=e.revision.terms["days"],
+                payment=getattr(getattr(e, "payment", None), "state", ""),
+                open=e.cancelled is None
+                and (
+                    e.expires > stamp
+                    or getattr(getattr(e, "payment", None), "state", "")
+                    in ("pending", "review")
+                ),
             )
-            for e in enrolled.order_by("-created", "-id")[:10]
+            for e in enrolled.select_related("payment").order_by("-created", "-id")[:10]
         ]
     return result
 
@@ -237,6 +257,13 @@ def handle(r, p, id, s, d):
     item = one(Enrollment.objects.select_for_update(), pk=id, owner=actor)
     check_version(item, d)
     require(not item.cancelled and item.expires > now(), "Abonnement déjà clos.", 409)
+    require(
+        item.mode != "paid"
+        and getattr(getattr(item, "payment", None), "state", "")
+        not in ("pending", "review", "paid"),
+        "Paiement engagé. Contactez l’assistance.",
+        409,
+    )
     item.cancelled = now()
     item.version += 1
     item.save()

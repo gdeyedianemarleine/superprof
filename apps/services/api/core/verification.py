@@ -111,6 +111,8 @@ def reassign_pending():
             .filter(
                 Q(reviewer__isnull=True)
                 | Q(reviewer__active=False)
+                | Q(reviewer__restrictions__denied__contains=["applications"])
+                | Q(reviewer__restrictions__denied__contains=["documents"])
                 | ~Q(reviewer__roles__contains=["verifier"])
                 | ~Q(reviewer__fixture=F("fixture"))
                 | Q(reviewer_id=F("pk"))
@@ -125,6 +127,8 @@ def reassign_pending():
                     roles__contains=["verifier"],
                     roles__contained_by=["admin", "verifier", "support"],
                 )
+                .exclude(restrictions__denied__contains=["applications"])
+                .exclude(restrictions__denied__contains=["documents"])
                 .exclude(pk=owner.pk)
                 .order_by("id")
                 .first()

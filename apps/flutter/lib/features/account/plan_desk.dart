@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../booking/checkout_choice.dart';
 import '../../network.dart';
+import '../../ui.dart' show money;
 
 class PlanDesk extends StatefulWidget {
   const PlanDesk({super.key, required this.api, required this.admin});
@@ -11,6 +14,8 @@ class PlanDesk extends StatefulWidget {
 
 class _PlanState extends State<PlanDesk> {
   Data? result, edit;
+  Uri? redirect;
+  String? redirectFor;
   bool busy = false;
   int page = 1;
   String? error;
@@ -42,6 +47,8 @@ class _PlanState extends State<PlanDesk> {
     setState(() {
       busy = true;
       error = null;
+      redirect = null;
+      redirectFor = null;
     });
     try {
       if (body != null) {
@@ -111,7 +118,7 @@ class _PlanState extends State<PlanDesk> {
                 cancel
                     ? 'Fin immédiate. Un essai utilisé ne pourra pas être repris.'
                     : quote
-                    ? "${row['price']} F CFA avant réduction. Aucun paiement ni accès payant."
+                    ? "${row['price']} F CFA avant réduction. Le devis ne déclenche aucun débit. Vous pourrez ensuite choisir de le régler si Jèko est disponible."
                     : "${mode == 'trial' ? row['trial'] : row['days']} jours sans frais, sans renouvellement automatique.",
               ),
               if (quote && row['discount'] > 0)
@@ -145,6 +152,143 @@ class _PlanState extends State<PlanDesk> {
         if (!cancel) ...{'plan': row['id'], 'mode': mode, 'coupon': code},
       },
     );
+  }
+
+  Future<void> pay(Data item, {List? methods}) async {
+    if (busy || widget.admin) return;
+    final session = widget.api.sessionId;
+    final first = methods != null;
+    String? method;
+    if (first) {
+      method = await showModalBottomSheet<String>(
+        context: context,
+        useSafeArea: true,
+        isScrollControlled: true,
+        builder: (ctx) => SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              heading(item['name']),
+              Text(
+                "${item['days']} jours à compter de la validation du paiement. Sans renouvellement automatique.",
+              ),
+              const SizedBox(height: 12),
+              CheckoutChoice(methods: methods, amount: item['quote']),
+            ],
+          ),
+        ),
+      );
+      if (!mounted || method == null || session != widget.api.sessionId || busy)
+        return;
+    }
+    setState(() {
+      busy = true;
+      error = null;
+      redirect = null;
+      redirectFor = null;
+    });
+    try {
+      final Data payment = await widget.api.call(
+        "me/plans/${item['id']}/payment",
+        {
+          'version': item['version'],
+          'action': first ? 'start' : 'check',
+          if (first) ...{'amount': item['quote'], 'method': method},
+        },
+      );
+      if (!mounted || session != widget.api.sessionId) return;
+      if (payment['status'] == 'pending' && payment['redirect'] is String) {
+        redirect = checkoutLink(payment['redirect']);
+        redirectFor = item['id'];
+      }
+      result = null;
+      final Data updated = await widget.api.call('$base?page=$page');
+      if (!mounted || session != widget.api.sessionId) return;
+      result = updated;
+    } on SessionExpired {
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      // A lost response can follow a successful charge. Never retry a POST on its own.
+      result = null;
+      error =
+          'Vérifiez l’état de la demande avec Actualiser avant toute autre action.';
+    } finally {
+      if (mounted) {
+        setState(() => busy = false);
+        top();
+      }
+    }
+  }
+
+  Future<void> launchPayment(Uri url) async {
+    try {
+      if (await launchUrl(
+        url,
+        mode: LaunchMode.externalApplication,
+        webOnlyWindowName: '_blank',
+      ))
+        return;
+    } catch (_) {}
+    if (mounted)
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Impossible d’ouvrir Jèko. Vérifiez les fenêtres bloquées.',
+          ),
+        ),
+      );
+  }
+
+  List<Widget> paymentActions(Data item, List methods) {
+    final status = item['payment'] ?? '';
+    final open = item['open'] == true;
+    final url = redirectFor == item['id'] ? redirect : null;
+    final canStart = open && item['quote'] > 0 && status == '';
+    return [
+      if (canStart)
+        if (methods.any(paymentNames.containsKey) && item['days'] is int)
+          FilledButton.icon(
+            onPressed: () => pay(item, methods: methods),
+            icon: const Icon(Icons.lock_outline),
+            label: Text("Régler ${money(item['quote'])} avec Jèko"),
+          )
+        else
+          const Text(
+            'Paiement en ligne indisponible. Ce devis ne donne aucun accès payant.',
+          ),
+      if (status == 'paid') const Text('Paiement vérifié par le serveur.'),
+      if (status == 'failed')
+        const Text(
+          'Paiement refusé. Demandez un nouveau devis après avoir annulé celui-ci.',
+        ),
+      if (status == 'review')
+        const Text(
+          'Contrôle en cours. Ne payez pas une seconde fois. Contactez l’assistance si nécessaire.',
+        ),
+      if (status == 'pending') ...[
+        const Text(
+          'Après avoir autorisé le paiement chez Jèko, revenez ici et vérifiez le paiement. Si vous avez déjà payé, ne recommencez pas.',
+        ),
+        if (url != null && open)
+          FilledButton.icon(
+            onPressed: () => launchPayment(url),
+            icon: const Icon(Icons.open_in_new),
+            label: const Text('Ouvrir Jèko'),
+          ),
+      ],
+      if (status == 'pending')
+        OutlinedButton.icon(
+          onPressed: () => pay(item),
+          icon: const Icon(Icons.sync),
+          label: const Text('Vérifier le paiement'),
+        ),
+      if (open && (status == '' || status == 'failed'))
+        OutlinedButton(
+          onPressed: () => confirm(item, 'cancel'),
+          child: const Text('Annuler maintenant'),
+        ),
+    ];
   }
 
   Widget heading(String title) =>
@@ -238,7 +382,11 @@ class _PlanState extends State<PlanDesk> {
   List<Widget> dashboard(Data data) {
     final stats = data['stats'];
     final history = List<Data>.from(data['history'] ?? []);
-    final active = history.any((e) => e['open'] == true);
+    final active = history.any(
+      (e) =>
+          e['open'] == true ||
+          const ['pending', 'review'].contains(e['payment']),
+    );
     return [
       if (widget.admin) ...[
         heading('Abonnements en cours'),
@@ -255,7 +403,7 @@ class _PlanState extends State<PlanDesk> {
         ),
       ] else ...[
         const Text(
-          'Aucun débit ni renouvellement automatique. Pour changer de formule, annulez la demande en cours ou attendez sa fin.',
+          'Aucun renouvellement automatique. Pour une formule payante, demandez un devis puis confirmez le montant avant de payer.',
         ),
         if (history.isNotEmpty) heading('Mes 10 dernières demandes'),
         for (final item in history)
@@ -265,11 +413,7 @@ class _PlanState extends State<PlanDesk> {
             Text(
               "Échéance prévue le ${item['expires'].toString().substring(0, 10)}",
             ),
-            if (item['open'])
-              OutlinedButton(
-                onPressed: () => confirm(item, 'cancel'),
-                child: const Text('Annuler maintenant'),
-              ),
+            ...paymentActions(item, data['methods'] ?? []),
           ]),
       ],
       const SizedBox(height: 16),

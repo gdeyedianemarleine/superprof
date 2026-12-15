@@ -18,6 +18,14 @@ String _simplify(String input) => input
     .trim();
 
 extension ToolFinder on AppState {
+  Future<void> openBilling() async {
+    if (!parent && role != 'admin') return;
+    await _page(
+      tr('Reçus et avoirs', 'Receipts and credits'),
+      BillingDesk(api: api, admin: role == 'admin'),
+    );
+  }
+
   Future<void> openPlans() async {
     if (!parent && role != 'admin') return;
     await _page(
@@ -98,6 +106,12 @@ extension ToolFinder on AppState {
           keywords: 'cours',
           icon: Icons.inventory_2_outlined,
           open: packages,
+        ),
+        (
+          label: tr('Reçus et avoirs', 'Receipts and credits'),
+          keywords: 'facturation facture paiement PDF historique remboursement',
+          icon: Icons.receipt_long_outlined,
+          open: openBilling,
         ),
         (
           label: tr('Formules et abonnements', 'Plans and subscriptions'),

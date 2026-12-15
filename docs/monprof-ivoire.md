@@ -12,9 +12,9 @@ Les liens de la rubrique [Parcours](parcours.csv) correspondent aux chemins prop
 
 ## Lire les tableaux de suivi
 
-- [715 exigences](exigences.csv) dont 216 rattachées aux travaux de cette branche. Les colonnes de tests indiquent les suites du module. Une référence à une suite ne garantit pas la couverture de chaque scénario du cahier.
-- [165 écrans proposés](parcours.csv) dont 70 chemins ouvrent un parcours Flutter. Plusieurs chemins aboutissent au même tableau, à un menu ou à un sélecteur. Les détails se choisissent après authentification. Les autres chemins restent à rapprocher des écrans existants.
-- [Contrat API](openapi.json) avec 59 opérations ajoutées. Certaines réponses sont encore décrites comme des objets génériques.
+- [715 exigences](exigences.csv) dont 224 rattachées aux travaux de cette branche. Les colonnes de tests indiquent les suites du module. Une référence à une suite ne garantit pas la couverture de chaque scénario du cahier.
+- [165 écrans proposés](parcours.csv) dont 76 chemins ouvrent un parcours Flutter. Plusieurs chemins aboutissent au même tableau, à un menu ou à un sélecteur. Les détails se choisissent après authentification. Les autres chemins restent à rapprocher des écrans existants.
+- [Contrat API](openapi.json) avec 66 opérations ajoutées. Certaines réponses sont encore décrites comme des objets génériques.
 
 La mention « À examiner » indique qu’il faut comparer le comportement actuel aux critères du cahier. Aucune ligne ne vaut validation de production. Pour la recette, vérifier par ID le cas nominal, la saisie invalide, le refus d’accès, l’interruption réseau et les conflits éventuels.
 
@@ -24,7 +24,7 @@ La mention « À examiner » indique qu’il faut comparer le comportement actue
 |---|---|---|
 | Parent et répétiteur | Loupe ou Ctrl + K sur ordinateur, Cmd + K sur Mac | Chercher un outil avec ou sans accents. Les résultats sont filtrés localement par rôle. Valider au clavier pour ouvrir le premier résultat. |
 | Administration Web | Outils → Formules | Créer ou modifier une formule. La révision antérieure reste liée aux demandes existantes. Les compteurs distinguent gratuit, essai et devis. |
-| Parent | Compte → Formules et abonnements | Activer une formule gratuite publiée ou un essai par formule. Tester l’annulation et le renouvellement manuel. Une formule payante produit un devis sans débit et sans accès payant. |
+| Parent | Compte → Formules et abonnements | Activer une formule gratuite publiée ou un essai par formule. Tester l’annulation et le renouvellement manuel. Le devis ne déclenche aucun débit. Une formule payante démarre après vérification du paiement par le serveur. |
 | Administration Web | Outils → Campagnes | Vérifier les modèles, le ciblage, les dates et le retrait. Le compteur porte sur les ouvertures uniques. |
 | Parent et répétiteur | Compte → Annonces et préférences | Activer volontairement chaque rubrique et choisir éventuellement une ville. Le retrait du consentement efface le choix de ville et de rubriques. Aucun envoi externe. |
 | Parent | Accès rapides → Dossiers des enfants | Sélectionner un enfant. Enregistrer ses objectifs et vérifier que l’historique ne contient que les noms des champs modifiés. Tenter une lecture depuis un autre foyer doit échouer. |
@@ -47,6 +47,10 @@ La mention « À examiner » indique qu’il faut comparer le comportement actue
 | Répétiteur | Profil professionnel et tarifs | Prévisualiser les qualifications déclarées, publier puis retirer. Contrôler le journal des tarifs à partir du premier changement enregistré. |
 | Administration Web | État de la plateforme | Vérifier les migrations, la latence SQL et la présence des paramètres. La présence de clés ne confirme pas le fonctionnement des services externes. |
 
+## Abonnements, facturation et permissions
+
+Consulter le [guide de configuration et de recette](recette-finance-droits.md). Vérifier les paiements sans contacter Jèko avec les tests isolés. Les nouvelles pages couvrent le suivi administratif des abonnements, les justificatifs mensuels pour les parents et l’administration, et les restrictions individuelles des agents. Les justificatifs ne sont pas des factures normalisées.
+
 ## Vérifications complémentaires
 
 - **Parent** · Sur une séance annulée, choisir « Chercher un remplaçant ». Confirmer l’élève et un domicile validé. Contrôler la matière, le niveau et la durée. L’ancien répétiteur est exclu de cette recherche et de ses actualisations. Un changement manuel des critères lance une recherche ordinaire. Le parent doit accepter un nouveau devis. Aucun accord ni paiement antérieur n’est transféré.
@@ -56,11 +60,11 @@ La mention « À examiner » indique qu’il faut comparer le comportement actue
 
 ## Environnement de recette
 
-1. Utiliser une base PostGIS isolée et Redis. Vérifier la cible avant toute migration. Les migrations additives `0023_school` à `0036_grade_change` ne chargent aucun contenu de démonstration.
+1. Utiliser une base PostGIS isolée et Redis. Vérifier la cible avant toute migration. Les migrations additives `0023_school` à `0037_subscription_permissions` ne chargent aucun contenu de démonstration.
 2. Depuis `apps/services/api`, lancer `python manage.py makemigrations --check --dry-run`, puis `python manage.py test core --noinput --parallel 2`. Les tests créent des données temporaires isolées. Sur une base de recette dédiée, vérifier le plan avec `python manage.py migrate --plan` avant application.
 3. Depuis `apps/flutter`, lancer `flutter analyze` et `flutter test`. À la racine, lancer `python tests/requirements_catalog.py` pour vérifier les ID, les chemins déclarés et les références aux suites de tests, puis `node --test infra/vercel-test.mjs`. Vérifier les liens directs avec une session du bon rôle et du mauvais rôle. Les tests navigateur locaux simulent uniquement la réponse anonyme du serveur.
 4. Valider manuellement sur de vrais appareils, mesurer la latence et vérifier la restauration. Faire examiner les durées de conservation, les transferts de données de mineurs et le traitement des demandes de droits. Valider les conditions financières, les intégrations externes et les textes légaux avant toute mise en service.
 
 ## Travaux encore ouverts
 
-Le catalogue inclut notamment les droits étendus du second responsable, les cours collectifs et la gestion administrative des remplacements, la facturation et les abonnements payants, les campagnes externes, les fonctions IA, les médias et le SEO, le registre des écoles, les permissions administratives fines et la reprise hors connexion. Les liens directs ne constituent pas une navigation Web complète avec historique et pages individuelles. Les essais locaux ne valident ni les engagements de disponibilité, ni la conformité juridique, ni les paiements réels, ni les publications sur les boutiques mobiles.
+Le catalogue inclut notamment les droits étendus du second responsable, les cours collectifs et la gestion administrative des remplacements, la facturation normalisée, les avantages à décompter et les remboursements d’abonnements, les campagnes externes, les fonctions IA, les médias et le SEO, le registre des écoles, les permissions supplémentaires pour les autres services et la reprise hors connexion. Les liens directs ne constituent pas une navigation Web complète avec historique et pages individuelles. Les essais locaux ne valident ni les engagements de disponibilité, ni la conformité juridique, ni les paiements réels, ni les publications sur les boutiques mobiles.

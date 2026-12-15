@@ -3,6 +3,8 @@ import 'package:file_picker/file_picker.dart';
 import 'cms_desk.dart';
 import 'platform_status.dart';
 import 'payment_review.dart';
+import 'billing_desk.dart';
+import 'subscription_monitor.dart';
 import 'campaign_desk.dart';
 import 'plan_desk.dart';
 import 'recruitment_desk.dart';
@@ -19,6 +21,7 @@ part 'reservation_agenda.dart';
 part 'coverage.dart';
 part 'access.dart';
 part 'personnel.dart';
+part 'permission_editor.dart';
 part 'service_zones.dart';
 
 class OperationsPanel extends StatefulWidget {
@@ -485,6 +488,8 @@ class _OperationsPanelState extends State<OperationsPanel> {
       return;
     }
     final screen = switch (name) {
+      'billing' => BillingDesk(api: widget.api, admin: true),
+      'subscriptions' => SubscriptionMonitor(api: widget.api),
       'paymentReview' => PaymentReview(api: widget.api),
       'status' => PlatformStatus(api: widget.api),
       'cms' => CmsDesk(api: widget.api),
@@ -834,6 +839,7 @@ const _toolGroups = {
     'insights',
     'finance',
     'paymentReview',
+    'billing',
     'reservations',
   ],
   'Personnes et accès': ['users', 'team', 'journal', 'jobs'],
@@ -843,6 +849,7 @@ const _toolGroups = {
     'coverage',
     'zones',
     'plans',
+    'subscriptions',
   ],
   'Communication': ['cms', 'campaigns'],
   'Administration technique': ['status'],
@@ -855,6 +862,16 @@ final Map<String, _Tool> _tools = {
   ..._desks,
 };
 const Map<String, _Tool> _desks = {
+  'billing': (
+    label: 'Facturation',
+    icon: Icons.receipt_long_outlined,
+    hint: 'Reçus PDF, avoirs, export comptable CSV',
+  ),
+  'subscriptions': (
+    label: 'Suivi des abonnements',
+    icon: Icons.query_stats,
+    hint: 'Encaissements, échéances et paiements à contrôler',
+  ),
   'paymentReview': (
     label: 'Contrôle des paiements',
     icon: Icons.fact_check_outlined,
