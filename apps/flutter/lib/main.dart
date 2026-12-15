@@ -26,6 +26,7 @@ import 'features/account/privacy_export.dart';
 part 'features/discovery/shortlist.dart';
 part 'features/discovery/explorer.dart';
 part 'features/account/account.dart';
+part 'features/account/welcome.dart';
 part 'features/account/parent_home.dart';
 part 'features/account/teacher_home.dart';
 part 'features/account/language.dart';
@@ -159,19 +160,32 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
     defaultValue: true,
   );
 
-  Future<void> boot() async {
-    if (!apiReady) {
+  bool registrationAvailable = apiReady;
+
+  Future<void> boot({bool retry = false}) async {
+    if (!registrationAvailable && !retry) {
       ready = true;
       return;
     }
+    problem = '';
     try {
       await load();
+      registrationAvailable = true;
     } on SessionExpired {
+      registrationAvailable = true;
       await reset();
       api.clearIdentity();
     } catch (e) {
       if (me != null) await reset();
-      problem = e.toString();
+      registrationAvailable =
+          e == 'Connectez-vous avec votre numéro de téléphone.' ||
+          e == 'Espace du personnel disponible sur le Web uniquement.';
+      problem = registrationAvailable
+          ? e.toString()
+          : tr(
+              'Connexion au service impossible. Vérifiez votre réseau et réessayez.',
+              'Unable to connect. Check your connection and try again.',
+            );
     } finally {
       change(() => ready = true);
     }
@@ -601,73 +615,7 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     if (!ready)
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    if (me == null)
-      return Scaffold(
-        body: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  brand,
-                  space,
-                  bold(
-                    tr(
-                      'Cours à domicile en Côte d’Ivoire',
-                      'Home tutoring in Côte d’Ivoire',
-                    ),
-                    23,
-                  ),
-                  space,
-                  languageChoice(),
-                  space,
-                  if (!apiReady)
-                    txt(
-                      tr(
-                        'Les inscriptions et la connexion seront disponibles après la mise en service.',
-                        'Registration and sign-in will be available when the service opens.',
-                      ),
-                    )
-                  else ...[
-                    if (problem.isNotEmpty) txt(problem),
-                    button(
-                      tr('Trouver un répétiteur', 'Find a tutor'),
-                      () => run(() => signIn('parent')),
-                    ),
-                    gap,
-                    button(
-                      tr('Donner des cours', 'Become a tutor'),
-                      () => run(() => signIn('teacher')),
-                      secondary: true,
-                    ),
-                    gap,
-                    if (kIsWeb)
-                      TextButton(
-                        onPressed: () => run(() async {
-                          final label = await choose('Accès du personnel', [
-                            'Administration',
-                            'Assistance',
-                            'Vérification',
-                          ]);
-                          if (label != null)
-                            await signIn(
-                              {
-                                'Administration': 'admin',
-                                'Assistance': 'support',
-                                'Vérification': 'verifier',
-                              }[label]!,
-                            );
-                        }),
-                        child: Text(tr('Espace du personnel', 'Staff access')),
-                      ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
+    if (me == null) return welcome();
     return Scaffold(
       body: SafeArea(
         child: LayoutBuilder(

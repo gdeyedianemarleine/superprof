@@ -4,7 +4,7 @@
 
 Les familles et les répétiteurs accèdent au service par téléphone vérifié. Les équipes d’administration, de vérification et d’assistance disposent d’un accès Web dédié. Les offres, disponibilités, évaluations, paiements et réservations proviennent des opérations enregistrées dans la base de l’instance. Une installation neuve commence sans comptes et sans annonces.
 
-![Accueil MINPROF](docs/v15-accueil.png)
+![Accueil MINPROF après ouverture des inscriptions](docs/accueil-inscriptions.png)
 
 ## Démarrer
 

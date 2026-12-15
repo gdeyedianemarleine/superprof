@@ -80,3 +80,17 @@ for (const nested of [true, false]) {
     }
   });
 }
+
+test('ouverture du domaine canonique, fermeture explicite et isolation des aperçus', () => {
+  const release = {
+    ...env, VERCEL_ENV: 'production', VERCEL_PROJECT_PRODUCTION_URL: 'superprof-apps.vercel.app',
+    DJANGO_SECRET: '0123456789abcdef'.repeat(4), MINPROF_DB_SCHEMA: 'minprof', DATABASE_URL: 'only-for-build-test',
+  };
+  for (const name of ['DB_HOST','DB_NAME','DB_USER','DB_PASSWORD','MINPROF_ENV',
+    'MINPROF_OPEN','MINPROF_ALLOWED_HOSTS','MINPROF_TRUST_PROXY']) delete release[name];
+  assert.equal(config(release), true);
+  assert.equal(config({...release, MINPROF_OPEN: 'false'}), false);
+  assert.equal(config({...release, DJANGO_SECRET: ''}), false);
+  assert.equal(config({...release, VERCEL_PROJECT_PRODUCTION_URL: 'other.vercel.app'}), false);
+  assert.equal(config({...env, VERCEL_ENV: 'preview'}), false);
+});

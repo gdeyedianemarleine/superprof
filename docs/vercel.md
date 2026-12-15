@@ -2,6 +2,18 @@
 
 Le projet [superprof-apps](https://vercel.com/gdeyedianemarleine-2016s-projects/superprof-apps) sert le [client Flutter](https://superprof-apps.vercel.app/) et l’[API Django](https://superprof-apps.vercel.app/api/health) sur le même domaine. Un seul projet suffit. Ne dupliquez pas les secrets sur un deuxième projet.
 
+## Ouverture de superprof-apps
+
+Sur le domaine de production `superprof-apps.vercel.app`, le serveur et le client sélectionnent le profil de production quand le schéma Neon `minprof`, les services et la clé de signature sont configurés. Le projet est identifié par les variables système Vercel `VERCEL_ENV` et `VERCEL_PROJECT_PRODUCTION_URL`. Conserver ces variables système activées. Les aperçus restent fermés.
+
+1. Dans les [variables Vercel](https://vercel.com/gdeyedianemarleine-2016s-projects/superprof-apps/settings/environment-variables), choisir **Production**. Pendant la préparation, définir `MINPROF_OPEN=false` si les inscriptions doivent rester fermées.
+2. Conserver la clé `DJANGO_SECRET` existante si elle a déjà servi. Pour une première installation, générer 64 caractères aléatoires avec un gestionnaire de mots de passe, conserver une sauvegarde sécurisée et enregistrer la clé comme variable sensible. Elle protège aussi le chiffrement des données. Ne jamais la publier.
+3. Après les contrôles des services, définir `MINPROF_OPEN=true` ou retirer la fermeture explicite sur ce domaine. Redéployer depuis **Deployments**. Les autres hôtes demandent une activation manuelle décrite plus bas.
+4. Vérifier [la santé du service](https://superprof-apps.vercel.app/api/health). Attendre `status=configured` et `registration=open` puis ouvrir le site et tester la connexion avec son propre numéro. L’ouverture ne valide ni la livraison des SMS ni les traitements asynchrones.
+5. Pour refermer les inscriptions et les routes métier, remettre `MINPROF_OPEN=false` et redéployer. Garder les secrets en place.
+
+Le workflow Flutter compile Web, APK de test et application iOS non signée. Le domaine HTTPS de production est la valeur par défaut. Pour utiliser une autre origine, configurer la variable de dépôt GitHub Actions `MINPROF_API_URL`. Les distributions sur les boutiques nécessitent les signatures de l’éditeur.
+
 ## Construire
 
 Sélectionner la branche main, le répertoire apps et le profil Other. La racine du dépôt est également prise en charge. Désactiver les surcharges des commandes d’installation, de compilation et du dossier de sortie. La configuration Git appelle `node build-web.mjs`, dépose uniquement le client dans public et confie api/index.py au runtime Python 3.12. Le paquet Fiona fournit GDAL et GEOS. La bibliothèque Expat pour Linux x86_64 et ARM64 peut être reconstruite avec `bash infra/vercel-expat.sh`. Le fichier minprof-web.tgz contient les deux versions du client vérifiées par empreinte des sources. Un changement du client déclenche une compilation Flutter si l’export est périmé.
@@ -26,9 +38,9 @@ CREATE EXTENSION IF NOT EXISTS postgis;
 CREATE EXTENSION IF NOT EXISTS btree_gist;
 ```
 
-DATABASE_URL seule laisse l’accueil fermé. Garder MINPROF_ENV absent de Vercel jusqu’à la configuration complète des services. Redéployer après toute modification des variables.
+DATABASE_URL seule laisse l’accueil fermé. Utiliser MINPROF_OPEN=false pendant la configuration des services. Redéployer après toute modification des variables.
 
-## Ouvrir les inscriptions
+## Configuration manuelle et services complémentaires
 
 1. Dans les [variables Vercel](https://vercel.com/gdeyedianemarleine-2016s-projects/superprof-apps/settings/environment-variables), cibler **Production** uniquement. Laisser les prévisualisations sans accès aux services de production. Sans configuration, Flutter présente l’accueil fermé, Django répond configuration_required et les opérations métier renvoient 503.
 2. Préparer les services du [guide de production](production.md) et reprendre les noms du [modèle](../.env.production.example). Renseigner MINPROF_ENV=production, MINPROF_TRUST_PROXY=true, MINPROF_ALLOWED_HOSTS=superprof-apps.vercel.app, DJANGO_SECRET aléatoire de 50 caractères minimum, MINPROF_CITY=abidjan. Stocker les secrets comme variables sensibles. Ne pas changer le secret après chiffrement sans plan de migration.

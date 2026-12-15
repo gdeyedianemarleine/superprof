@@ -9,6 +9,15 @@ export function config(env) {
   if (env.MINPROF_API_URL || env.MINPROF_VALIDATED_HOST) {
     throw Error('Retirer les anciennes variables du proxy externe sur Vercel.');
   }
+  if (env.VERCEL_ENV && env.VERCEL_ENV !== 'production') return false;
+  const host = 'superprof-apps.vercel.app';
+  if (env.VERCEL_ENV === 'production' && env.VERCEL_PROJECT_PRODUCTION_URL === host) {
+    const key = env.DJANGO_SECRET || '';
+    if (key.trim().length < 50 || new Set(key).size < 15 || key.startsWith('django-insecure-')
+        || !env.DATABASE_URL || env.MINPROF_DB_SCHEMA !== 'minprof') return false;
+    env = { MINPROF_TRUST_PROXY: 'true', MINPROF_ALLOWED_HOSTS: host, MINPROF_OPEN: 'true',
+      ...env, MINPROF_ENV: env.MINPROF_ENV || 'production' };
+  }
   if (!env.MINPROF_ENV) return false;
   const required = ['DJANGO_SECRET','MINPROF_ALLOWED_HOSTS','REDIS_URL','SMS_GATEWAY_URL','SMS_GATEWAY_USER','SMS_GATEWAY_PASSWORD'];
   const fields = ['DB_HOST','DB_NAME','DB_USER','DB_PASSWORD'];

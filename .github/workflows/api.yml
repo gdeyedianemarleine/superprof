@@ -43,6 +43,7 @@ jobs:
         run: |
           python3 -m venv /tmp/vercel-api
           /tmp/vercel-api/bin/pip install -r requirements.txt
+          /tmp/vercel-api/bin/python infra/vercel-launch-test.py
           for root in . apps; do
             for mode in "" production; do
               (cd "$root" && MINPROF_ENV="$mode" /tmp/vercel-api/bin/python "$GITHUB_WORKSPACE/infra/vercel-wsgi.py")

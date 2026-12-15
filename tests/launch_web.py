@@ -24,6 +24,9 @@ with sync_playwright() as engine:
             "request",
             lambda req: requests.append(req.url) if "/api/v1/" in req.url else None,
         )
+        # Static local export has no API. Reproduce Django's anonymous response
+        # to /me without creating a user or intercepting any SMS request.
+        page.route(BASE + "/api/v1/me", lambda route: route.fulfill(status=401, json={}))
         page.goto(BASE)
         page.locator("flt-semantics-placeholder").dispatch_event("click", timeout=30000)
         link = page.get_by_role("button", name=entry).first

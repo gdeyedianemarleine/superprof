@@ -28,7 +28,12 @@ native = wheel.parent / "fiona.libs"
 GDAL_LIBRARY_PATH = str(next(native.glob("libgdal-*.so*")))
 GEOS_LIBRARY_PATH = str(next(native.glob("libgeos_c-*.so*")))
 os.environ.setdefault("SSL_CERT_FILE", certifi.where())
-configured = os.getenv("MINPROF_ENV") == "production"
+from core.vercel_launch import launch
+
+launch_state = launch(os.environ)
+configured = launch_state == "production" or (
+    launch_state == "manual" and os.getenv("MINPROF_ENV") == "production"
+)
 if configured:
     from core.settings import *
 
@@ -73,12 +78,8 @@ def health(request):
 
         payload["database"] = status()
         payload.update(services())
-        if os.getenv("VERCEL_ENV") == "production":
-            secret = os.getenv("DJANGO_SECRET", "")
-            if len(secret.strip()) < 50 or len(set(secret)) < 15 or secret.startswith("django-insecure-"):
-                payload["registration"] = "signing_required"
-            elif os.getenv("VERCEL_PROJECT_PRODUCTION_URL") == "superprof-apps.vercel.app":
-                payload["registration"] = "awaiting_activation"
+        if launch_state in ("signing_required", "configuration_required"):
+            payload["registration"] = launch_state
     return JsonResponse(payload)
 
 
