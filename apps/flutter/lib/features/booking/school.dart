@@ -104,10 +104,60 @@ class _SchoolPanelState extends State<SchoolPanel> {
     load();
   }
 
+  String get params =>
+      int.tryParse(period) == null ? 'period=$period' : 'year=$period';
+
+  Future<void> exportPdf() async {
+    if (!widget.parent || waiting) return;
+    final session = widget.api.sessionId;
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Enregistrer le bilan ?'),
+        content: const SingleChildScrollView(
+          child: Text(
+            'Le PDF contient les notes et les moyennes de la période choisie. Il restera sur votre appareil après déconnexion. Conservez-le dans un espace privé.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Télécharger le PDF'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirm != true || widget.api.sessionId != session) return;
+    setState(() {
+      waiting = true;
+      error = null;
+    });
+    try {
+      final result = await widget.api.call('$route?$params&export=pdf');
+      if (!mounted ||
+          session != widget.api.sessionId ||
+          ModalRoute.of(context)?.isCurrent != true)
+        return;
+      await FilePicker.platform.saveFile(
+        fileName: 'minprof-bilan-$period.pdf',
+        bytes: base64Decode(result['content']),
+      );
+    } on SessionExpired {
+      if (mounted) Navigator.pop(context, 'expired');
+    } catch (e) {
+      error = e is String
+          ? e
+          : 'Impossible de télécharger le bilan. Réessayez.';
+    } finally {
+      if (mounted) setState(() => waiting = false);
+    }
+  }
+
   Future<void> load() async {
-    final params = int.tryParse(period) == null
-        ? 'period=$period'
-        : 'year=$period';
     setState(() {
       waiting = true;
       page = null;
@@ -347,6 +397,12 @@ class _SchoolPanelState extends State<SchoolPanel> {
         ),
       if (error != null) txt(error!),
       if (page case final Data data) ...[
+        if (widget.parent && (data['grades'] as List).isNotEmpty)
+          OutlinedButton.icon(
+            onPressed: waiting ? null : exportPdf,
+            icon: const Icon(Icons.picture_as_pdf_outlined),
+            label: const Text('Bilan PDF'),
+          ),
         txt("Mis à jour le ${dateStr(data['updated'])}", 13, muted),
         txt(
           'Moyennes pondérées sur 20, calculées séparément pour chaque source.',

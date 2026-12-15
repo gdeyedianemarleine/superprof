@@ -96,7 +96,8 @@ def spreadsheet(lines):
     return out.getvalue()
 
 
-def pdf(lines):
+def pdf(lines, *, school=False):
+    title = "Resultats scolaires" if school else "Pilotage"
     pages = [lines[i : i + 45] for i in range(0, len(lines), 45)]
     children = " ".join(f"{4 + 2*i} 0 R" for i in range(len(pages)))
     objects = [
@@ -105,7 +106,7 @@ def pdf(lines):
         "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
     ]
     for number, page in enumerate(pages, 1):
-        ops = f"BT /F 14 Tf 34 801 Td (MINPROF   /   Pilotage   /   {number}) Tj ET\n"
+        ops = f"BT /F 14 Tf 34 801 Td (MINPROF   /   {title}   /   {number}) Tj ET\n"
         for y, line in enumerate(page):
             for x, value in zip((34, 270, 389, 492), line):
                 # Chaîne hexadécimale PDF pour ne jamais interpréter de commande.

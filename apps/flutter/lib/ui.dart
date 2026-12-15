@@ -118,7 +118,44 @@ ThemeData theme() {
       ),
     ),
   );
+  const readable = TextStyle(
+    fontFamily: 'Manrope',
+    fontWeight: FontWeight.w600,
+    fontVariations: [FontVariation.weight(650)],
+  );
   return ThemeData(
+    chipTheme: const ChipThemeData(labelStyle: readable),
+    textButtonTheme: const TextButtonThemeData(
+      style: ButtonStyle(textStyle: WidgetStatePropertyAll(readable)),
+    ),
+    navigationBarTheme: const NavigationBarThemeData(
+      labelTextStyle: WidgetStatePropertyAll(
+        TextStyle(
+          fontFamily: 'Manrope',
+          fontSize: 12,
+          fontVariations: [FontVariation.weight(670)],
+        ),
+      ),
+    ),
+    listTileTheme: const ListTileThemeData(
+      titleTextStyle: TextStyle(
+        fontFamily: 'Manrope',
+        fontSize: 16,
+        color: ink,
+        fontVariations: [FontVariation.weight(650)],
+      ),
+    ),
+    appBarTheme: const AppBarTheme(
+      backgroundColor: Colors.white,
+      foregroundColor: ink,
+      titleTextStyle: TextStyle(
+        color: ink,
+        fontFamily: 'Manrope',
+        fontSize: 19,
+        fontVariations: [FontVariation.weight(760)],
+      ),
+    ),
+
     useMaterial3: true,
     fontFamily: 'Manrope',
     scaffoldBackgroundColor: paper,

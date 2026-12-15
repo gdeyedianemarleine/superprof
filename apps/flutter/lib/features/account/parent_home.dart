@@ -74,6 +74,22 @@ extension ParentHome on AppState {
     final addChild = tr('Ajouter un enfant', 'Add a child');
     final addAddress = tr('Ajouter un lieu', 'Add a location');
 
+    Widget heading(String title, IconData icon) => Row(
+      children: [
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: mint,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(9),
+            child: Icon(icon, size: 21, color: green),
+          ),
+        ),
+        gap,
+        Expanded(child: Semantics(header: true, child: bold(title, 19))),
+      ],
+    );
     Widget reservation(Data b) => Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Column(
@@ -107,7 +123,10 @@ extension ParentHome on AppState {
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          bold(tr('Mes enfants', 'My children'), 20),
+          heading(
+            tr('Mes enfants', 'My children'),
+            Icons.family_restroom_outlined,
+          ),
           gap,
           Wrap(
             spacing: 8,
@@ -115,7 +134,16 @@ extension ParentHome on AppState {
             children: [
               for (final c in children)
                 ChoiceChip(
-                  label: Text("${c['nickname']} · ${c['grade']}"),
+                  label: Text(
+                    "${c['nickname']} · ${c['grade']}",
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  selectedColor: green,
+                  checkmarkColor: Colors.white,
+                  labelStyle: TextStyle(
+                    color: c['id'] == learner?['id'] ? Colors.white : ink,
+                    fontWeight: FontWeight.w700,
+                  ),
                   selected: c['id'] == learner?['id'],
                   onSelected: busy
                       ? null
@@ -125,19 +153,40 @@ extension ParentHome on AppState {
                           child = c;
                         }),
                 ),
-              ActionChip(
-                avatar: const Icon(Icons.add, size: 18),
-                label: Text(addChild),
-                onPressed: () => run(newChild),
-              ),
+              if (learner != null)
+                ActionChip(
+                  avatar: const Icon(Icons.add, size: 18),
+                  label: Text(addChild),
+                  onPressed: busy ? null : () => run(newChild),
+                ),
             ],
           ),
           if (learner == null) ...[
+            gap,
+            bold(
+              tr('Préparez le premier cours', 'Prepare the first lesson'),
+              22,
+            ),
             gap,
             txt(
               tr(
                 'Ajoutez un surnom et une classe pour personnaliser la recherche.',
                 'Add a nickname and grade to personalise your search.',
+              ),
+              14,
+              muted,
+            ),
+            space,
+            button(
+              addChild,
+              busy ? null : () => run(newChild),
+              icon: Icons.person_add_alt,
+            ),
+            space,
+            txt(
+              tr(
+                'Ensuite, choisissez le lieu du cours et les matières souhaitées pour trouver un répétiteur à proximité.',
+                'Next, choose the lesson location and subjects to find a tutor nearby.',
               ),
               14,
               muted,
@@ -152,9 +201,29 @@ extension ParentHome on AppState {
               ),
             ),
             if ((learner['goal'] ?? '') != '') ...[
-              space,
-              bold(tr('Objectif', 'Goal'), 14, green),
-              txt(learner['goal']),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: paper,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(Icons.flag_outlined, color: green, size: 20),
+                    gap,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          bold(tr('Objectif', 'Goal'), 14, green),
+                          txt(learner['goal']),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
             const Divider(height: 30),
             bold(tr('Lieu du cours', 'Lesson location'), 16),
@@ -178,6 +247,15 @@ extension ParentHome on AppState {
                 ),
               ],
             ),
+            if (home == null)
+              txt(
+                tr(
+                  'Ajoutez le lieu pour classer les répétiteurs par proximité.',
+                  'Add a location to rank tutors by distance.',
+                ),
+                14,
+                muted,
+              ),
             if (home != null && home!['confirmed'] != true)
               txt(
                 tr(
@@ -211,11 +289,27 @@ extension ParentHome on AppState {
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          bold(tr('Prochain cours', 'Next lesson'), 20),
+          heading(
+            tr('Prochain cours', 'Next lesson'),
+            Icons.event_available_outlined,
+          ),
           space,
-          if (upcoming.isNotEmpty)
-            reservation(upcoming.first)
-          else
+          if (upcoming.isNotEmpty) ...[
+            Container(
+              decoration: BoxDecoration(
+                color: mint,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              padding: const EdgeInsets.fromLTRB(14, 14, 14, 2),
+              child: reservation(upcoming.first),
+            ),
+            if (upcoming.length > 1) ...[
+              space,
+              bold(tr('À suivre', 'Coming up'), 14, green),
+              gap,
+              for (final b in upcoming.skip(1).take(2)) reservation(b),
+            ],
+          ] else
             txt(
               tr('Aucune séance confirmée.', 'No confirmed lesson.'),
               14,
@@ -246,7 +340,10 @@ extension ParentHome on AppState {
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          bold(tr('Carnet de suivi', 'Learning journal'), 20),
+          heading(
+            tr('Carnet de suivi', 'Learning journal'),
+            Icons.auto_stories_outlined,
+          ),
           gap,
           Wrap(
             spacing: 6,
@@ -294,22 +391,92 @@ extension ParentHome on AppState {
       ),
     );
 
+    Widget tools(
+      String title,
+      List<(IconData, String, VoidCallback)> entries,
+    ) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        bold(title, 14, green),
+        gap,
+        LayoutBuilder(
+          builder: (context, c) {
+            final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+            final grid = c.maxWidth >= 390 * scale;
+            Widget link((IconData, String, VoidCallback) entry) => TextButton(
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 10,
+                ),
+                backgroundColor: paper,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                alignment: Alignment.centerLeft,
+              ),
+              onPressed: busy ? null : entry.$3,
+              child: grid
+                  ? Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(entry.$1, size: 22, color: green),
+                        gap,
+                        Text(
+                          entry.$2,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            color: ink,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    )
+                  : Row(
+                      children: [
+                        Icon(entry.$1, size: 20, color: green),
+                        gap,
+                        Expanded(child: txt(entry.$2, 14)),
+                        const Icon(Icons.chevron_right, size: 18, color: muted),
+                      ],
+                    ),
+            );
+            if (grid)
+              return IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final entry in entries) ...[
+                      if (entry != entries.first) gap,
+                      Expanded(child: link(entry)),
+                    ],
+                  ],
+                ),
+              );
+            return Column(
+              children: [
+                for (final entry in entries) ...[
+                  if (entry != entries.first) gap,
+                  link(entry),
+                ],
+              ],
+            );
+          },
+        ),
+      ],
+    );
     final shortcuts = panel(
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          bold(tr('Accès rapides', 'Quick links'), 20),
-          gap,
-          for (final entry in <(IconData, String, VoidCallback)>[
+          heading(tr('Accès rapides', 'Quick links'), Icons.grid_view_rounded),
+          space,
+          tools(tr('Scolarité', 'Learning'), [
             (
               Icons.folder_shared_outlined,
               tr('Dossiers des enfants', 'Learner records'),
               () => run(learnerDetails),
-            ),
-            (
-              Icons.history,
-              tr('Recherches récentes', 'Recent searches'),
-              searchHistory,
             ),
             (
               Icons.school_outlined,
@@ -317,15 +484,31 @@ extension ParentHome on AppState {
               () => run(schoolResults),
             ),
             (
+              Icons.menu_book_outlined,
+              tr('Ressources', 'Resources'),
+              () => resources(),
+            ),
+          ]),
+          space,
+          tools(tr('Cours et dépenses', 'Lessons and spending'), [
+            (
+              Icons.history,
+              tr('Recherches récentes', 'Recent searches'),
+              searchHistory,
+            ),
+            (
               Icons.savings_outlined,
               tr('Budget et dépenses', 'Budget and spending'),
               () => run(familyBudget),
             ),
             (
-              Icons.menu_book_outlined,
-              tr('Ressources', 'Resources'),
-              () => resources(),
+              Icons.inventory_2_outlined,
+              tr('Forfaits de suivi', 'Lesson packages'),
+              packages,
             ),
+          ]),
+          space,
+          tools(tr('Échanges et compte', 'Messages and account'), [
             (
               Icons.chat_bubble_outline,
               tr('Messagerie', 'Messages'),
@@ -337,27 +520,11 @@ extension ParentHome on AppState {
               () => run(alerts),
             ),
             (
-              Icons.inventory_2_outlined,
-              tr('Forfaits de suivi', 'Lesson packages'),
-              packages,
-            ),
-            (
               Icons.manage_accounts_outlined,
               tr('Gérer mon compte', 'Manage account'),
               () => go(3),
             ),
-          ])
-            TextButton(
-              onPressed: entry.$3,
-              child: Row(
-                children: [
-                  Icon(entry.$1),
-                  space,
-                  Expanded(child: Text(entry.$2)),
-                  const Icon(Icons.chevron_right, size: 18),
-                ],
-              ),
-            ),
+          ]),
         ],
       ),
     );
@@ -369,38 +536,89 @@ extension ParentHome on AppState {
     return LayoutBuilder(
       builder: (context, size) {
         final wide =
-            size.maxWidth >= 850 &&
+            size.maxWidth >= 670 &&
             MediaQuery.textScalerOf(context).scale(16) < 24;
         return RefreshIndicator(
           onRefresh: () => run(load),
           child: ListView(
             key: const PageStorageKey('parent-home'),
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: EdgeInsets.all(wide ? 28 : 16),
+            padding: EdgeInsets.all(size.maxWidth >= 1000 ? 28 : 16),
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: bold(tr('Espace famille', 'Family space'), 26),
+              Container(
+                padding: const EdgeInsets.fromLTRB(18, 16, 10, 16),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(22),
+                  gradient: const LinearGradient(
+                    colors: [Color(0xffd8f3e8), Color(0xffedf9ee)],
                   ),
-                  IconButton(
-                    tooltip: tr('Actualiser', 'Refresh'),
-                    onPressed: () => run(load),
-                    icon: const Icon(Icons.refresh),
-                  ),
-                ],
+                  border: Border.all(color: line),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Semantics(
+                            header: true,
+                            child: bold(
+                              tr('Espace famille', 'Family space'),
+                              24,
+                              green,
+                            ),
+                          ),
+                          if (learner != null) ...[
+                            gap,
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                bold(
+                                  "${learner['nickname']} · ${learner['grade']}",
+                                  16,
+                                ),
+                                if (pending.isNotEmpty)
+                                  badge(
+                                    "${pending.length} ${tr('en attente', 'pending')}",
+                                    bg: warm,
+                                    fg: ink,
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    IconButton.filledTonal(
+                      style: IconButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: green,
+                      ),
+                      tooltip: tr('Actualiser', 'Refresh'),
+                      onPressed: () => run(load),
+                      icon: const Icon(Icons.refresh),
+                    ),
+                  ],
+                ),
               ),
               space,
               if (wide)
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(child: stack([family, space, shortcuts])),
+                    Expanded(
+                      child: stack([
+                        family,
+                        if (learner != null) ...[space, progress],
+                      ]),
+                    ),
                     space,
                     Expanded(
                       child: stack([
                         if (learner != null) ...[schedule, space],
-                        progress,
+                        shortcuts,
                       ]),
                     ),
                   ],
@@ -436,6 +654,7 @@ class _SubjectJournal extends StatelessWidget {
   Widget build(BuildContext context) {
     final latest = reports.first;
     return ExpansionTile(
+      key: PageStorageKey(key),
       tilePadding: EdgeInsets.zero,
       title: bold(subjectName, 16, green),
       subtitle: txt(

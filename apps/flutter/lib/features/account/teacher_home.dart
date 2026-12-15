@@ -194,6 +194,65 @@ class _TeacherDeskState extends State<_TeacherDesk> {
     ];
   }
 
+  Widget tool(IconData icon, String title, String info, VoidCallback action) =>
+      Material(
+        color: Colors.white,
+        shape: RoundedRectangleBorder(
+          side: const BorderSide(color: line),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: action,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  backgroundColor: mint,
+                  foregroundColor: green,
+                  child: Icon(icon),
+                ),
+                gap,
+                Expanded(child: stack([bold(title), txt(info, 14, muted)])),
+                const Icon(Icons.chevron_right, color: green),
+              ],
+            ),
+          ),
+        ),
+      );
+
+  Widget results() => tool(
+    Icons.insights_outlined,
+    app.tr('Résultats scolaires', 'School results'),
+    'Consulter les bilans et saisir une évaluation',
+    () => app.run(app.schoolResults),
+  );
+
+  List<Widget> tools() => [
+    bold('Suivi pédagogique', 20),
+    results(),
+    tool(
+      Icons.library_books_outlined,
+      app.tr('Bibliothèque pédagogique', 'Teaching library'),
+      'Retrouver les supports de cours',
+      app.library,
+    ),
+    tool(
+      Icons.menu_book_outlined,
+      app.tr('Ressources', 'Resources'),
+      'Consulter les contenus de la plateforme',
+      () => app.resources(),
+    ),
+    bold('Carrière', 20),
+    tool(
+      Icons.work_outline,
+      app.tr('Emploi et formation', 'Jobs and training'),
+      'Consulter les annonces et suivre mes candidatures',
+      () => app.careers(),
+    ),
+  ];
+
   List<Widget> learners(List<Data> rows) {
     final groups = <String, List<Data>>{};
     for (final b in rows.reversed) {
@@ -212,6 +271,7 @@ class _TeacherDeskState extends State<_TeacherDesk> {
       ),
     );
     return [
+      results(),
       if (groups.isEmpty)
         txt(
           'Le suivi individuel devient disponible après confirmation du premier cours.',
@@ -284,6 +344,12 @@ class _TeacherDeskState extends State<_TeacherDesk> {
             spacing: 8,
             runSpacing: 8,
             children: [
+              button(
+                'Simuler mes revenus',
+                () => simulate([o]),
+                secondary: true,
+                icon: Icons.calculate_outlined,
+              ),
               if (o['active'] == true)
                 button(
                   'Modifier',
@@ -301,7 +367,15 @@ class _TeacherDeskState extends State<_TeacherDesk> {
       ),
   ];
 
-  List<Widget> income(List<Data> rows) {
+  Future<void> simulate(List<Data> offers) => showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    constraints: const BoxConstraints(maxWidth: 540),
+    builder: (_) => _GrossEstimate(offers: offers),
+  );
+
+  List<Widget> income(List<Data> rows, List<Data> offers) {
     String period(DateTime d) => '${d.year}-${two(d.month)}';
     final done = rows.where((b) => b['state'] == 'Terminée');
     final months = {
@@ -355,6 +429,20 @@ class _TeacherDeskState extends State<_TeacherDesk> {
           ],
         ]),
       ),
+      if (offers.isNotEmpty)
+        tool(
+          Icons.calculate_outlined,
+          'Simuler mes revenus',
+          'Estimer le montant brut à partir de mes tarifs',
+          () => simulate(offers),
+        )
+      else
+        tool(
+          Icons.add,
+          'Créer une offre',
+          'Ajoutez un tarif pour simuler vos revenus',
+          () => select(3),
+        ),
       button('Consulter mes reversements', () => app.run(app.showRevenue)),
       button('Bilan et paiements', () => go(4), secondary: true),
       for (final b in selected.where(
@@ -362,6 +450,11 @@ class _TeacherDeskState extends State<_TeacherDesk> {
       ))
         lesson(b),
     ];
+  }
+
+  void select(int index) {
+    if (scroll.hasClients) scroll.jumpTo(0);
+    setState(() => section = index);
   }
 
   @override
@@ -377,7 +470,13 @@ class _TeacherDeskState extends State<_TeacherDesk> {
           (b) => app
               .possible(b)
               .any(
-                ['accept', 'absence_reply', 'report', 'online_reply'].contains,
+                [
+                  'accept',
+                  'absence_reply',
+                  'report',
+                  'online_reply',
+                  'received',
+                ].contains,
               ),
         )
         .toList();
@@ -397,12 +496,14 @@ class _TeacherDeskState extends State<_TeacherDesk> {
       (Icons.school_outlined, app.tr('Élèves', 'Students')),
       (Icons.sell_outlined, app.tr('Offres', 'Offers')),
       (Icons.account_balance_wallet_outlined, app.tr('Revenus', 'Earnings')),
+      (Icons.widgets_outlined, app.tr('Outils', 'Tools')),
     ];
     final content = switch (section) {
       1 => planning(rows),
       2 => learners(rows),
       3 => catalog(offers),
-      4 => income(rows),
+      4 => income(rows, offers),
+      5 => tools(),
       _ => <Widget>[
         if (!approved) ...[
           bold('Dossier à vérifier', 20),
@@ -411,13 +512,47 @@ class _TeacherDeskState extends State<_TeacherDesk> {
         ],
         bold('À traiter · ${urgent.length}', 20),
         if (urgent.isEmpty)
-          panel(txt('Aucune nouvelle demande ou réponse attendue.', 15, muted)),
+          panel(
+            Row(
+              children: [
+                const Icon(Icons.check_circle_outline, color: green),
+                gap,
+                Expanded(
+                  child: txt(
+                    'Aucune nouvelle demande ou réponse attendue.',
+                    15,
+                    green,
+                  ),
+                ),
+              ],
+            ),
+            color: mint,
+            edge: mint,
+            padding: 14,
+          ),
         for (final b in urgent) lesson(b),
         if (active.any((b) => !urgent.contains(b))) ...[
-          bold('Cours confirmés ou en cours', 20),
+          bold('Prochaines séances', 20),
           for (final b in active.where((b) => !urgent.contains(b)).take(3))
             lesson(b),
         ],
+        if (approved && !offers.any((o) => o['active'] == true))
+          tool(
+            Icons.sell_outlined,
+            offers.isEmpty ? 'Créer ma première offre' : 'Réactiver une offre',
+            'Présenter mes matières, tarifs et zones aux familles',
+            () => select(3),
+          ),
+        if (approved &&
+            urgent.isEmpty &&
+            active.isEmpty &&
+            offers.any((o) => o['active'] == true))
+          tool(
+            Icons.event_available_outlined,
+            'Vérifier mes disponibilités',
+            'Mettre à jour les créneaux proposés aux familles',
+            () => app.run(app.calendar),
+          ),
         button('Voir toutes mes séances', () => go(1), secondary: true),
       ],
     };
@@ -457,43 +592,89 @@ class _TeacherDeskState extends State<_TeacherDesk> {
       color: green,
       edge: green,
     );
-    final switcher = Wrap(
-      spacing: 8,
-      runSpacing: 4,
-      children: [
-        for (final (index, item) in sections.indexed)
-          ChoiceChip(
-            showCheckmark: false,
-            avatar: Icon(item.$1, size: 18, color: green),
-            selectedColor: mint,
-            label: Text(item.$2),
-            selected: section == index,
-            onSelected: (_) {
-              if (scroll.hasClients) scroll.jumpTo(0);
-              setState(() => section = index);
-            },
-          ),
-        ActionChip(
-          avatar: const Icon(Icons.library_books_outlined),
-          label: Text(app.tr('Bibliothèque pédagogique', 'Teaching library')),
-          onPressed: app.library,
-        ),
-        ActionChip(
-          avatar: const Icon(Icons.school_outlined),
-          label: Text(app.tr('Résultats scolaires', 'School results')),
-          onPressed: () => app.run(app.schoolResults),
-        ),
-        ActionChip(
-          avatar: const Icon(Icons.work_outline),
-          label: Text(app.tr('Emploi et formation', 'Jobs and training')),
-          onPressed: () => app.careers(),
-        ),
-        ActionChip(
-          avatar: const Icon(Icons.menu_book_outlined),
-          label: Text(app.tr('Ressources', 'Resources')),
-          onPressed: () => app.resources(),
-        ),
-      ],
+    Widget switcher(bool rail) => LayoutBuilder(
+      builder: (context, bounds) {
+        final width = bounds.maxWidth - 18;
+        final scale = MediaQuery.textScalerOf(context).scale(13) / 13;
+        final columns = rail
+            ? 1
+            : width >= 660 * scale
+            ? 6
+            : width >= 255 * scale
+            ? 3
+            : 2;
+        return panel(
+          stack([
+            Wrap(
+              runSpacing: 4,
+              children: [
+                for (final (i, item) in sections.indexed)
+                  SizedBox(
+                    width: width / columns,
+                    child: Semantics(
+                      selected: section == i,
+                      button: true,
+                      child: Material(
+                        color: section == i ? mint : Colors.transparent,
+                        borderRadius: BorderRadius.circular(12),
+                        child: InkWell(
+                          onTap: () => select(i),
+                          borderRadius: BorderRadius.circular(12),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 10,
+                              horizontal: 2,
+                            ),
+                            child: Flex(
+                              direction: rail ? Axis.horizontal : Axis.vertical,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (rail) space,
+                                Icon(
+                                  item.$1,
+                                  color: section == i ? green : muted,
+                                  size: 21,
+                                ),
+                                if (rail) space else const SizedBox(height: 4),
+                                if (rail)
+                                  Expanded(
+                                    child: bold(
+                                      item.$2,
+                                      15,
+                                      section == i ? green : ink,
+                                    ),
+                                  )
+                                else
+                                  Text(
+                                    item.$2,
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w800,
+                                      color: section == i ? green : ink,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            if (section != 5) ...[
+              const Divider(),
+              TextButton.icon(
+                onPressed: () => app.careers(),
+                icon: const Icon(Icons.work_outline, size: 19),
+                label: Text(app.tr('Emploi et formation', 'Jobs and training')),
+              ),
+            ],
+          ]),
+          padding: 8,
+        );
+      },
     );
     return LayoutBuilder(
       builder: (context, c) {
@@ -505,7 +686,7 @@ class _TeacherDeskState extends State<_TeacherDesk> {
           separatorBuilder: (_, _) => space,
           itemBuilder: (_, i) {
             if (!wide && i == 0) return header;
-            if (!wide && i == 1) return switcher;
+            if (!wide && i == 1) return switcher(false);
             return content[i - (wide ? 0 : 2)];
           },
         );
@@ -517,13 +698,150 @@ class _TeacherDeskState extends State<_TeacherDesk> {
               width: 340,
               child: ListView(
                 padding: const EdgeInsets.all(16),
-                children: [header, space, switcher],
+                children: [header, space, switcher(true)],
               ),
             ),
             Expanded(child: body),
           ],
         );
       },
+    );
+  }
+}
+
+class _GrossEstimate extends StatefulWidget {
+  const _GrossEstimate({required this.offers});
+  final List<Data> offers;
+  @override
+  State<_GrossEstimate> createState() => _GrossEstimateState();
+}
+
+class _GrossEstimateState extends State<_GrossEstimate> {
+  int index = 0;
+  int? minutes;
+  int? lessons = 1;
+
+  @override
+  Widget build(BuildContext context) {
+    final offer = widget.offers[index];
+    final durations = List<int>.from(offer['durations']);
+    final duration = minutes ?? durations.first;
+    // Même arrondi au franc, séance par séance, que core.geo.cost.
+    final course = ((offer['hourly'] as int) * duration + 30) ~/ 60;
+    final travel = offer['travel'] as int;
+    final count = lessons;
+    final valid = count != null && count > 0 && count <= 999;
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          16,
+          20,
+          24 + MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(child: bold('Simuler mes revenus', 21)),
+                IconButton(
+                  tooltip: 'Fermer',
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.close),
+                ),
+              ],
+            ),
+            txt(
+              'Choisissez une offre et le nombre de séances envisagées.',
+              14,
+              muted,
+            ),
+            space,
+            DropdownButtonFormField<int>(
+              initialValue: index,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Offre'),
+              items: [
+                for (final (i, o) in widget.offers.indexed)
+                  DropdownMenuItem(
+                    value: i,
+                    child: Text(
+                      "${o['subject__title']} · ${o['grade']} · ${o['area']}",
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+              ],
+              onChanged: (value) {
+                if (value != null)
+                  setState(() {
+                    index = value;
+                    minutes = null;
+                  });
+              },
+            ),
+            gap,
+            txt(
+              "${offer['active'] == true ? 'Active' : 'En pause'} · ${money(offer['hourly'])}/h · Trajet ${money(travel)} par séance",
+              14,
+              muted,
+            ),
+            space,
+            DropdownButtonFormField<int>(
+              key: ValueKey(index),
+              initialValue: duration,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Durée de chaque séance',
+              ),
+              items: [
+                for (final d in durations)
+                  DropdownMenuItem(value: d, child: Text('$d min')),
+              ],
+              onChanged: (value) => setState(() => minutes = value),
+            ),
+            space,
+            TextFormField(
+              initialValue: '1',
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(
+                labelText: 'Nombre de séances',
+                errorText: valid ? null : 'Choisissez de 1 à 999 séances.',
+              ),
+              onChanged: (v) => setState(
+                () => lessons = RegExp(r'^[0-9]{1,3}$').hasMatch(v)
+                    ? int.tryParse(v)
+                    : null,
+              ),
+            ),
+            space,
+            if (valid)
+              panel(
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    txt('Cours · ${money(course * count)}'),
+                    txt('Déplacements · ${money(travel * count)}'),
+                    const Divider(height: 24),
+                    bold('Revenu brut estimé', 16, green),
+                    Semantics(
+                      liveRegion: true,
+                      child: bold(money((course + travel) * count), 26, green),
+                    ),
+                  ],
+                ),
+                color: mint,
+                edge: mint,
+              ),
+            gap,
+            txt(
+              'Le montant net dépend des commissions et des ajustements confirmés au reversement. Cette simulation ne réserve aucun cours.',
+              14,
+              muted,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

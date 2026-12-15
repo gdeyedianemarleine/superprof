@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'cms_desk.dart';
+import 'campaign_desk.dart';
+import 'plan_desk.dart';
 import 'recruitment_desk.dart';
 import 'package:flutter/material.dart';
 import '../../network.dart';
@@ -32,19 +34,57 @@ class OperationsPanel extends StatefulWidget {
 }
 
 enum _Section {
-  overview('Synthèse'),
-  insights('Indicateurs'),
-  reservations('Réservations'),
-  finance('Finances'),
-  coverage('Couverture'),
-  zones('Secteurs'),
-  users('Utilisateurs'),
-  subjects('Catalogue'),
-  journal('Journal'),
-  education('Éducation'),
-  team('Équipe');
+  overview(
+    'Synthèse',
+    Icons.dashboard_outlined,
+    'Activité générale et alertes',
+  ),
+  insights(
+    'Indicateurs',
+    Icons.query_stats_rounded,
+    'Statistiques, tendances, export PDF et Excel',
+  ),
+  reservations(
+    'Réservations',
+    Icons.calendar_month_outlined,
+    'Calendrier et historique des cours',
+  ),
+  finance(
+    'Finances',
+    Icons.account_balance_wallet_outlined,
+    'Paiements, règlements et remboursements',
+  ),
+  coverage(
+    'Couverture',
+    Icons.travel_explore,
+    'Demandes par commune et matière',
+  ),
+  zones('Secteurs', Icons.map_outlined, 'Zones et lieux desservis'),
+  users(
+    'Utilisateurs',
+    Icons.people_outline,
+    'Comptes parents et répétiteurs, candidatures',
+  ),
+  subjects('Catalogue', Icons.menu_book_outlined, 'Matières disponibles'),
+  journal(
+    'Journal',
+    Icons.history_rounded,
+    'Historique des interventions et accès',
+  ),
+  education(
+    'Éducation',
+    Icons.school_outlined,
+    'Scolarisation et indicateurs nationaux',
+  ),
+  team(
+    'Équipe',
+    Icons.admin_panel_settings_outlined,
+    'Personnel, rôles et droits',
+  );
 
-  const _Section(this.label);
+  const _Section(this.label, this.icon, this.hint);
+  final IconData icon;
+  final String hint;
   final String label;
 }
 
@@ -435,78 +475,183 @@ class _OperationsPanelState extends State<OperationsPanel> {
     ),
     padding: 16,
   );
-  @override
-  Widget build(BuildContext context) {
-    final compact =
-        MediaQuery.sizeOf(context).width < 520 &&
-        MediaQuery.textScalerOf(context).scale(16) >= 24;
-    const more = [_Section.insights, _Section.reservations];
-    final wide = MediaQuery.sizeOf(context).width >= 1000;
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1050),
-        child: ListView(
-          controller: scroll,
-          padding: const EdgeInsets.all(16),
+  Future<void> openTool(String name) async {
+    if (working) return;
+    final next = _Section.values.where((item) => item.name == name).firstOrNull;
+    if (next != null) {
+      navigate(next);
+      return;
+    }
+    final screen = switch (name) {
+      'cms' => CmsDesk(api: widget.api),
+      'jobs' => RecruitmentDesk(api: widget.api),
+      'campaigns' => CampaignDesk(api: widget.api, admin: true),
+      'plans' => PlanDesk(api: widget.api, admin: true),
+      _ => null,
+    };
+    if (screen == null) return;
+    final session = widget.api.sessionId;
+    final expired = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: Text(_tools[name]!.label)),
+          body: SafeArea(child: screen),
+        ),
+      ),
+    );
+    if (mounted && session == widget.api.sessionId && expired == true)
+      widget.onExpired?.call();
+  }
+
+  Future<void> findTool() async {
+    final session = widget.api.sessionId;
+    final chosen = await showDialog<String>(
+      context: context,
+      builder: (_) => _ToolSearch(selected: section.name),
+    );
+    if (!mounted || chosen == null || session != widget.api.sessionId) return;
+    openTool(chosen);
+  }
+
+  Widget desktopNavigation() => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 16, 0, 16),
+    child: panel(
+      SingleChildScrollView(
+        primary: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: bold(
-                    compact ? 'Admin' : 'Administration',
-                    compact ? 19 : 24,
-                  ),
-                ),
-                PopupMenuButton<String>(
-                  tooltip: 'Autres outils',
-                  enabled: !working,
-                  icon: const Icon(Icons.apps_outlined),
-                  itemBuilder: (_) => [
-                    for (final item in more)
-                      CheckedPopupMenuItem(
-                        value: item.name,
-                        checked: section == item,
-                        child: Text(item.label),
+            for (final group in _toolGroups.entries) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 14, 4, 6),
+                child: bold(group.key, 13, muted),
+              ),
+              for (final name in group.value)
+                Semantics(
+                  selected: section.name == name,
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      backgroundColor: name == section.name
+                          ? mint
+                          : Colors.transparent,
+                      alignment: Alignment.centerLeft,
+                      minimumSize: const Size(48, 44),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
                       ),
-                    const PopupMenuItem(value: 'cms', child: Text('Contenus')),
-                    const PopupMenuItem(
-                      value: 'jobs',
-                      child: Text('Recrutement'),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
-                  ],
-                  onSelected: (value) {
-                    final item = more
-                        .where((item) => item.name == value)
-                        .firstOrNull;
-                    if (item != null) {
-                      navigate(item);
-                      return;
-                    }
-                    final cms = value == 'cms';
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => Scaffold(
-                          appBar: AppBar(
-                            title: Text(cms ? 'Contenus' : 'Recrutement'),
-                          ),
-                          body: SafeArea(
-                            child: cms
-                                ? CmsDesk(api: widget.api)
-                                : RecruitmentDesk(api: widget.api),
+                    onPressed: working ? null : () => openTool(name),
+                    child: Row(
+                      children: [
+                        Icon(
+                          _tools[name]!.icon,
+                          size: 20,
+                          color: section.name == name ? green : muted,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: bold(
+                            _tools[name]!.label,
+                            14,
+                            section.name == name ? green : ink,
                           ),
                         ),
+                        if (_desks.containsKey(name))
+                          const Icon(
+                            Icons.open_in_new_rounded,
+                            size: 15,
+                            color: muted,
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ],
+        ),
+      ),
+      padding: 8,
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final scale = MediaQuery.textScalerOf(context);
+      final desktop = box.maxWidth >= 1040 && scale.scale(14) <= 18;
+      final tablet = box.maxWidth >= 680 && scale.scale(14) <= 18;
+      final compact = box.maxWidth < 520 && scale.scale(16) >= 24;
+      final content = ListView(
+        controller: scroll,
+        padding: const EdgeInsets.all(16),
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: bold(
+                  compact || box.maxWidth < 400 ? 'Admin' : 'Administration',
+                  compact ? 17 : 22,
+                ),
+              ),
+              if (tablet)
+                TextButton.icon(
+                  style: TextButton.styleFrom(
+                    backgroundColor: mint,
+                    foregroundColor: green,
+                    minimumSize: const Size(48, 48),
+                  ),
+                  onPressed: working ? null : findTool,
+                  icon: const Icon(Icons.search_rounded),
+                  label: const Text('Chercher un outil'),
+                )
+              else
+                IconButton.filledTonal(
+                  tooltip: 'Chercher un outil',
+                  style: IconButton.styleFrom(
+                    backgroundColor: mint,
+                    foregroundColor: green,
+                  ),
+                  onPressed: working ? null : findTool,
+                  icon: const Icon(Icons.search_rounded),
+                ),
+              PopupMenuButton<String>(
+                tooltip: 'Autres outils',
+                enabled: !working,
+                icon: const Icon(Icons.apps_outlined),
+                itemBuilder: (_) => [
+                  for (final item in [_Section.insights, _Section.reservations])
+                    CheckedPopupMenuItem(
+                      value: item.name,
+                      checked: section == item,
+                      child: Text(item.label),
+                    ),
+                  for (final item in _desks.entries)
+                    PopupMenuItem(
+                      value: item.key,
+                      child: Row(
+                        children: [
+                          Icon(item.value.icon, color: green, size: 20),
+                          gap,
+                          Flexible(child: Text(item.value.label)),
+                        ],
                       ),
-                    );
-                  },
-                ),
-                IconButton(
-                  tooltip: 'Actualiser',
-                  onPressed: working ? null : () => refresh(),
-                  icon: const Icon(Icons.refresh),
-                ),
-              ],
-            ),
-            space,
+                    ),
+                ],
+                onSelected: openTool,
+              ),
+              IconButton(
+                tooltip: 'Actualiser',
+                onPressed: working ? null : () => refresh(),
+                icon: const Icon(Icons.refresh),
+              ),
+            ],
+          ),
+          space,
+          if (!desktop) ...[
             panel(
               Wrap(
                 spacing: 2,
@@ -514,7 +659,12 @@ class _OperationsPanelState extends State<OperationsPanel> {
                 alignment: WrapAlignment.spaceEvenly,
                 children: [
                   for (final item in _Section.values)
-                    if (wide || !more.contains(item))
+                    if (tablet ||
+                        item == section ||
+                        ![
+                          _Section.insights,
+                          _Section.reservations,
+                        ].contains(item))
                       Semantics(
                         selected: section == item,
                         child: TextButton(
@@ -530,15 +680,26 @@ class _OperationsPanelState extends State<OperationsPanel> {
                               borderRadius: BorderRadius.circular(12),
                             ),
                           ),
-                          onPressed: working
-                              ? null
-                              : () {
-                                  navigate(item);
-                                },
-                          child: bold(
-                            item.label,
-                            14,
-                            section == item ? Colors.white : ink,
+                          onPressed: working ? null : () => navigate(item),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (tablet) ...[
+                                Icon(
+                                  _tools[item.name]!.icon,
+                                  size: 18,
+                                  color: section == item ? Colors.white : green,
+                                ),
+                                gap,
+                              ],
+                              Flexible(
+                                child: bold(
+                                  item.label,
+                                  14,
+                                  section == item ? Colors.white : ink,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
@@ -548,100 +709,253 @@ class _OperationsPanelState extends State<OperationsPanel> {
               radius: 16,
             ),
             space,
-            if (journal || section == _Section.subjects) ...[
+          ],
+          if (journal || section == _Section.subjects) ...[
+            txt(
+              journal
+                  ? 'Interventions du personnel · heure d’Abidjan'
+                  : 'Gérez les matières disponibles pour les nouvelles offres.',
+              14,
+              muted,
+            ),
+            space,
+          ],
+          if (section == _Section.subjects) ...[
+            button(
+              'Ajouter une matière',
+              working ? null : addSubject,
+              icon: Icons.add,
+            ),
+            space,
+          ],
+          if (journal) ...[filters(), space],
+          if (section == _Section.users) ...[userFilters(), space],
+          if (team) ...[teamFilters(), space],
+          if (section == _Section.finance ||
+              section == _Section.insights ||
+              section == _Section.coverage ||
+              section == _Section.overview) ...[
+            periodFilters(),
+            space,
+          ],
+          if (working)
+            const LinearProgressIndicator()
+          else if (error != null) ...[
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Semantics(
+                  liveRegion: true,
+                  child: txt(error!, 15, const Color(0xffa12a34)),
+                ),
+                gap,
+                button('Réessayer', () => refresh()),
+              ],
+            ),
+            if (section == _Section.reservations) resetAgendaButton(),
+            if (section == _Section.coverage && coverageFiltered)
+              clearCoverageButton(),
+            if (section == _Section.overview && rows.isNotEmpty) ...[
+              space,
+              bold('Matières disponibles'),
+              gap,
+              for (final item in rows) ...[subjectCard(item), gap],
+            ],
+          ] else if (snapshot != null) ...[
+            if (team || section == _Section.users)
+              ...userList(snapshot!)
+            else if (section == _Section.overview)
+              ...overview(snapshot!)
+            else if (section == _Section.reservations)
+              ...agenda(snapshot!)
+            else if (section == _Section.insights)
+              ...insights(snapshot!)
+            else if (section == _Section.coverage)
+              ...coverageReport(snapshot!)
+            else
+              ...finance(snapshot!),
+          ] else if (education != null)
+            EducationView(snapshot: education!)
+          else if (section == _Section.zones)
+            ZoneManager(
+              api: widget.api,
+              rows: rows,
+              onRefresh: () => refresh(),
+              onExpired: widget.onExpired,
+            )
+          else if (section == _Section.subjects)
+            ...catalogue()
+          else if (rows.isEmpty)
+            txt(
+              journal
+                  ? 'Aucune opération pour ces critères.'
+                  : 'Aucune matière dans le catalogue.',
+            )
+          else ...[
+            if (journal && truncated) ...[
               txt(
-                journal
-                    ? 'Interventions du personnel · heure d’Abidjan'
-                    : 'Gérez les matières disponibles pour les nouvelles offres.',
+                '100 dernières opérations affichées. Affinez les filtres pour retrouver une intervention.',
                 14,
-                muted,
               ),
               space,
             ],
-            if (section == _Section.subjects) ...[
-              button(
-                'Ajouter une matière',
-                working ? null : addSubject,
-                icon: Icons.add,
-              ),
-              space,
+            for (final row in rows) ...[
+              journal ? eventCard(row) : subjectCard(row),
+              gap,
             ],
-            if (journal) ...[filters(), space],
-            if (section == _Section.users) ...[userFilters(), space],
-            if (team) ...[teamFilters(), space],
-            if (section == _Section.finance ||
-                section == _Section.insights ||
-                section == _Section.coverage ||
-                section == _Section.overview) ...[
-              periodFilters(),
-              space,
+          ],
+        ],
+      );
+      if (!desktop) return content;
+      return Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1440),
+          child: Row(
+            textDirection: TextDirection.rtl,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: content),
+              SizedBox(width: 268, child: desktopNavigation()),
             ],
-            if (working)
-              const LinearProgressIndicator()
-            else if (error != null) ...[
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+          ),
+        ),
+      );
+    },
+  );
+}
+
+const _toolGroups = {
+  'Pilotage': ['overview', 'insights', 'finance', 'reservations'],
+  'Personnes et accès': ['users', 'team', 'journal', 'jobs'],
+  'Offre et territoire': [
+    'subjects',
+    'education',
+    'coverage',
+    'zones',
+    'plans',
+  ],
+  'Communication': ['cms', 'campaigns'],
+};
+
+typedef _Tool = ({IconData icon, String label, String hint});
+final Map<String, _Tool> _tools = {
+  for (final item in _Section.values)
+    item.name: (label: item.label, icon: item.icon, hint: item.hint),
+  ..._desks,
+};
+const Map<String, _Tool> _desks = {
+  'campaigns': (
+    label: 'Campagnes',
+    icon: Icons.campaign_outlined,
+    hint: 'Annonces et lettres d’information, newsletter',
+  ),
+  'plans': (
+    label: 'Formules',
+    icon: Icons.subscriptions_outlined,
+    hint: 'Abonnements, tarifs et remises',
+  ),
+  'cms': (
+    label: 'Contenus',
+    icon: Icons.article_outlined,
+    hint: 'Pages et publications',
+  ),
+  'jobs': (
+    label: 'Recrutement',
+    icon: Icons.work_outline,
+    hint: 'Offres d’emploi et candidatures',
+  ),
+};
+
+String _fold(String text) => text
+    .toLowerCase()
+    .trim()
+    .replaceAll(RegExp('[èéêë]'), 'e')
+    .replaceAll(RegExp('[âàä]'), 'a')
+    .replaceAll(RegExp('[îï]'), 'i')
+    .replaceAll(RegExp('[ôö]'), 'o')
+    .replaceAll(RegExp('[ûùü]'), 'u')
+    .replaceAll('ç', 'c');
+
+class _ToolSearch extends StatefulWidget {
+  const _ToolSearch({required this.selected});
+  final String selected;
+  @override
+  State<_ToolSearch> createState() => _ToolSearchState();
+}
+
+class _ToolSearchState extends State<_ToolSearch> {
+  String term = '';
+  @override
+  Widget build(BuildContext context) {
+    final terms = _fold(term).split(RegExp(r'\s+'));
+    final matches = _tools.entries.where((e) {
+      final haystack = _fold('${e.value.label} ${e.value.hint}');
+      return terms.every(haystack.contains);
+    }).toList();
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 20),
+      backgroundColor: Colors.white,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 540, maxHeight: 540),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
+              child: Row(
                 children: [
-                  Semantics(
-                    liveRegion: true,
-                    child: txt(error!, 15, const Color(0xffa12a34)),
+                  Expanded(
+                    child: TextField(
+                      autofocus: true,
+                      textInputAction: TextInputAction.search,
+                      decoration: InputDecoration(
+                        hintText: 'Chercher un outil',
+                        prefixIcon: const Icon(Icons.search_rounded),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide.none,
+                        ),
+                        filled: true,
+                        fillColor: paper,
+                      ),
+                      onChanged: (text) => setState(() => term = text),
+                      onSubmitted: (_) {
+                        if (matches.isNotEmpty)
+                          Navigator.pop(context, matches.first.key);
+                      },
+                    ),
                   ),
-                  gap,
-                  button('Réessayer', () => refresh()),
+                  const CloseButton(),
                 ],
               ),
-              if (section == _Section.reservations) resetAgendaButton(),
-              if (section == _Section.coverage && coverageFiltered)
-                clearCoverageButton(),
-              if (section == _Section.overview && rows.isNotEmpty) ...[
-                space,
-                bold('Matières disponibles'),
-                gap,
-                for (final item in rows) ...[subjectCard(item), gap],
-              ],
-            ] else if (snapshot != null) ...[
-              if (team || section == _Section.users)
-                ...userList(snapshot!)
-              else if (section == _Section.overview)
-                ...overview(snapshot!)
-              else if (section == _Section.reservations)
-                ...agenda(snapshot!)
-              else if (section == _Section.insights)
-                ...insights(snapshot!)
-              else if (section == _Section.coverage)
-                ...coverageReport(snapshot!)
-              else
-                ...finance(snapshot!),
-            ] else if (education != null)
-              EducationView(snapshot: education!)
-            else if (section == _Section.zones)
-              ZoneManager(
-                api: widget.api,
-                rows: rows,
-                onRefresh: () => refresh(),
-                onExpired: widget.onExpired,
-              )
-            else if (section == _Section.subjects)
-              ...catalogue()
-            else if (rows.isEmpty)
-              txt(
-                journal
-                    ? 'Aucune opération pour ces critères.'
-                    : 'Aucune matière dans le catalogue.',
-              )
-            else ...[
-              if (journal && truncated) ...[
-                txt(
-                  '100 dernières opérations affichées. Affinez les filtres pour retrouver une intervention.',
-                  14,
-                ),
-                space,
-              ],
-              for (final row in rows) ...[
-                journal ? eventCard(row) : subjectCard(row),
-                gap,
-              ],
-            ],
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: ListView(
+                key: ValueKey(term),
+                padding: const EdgeInsets.all(10),
+                children: [
+                  if (matches.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: txt(
+                        'Aucun outil trouvé. Essayez « paiement » ou « calendrier ».',
+                      ),
+                    ),
+                  for (final match in matches)
+                    ListTile(
+                      leading: Icon(match.value.icon, color: green),
+                      selected: match.key == widget.selected,
+                      selectedTileColor: mint,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      title: bold(match.value.label, 15),
+                      subtitle: txt(match.value.hint, 13, muted),
+                      onTap: () => Navigator.pop(context, match.key),
+                    ),
+                ],
+              ),
+            ),
           ],
         ),
       ),

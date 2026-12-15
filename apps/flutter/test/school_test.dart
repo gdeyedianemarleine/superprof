@@ -72,6 +72,15 @@ void main() {
       );
       await t.pumpAndSettle();
       expect(find.textContaining('Baisse'), findsOneWidget);
+      expect(find.text('Bilan PDF'), parent ? findsOneWidget : findsNothing);
+      if (parent) {
+        await t.tap(find.text('Bilan PDF'));
+        await t.pumpAndSettle();
+        expect(find.text('Télécharger le PDF'), findsOneWidget);
+        await t.tap(find.text('Annuler'));
+        await t.pumpAndSettle();
+        expect(api.sent, isNull);
+      }
       if (parent) {
         await t.tap(find.text('Déclarer un résultat'));
         await t.pumpAndSettle();

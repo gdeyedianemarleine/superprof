@@ -346,3 +346,5 @@ from .recruitment_models import (
 )
 from .budget_models import FamilyBudget
 from .library_models import TeachingResource
+from .campaign_models import Campaign, CampaignPreference, CampaignRead
+from .plan_models import Plan, PlanRevision, Enrollment

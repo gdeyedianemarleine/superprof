@@ -1,12 +1,20 @@
 # MONPROF IVOIRE · Revue fonctionnelle
 
-Cette branche prolonge MINPROF à partir de `6563e8f`. Elle conserve Flutter, Django REST Framework, PostGIS et Neon. Le passage envisagé à Expo et Supabase exige une décision d’architecture et un plan de reprise des comptes, documents et données. Aucune migration de fournisseur, modification du domaine ou activation de paiement ne fait partie de cette branche.
+Cette branche prolonge MINPROF à partir de `6563e8f`. Elle conserve Flutter, Django REST Framework, PostGIS et Neon. Redis reste le service de cache. Les nouveaux modules utilisent les technologies d’origine conformément au choix confirmé. Aucune migration de fournisseur, modification du domaine ou activation de paiement ne fait partie de cette branche.
+
+## Interface et navigation
+
+Captures du Web compilé sans session ouverte · [Téléphone](accueil-mobile.png) · [Tablette](accueil-tablette.png) · [Ordinateur](accueil-ordinateur.png)
+
+L’accueil comporte une illustration vectorielle intégrée à l’application. Le mouvement suit la préférence d’accessibilité du système. La navigation change selon la largeur et la taille du texte. Les tableaux de bord mettent en avant les demandes et les prochains cours. Le simulateur du répétiteur utilise ses tarifs, ses durées et ses frais de déplacement. Il donne un montant brut. Le montant net dépend du règlement vérifié.
+
+Les liens de la rubrique [Parcours](parcours.csv) correspondent aux chemins proposés par le cahier. Les annonces des utilisateurs disposent aussi de deux chemins complémentaires `/parent/annonces` et `/repetiteur/annonces`. Le lien Favoris ouvre directement la sélection du compte après authentification.
 
 ## Lire les tableaux de suivi
 
-- [715 exigences](exigences.csv) dont 137 rattachées aux travaux de cette branche. Les colonnes de tests indiquent les suites du module. Une référence à une suite ne garantit pas la couverture de chaque scénario du cahier.
-- [165 écrans proposés](parcours.csv) dont 54 chemins ouvrent un parcours Flutter. Plusieurs chemins aboutissent au même tableau, à un menu ou à un sélecteur. Les détails se choisissent après authentification. Les autres chemins restent à rapprocher des écrans existants.
-- [Contrat API](openapi.json) avec 32 opérations ajoutées. Certaines réponses sont encore décrites comme des objets génériques.
+- [715 exigences](exigences.csv) dont 164 rattachées aux travaux de cette branche. Les colonnes de tests indiquent les suites du module. Une référence à une suite ne garantit pas la couverture de chaque scénario du cahier.
+- [165 écrans proposés](parcours.csv) dont 58 chemins ouvrent un parcours Flutter. Plusieurs chemins aboutissent au même tableau, à un menu ou à un sélecteur. Les détails se choisissent après authentification. Les autres chemins restent à rapprocher des écrans existants.
+- [Contrat API](openapi.json) avec 44 opérations ajoutées. Certaines réponses sont encore décrites comme des objets génériques.
 
 La mention « À examiner » indique qu’il faut comparer le comportement actuel aux critères du cahier. Aucune ligne ne vaut validation de production. Pour la recette, vérifier par ID le cas nominal, la saisie invalide, le refus d’accès, l’interruption réseau et les conflits éventuels.
 
@@ -14,6 +22,11 @@ La mention « À examiner » indique qu’il faut comparer le comportement actue
 
 | Espace | Accès | Vérification |
 |---|---|---|
+| Parent et répétiteur | Loupe ou Ctrl + K sur ordinateur, Cmd + K sur Mac | Chercher un outil avec ou sans accents. Les résultats sont filtrés localement par rôle. Valider au clavier pour ouvrir le premier résultat. |
+| Administration Web | Outils → Formules | Créer ou modifier une formule. La révision antérieure reste liée aux demandes existantes. Les compteurs distinguent gratuit, essai et devis. |
+| Parent | Compte → Formules et abonnements | Activer une formule gratuite publiée ou un essai par formule. Tester l’annulation et le renouvellement manuel. Une formule payante produit un devis sans débit et sans accès payant. |
+| Administration Web | Outils → Campagnes | Vérifier les modèles, le ciblage, les dates et le retrait. Le compteur porte sur les ouvertures uniques. |
+| Parent et répétiteur | Compte → Annonces et préférences | Activer volontairement chaque rubrique et choisir éventuellement une ville. Le retrait du consentement efface le choix de ville et de rubriques. Aucun envoi externe. |
 | Parent | Accès rapides → Dossiers des enfants | Sélectionner un enfant. Enregistrer ses objectifs et vérifier que l’historique ne contient que les noms des champs modifiés. Tenter une lecture depuis un autre foyer doit échouer. |
 | Parent | Recherche → Tri | Vérifier le niveau, les matières et la distance. Le tri initial privilégie les matières puis la proximité. Le classement pondéré reste optionnel. La fraîcheur GPS ne garantit aucun créneau. |
 | Parent | Recherches récentes | Choisir à nouveau enfant et domicile, puis effacer l’historique. Le cache de session conserve 20 recherches au plus pendant 8 heures maximum. |
@@ -29,11 +42,11 @@ La mention « À examiner » indique qu’il faut comparer le comportement actue
 
 ## Environnement de recette
 
-1. Utiliser une base PostGIS isolée et Redis. Vérifier la cible avant toute migration. Les migrations additives `0023_school` à `0029_library` ne chargent aucun contenu de démonstration.
+1. Utiliser une base PostGIS isolée et Redis. Vérifier la cible avant toute migration. Les migrations additives `0023_school` à `0031_plans` ne chargent aucun contenu de démonstration.
 2. Depuis `apps/services/api`, lancer `python manage.py makemigrations --check --dry-run`, puis `python manage.py test core --noinput --parallel 2`. Les tests créent des données temporaires isolées. Sur une base de recette dédiée, vérifier le plan avec `python manage.py migrate --plan` avant application.
-3. Depuis `apps/flutter`, lancer `flutter analyze` et `flutter test`. À la racine, lancer `node --test infra/vercel-test.mjs`. Vérifier les liens directs avec une session du bon rôle et du mauvais rôle. Les tests navigateur locaux simulent uniquement la réponse anonyme du serveur.
+3. Depuis `apps/flutter`, lancer `flutter analyze` et `flutter test`. À la racine, lancer `python tests/requirements_catalog.py` pour vérifier les ID, les chemins déclarés et les références aux suites de tests, puis `node --test infra/vercel-test.mjs`. Vérifier les liens directs avec une session du bon rôle et du mauvais rôle. Les tests navigateur locaux simulent uniquement la réponse anonyme du serveur.
 4. Valider manuellement sur de vrais appareils, mesurer la latence et vérifier la restauration. Faire examiner les durées de conservation, les transferts de données de mineurs et le traitement des demandes de droits. Valider les conditions financières, les intégrations externes et les textes légaux avant toute mise en service.
 
 ## Travaux encore ouverts
 
-Le catalogue inclut notamment la délégation à un second responsable, les cours collectifs et remplacements, la facturation et les abonnements, les campagnes avec consentement, les fonctions IA, les médias et le SEO, le registre des écoles, les permissions administratives fines et la reprise hors connexion. Les liens directs ne constituent pas une navigation Web complète avec historique et pages individuelles. Les essais locaux ne valident ni les engagements de disponibilité, ni la conformité juridique, ni les paiements réels, ni les publications sur les boutiques mobiles.
+Le catalogue inclut notamment la délégation à un second responsable, les cours collectifs et remplacements, la facturation et les abonnements payants, les campagnes externes, les fonctions IA, les médias et le SEO, le registre des écoles, les permissions administratives fines et la reprise hors connexion. Les liens directs ne constituent pas une navigation Web complète avec historique et pages individuelles. Les essais locaux ne valident ni les engagements de disponibilité, ni la conformité juridique, ni les paiements réels, ni les publications sur les boutiques mobiles.

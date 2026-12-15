@@ -187,13 +187,28 @@ extension _Dashboard on _OperationsPanelState {
         muted,
       ),
       gap,
-      Align(
-        alignment: Alignment.centerLeft,
-        child: button(
-          'Voir les règlements',
-          () => navigate(_Section.finance),
-          icon: Icons.arrow_forward,
-        ),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          button(
+            'Voir les règlements',
+            () => navigate(_Section.finance),
+            icon: Icons.arrow_forward,
+          ),
+          button(
+            'Calendrier des cours',
+            () => navigate(_Section.reservations),
+            secondary: true,
+            icon: Icons.calendar_month_outlined,
+          ),
+          button(
+            'Analyser et exporter',
+            () => navigate(_Section.insights),
+            secondary: true,
+            icon: Icons.query_stats_rounded,
+          ),
+        ],
       ),
       space,
       bold('Dossiers en cours', 20),

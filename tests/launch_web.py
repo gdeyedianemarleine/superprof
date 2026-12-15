@@ -10,7 +10,9 @@ with sync_playwright() as engine:
         args=["--no-sandbox", "--enable-unsafe-swiftshader"],
     )
     for width, entry in [
+        (360, "Trouver un répétiteur"),
         (390, "Trouver un répétiteur"),
+        (1440, "Donner des cours"),
         (1280, "Donner des cours"),
         (768, "Espace du personnel"),
     ]:
@@ -26,14 +28,17 @@ with sync_playwright() as engine:
         )
         # Static local export has no API. Reproduce Django's anonymous response
         # to /me without creating a user or intercepting any SMS request.
-        page.route(BASE + "/api/v1/me", lambda route: route.fulfill(status=401, json={}))
+        page.route(
+            BASE + "/api/v1/me", lambda route: route.fulfill(status=401, json={})
+        )
         page.goto(BASE)
         page.locator("flt-semantics-placeholder").dispatch_event("click", timeout=30000)
         link = page.get_by_role("button", name=entry).first
         link.wait_for()
-        page.wait_for_timeout(500)
+        page.wait_for_timeout(1000)
         screen = page.locator("body").aria_snapshot().lower()
         assert not any(word in screen for word in ("démo", "simulation", "fictif"))
+        page.screenshot(path=f"/tmp/accueil-{width}.png")
         if width == 390:
             page.screenshot(path="/tmp/v15-accueil.png")
         link.click()
@@ -50,5 +55,27 @@ with sync_playwright() as engine:
                 page.screenshot(path="/tmp/v15-acces.png")
         assert not any("auth/" in url for url in requests)
         assert not errors, errors
+        if width in (360, 1440):
+            # La réécriture Vercel sert le même index pour un lien direct.
+            for path in ("/contact", "/admin/abonnements"):
+                page.route(
+                    BASE + path,
+                    lambda route: route.fulfill(
+                        response=route.fetch(url=BASE + "/index.html")
+                    ),
+                )
+                page.goto(BASE + path)
+                page.locator("flt-semantics-placeholder").dispatch_event(
+                    "click", timeout=30000
+                )
+                if path == "/contact":
+                    page.get_by_role("textbox").first.wait_for()
+                    assert page.get_by_role("textbox").count() == 3
+                else:
+                    page.get_by_role(
+                        "button", name="Trouver un répétiteur"
+                    ).first.wait_for()
+                assert not any("/api/v1/admin/" in u or "auth/" in u for u in requests)
+                assert not errors, errors
         ctx.close()
     browser.close()

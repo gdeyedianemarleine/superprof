@@ -169,41 +169,41 @@ A167,Finances — prévisions,À examiner,,,
 A168,Finances — export comptable,À examiner,,,
 A169,Finances — rapports,À examiner,,,
 A170,Finances — audit,À examiner,,,
-A171,Abonnements — gratuit,À examiner,,,
-A172,Abonnements — Premium,À examiner,,,
-A173,Abonnements — professionnel,À examiner,,,
-A174,Abonnements — tarifs,À examiner,,,
-A175,Abonnements — durées,À examiner,,,
-A176,Abonnements — essai,À examiner,,,
-A177,Abonnements — renouvellement,À examiner,,,
-A178,Abonnements — expiration,À examiner,,,
-A179,Abonnements — changement formule,À examiner,,,
-A180,Abonnements — coupons,À examiner,,,
-A181,Abonnements — réductions,À examiner,,,
-A182,Abonnements — forfaits horaires,À examiner,,,
-A183,Abonnements — offres familiales,À examiner,,,
-A184,Abonnements — sponsoring,À examiner,,,
+A171,Abonnements — gratuit,Travaux à valider,"Gratuit et essais, devis sans débit pour les offres payantes.",apps/services/api/core/test_plans.py,apps/flutter/test/plan_desk_test.dart
+A172,Abonnements — Premium,Travaux à valider,"Gratuit et essais, devis sans débit pour les offres payantes.",apps/services/api/core/test_plans.py,apps/flutter/test/plan_desk_test.dart
+A173,Abonnements — professionnel,Travaux à valider,"Gratuit et essais, devis sans débit pour les offres payantes.",apps/services/api/core/test_plans.py,apps/flutter/test/plan_desk_test.dart
+A174,Abonnements — tarifs,Travaux à valider,"Gratuit et essais, devis sans débit pour les offres payantes.",apps/services/api/core/test_plans.py,apps/flutter/test/plan_desk_test.dart
+A175,Abonnements — durées,Travaux à valider,"Gratuit et essais, devis sans débit pour les offres payantes.",apps/services/api/core/test_plans.py,apps/flutter/test/plan_desk_test.dart
+A176,Abonnements — essai,Travaux à valider,"Gratuit et essais, devis sans débit pour les offres payantes.",apps/services/api/core/test_plans.py,apps/flutter/test/plan_desk_test.dart
+A177,Abonnements — renouvellement,Travaux à valider,Renouvellement ou changement manuel après expiration ou annulation.,apps/services/api/core/test_plans.py,apps/flutter/test/plan_desk_test.dart
+A178,Abonnements — expiration,Travaux à valider,"Gratuit et essais, devis sans débit pour les offres payantes.",apps/services/api/core/test_plans.py,apps/flutter/test/plan_desk_test.dart
+A179,Abonnements — changement formule,Travaux à valider,Renouvellement ou changement manuel après expiration ou annulation.,apps/services/api/core/test_plans.py,apps/flutter/test/plan_desk_test.dart
+A180,Abonnements — coupons,Travaux à valider,Réduction sur devis uniquement.,apps/services/api/core/test_plans.py,apps/flutter/test/plan_desk_test.dart
+A181,Abonnements — réductions,Travaux à valider,Réduction sur devis uniquement.,apps/services/api/core/test_plans.py,apps/flutter/test/plan_desk_test.dart
+A182,Abonnements — forfaits horaires,Travaux à valider,Paramètres descriptifs. Aucun quota ni avantage automatisé.,apps/services/api/core/test_plans.py,apps/flutter/test/plan_desk_test.dart
+A183,Abonnements — offres familiales,Travaux à valider,Paramètres descriptifs. Aucun quota ni avantage automatisé.,apps/services/api/core/test_plans.py,apps/flutter/test/plan_desk_test.dart
+A184,Abonnements — sponsoring,Travaux à valider,Paramètres descriptifs. Aucun quota ni avantage automatisé.,apps/services/api/core/test_plans.py,apps/flutter/test/plan_desk_test.dart
 A185,Abonnements — revenus récurrents,À examiner,,,
 A186,Marketing — push,À examiner,,,
 A187,Marketing — SMS,À examiner,,,
 A188,Marketing — email,À examiner,,,
 A189,Marketing — WhatsApp Business,À examiner,,,
-A190,Marketing — modèles,À examiner,,,
-A191,Marketing — ciblage rôle,À examiner,,,
-A192,Marketing — ciblage ville,À examiner,,,
-A193,Marketing — programmation,À examiner,,,
-A194,Marketing — newsletter,À examiner,,,
-A195,Marketing — annonces,À examiner,,,
+A190,Marketing — modèles,Travaux à valider,Diffusion interne sur consentement. Ville choisie et compteur de lectures uniques.,apps/services/api/core/test_campaigns.py,apps/flutter/test/campaign_test.dart
+A191,Marketing — ciblage rôle,Travaux à valider,Diffusion interne sur consentement. Ville choisie et compteur de lectures uniques.,apps/services/api/core/test_campaigns.py,apps/flutter/test/campaign_test.dart
+A192,Marketing — ciblage ville,Travaux à valider,Diffusion interne sur consentement. Ville choisie et compteur de lectures uniques.,apps/services/api/core/test_campaigns.py,apps/flutter/test/campaign_test.dart
+A193,Marketing — programmation,Travaux à valider,Diffusion interne sur consentement. Ville choisie et compteur de lectures uniques.,apps/services/api/core/test_campaigns.py,apps/flutter/test/campaign_test.dart
+A194,Marketing — newsletter,Travaux à valider,Diffusion interne sur consentement. Ville choisie et compteur de lectures uniques.,apps/services/api/core/test_campaigns.py,apps/flutter/test/campaign_test.dart
+A195,Marketing — annonces,Travaux à valider,Diffusion interne sur consentement. Ville choisie et compteur de lectures uniques.,apps/services/api/core/test_campaigns.py,apps/flutter/test/campaign_test.dart
 A196,Marketing — bannières,À examiner,,,
 A197,Marketing — parrainage,À examiner,,,
 A198,Marketing — récompenses,À examiner,,,
-A199,Marketing — analyse campagnes,À examiner,,,
+A199,Marketing — analyse campagnes,Travaux à valider,Diffusion interne sur consentement. Ville choisie et compteur de lectures uniques.,apps/services/api/core/test_campaigns.py,apps/flutter/test/campaign_test.dart
 A200,Marketing — publication multiréseaux,À examiner,,,
-A201,Marketing — calendrier éditorial,À examiner,,,
+A201,Marketing — calendrier éditorial,Travaux à valider,Diffusion interne sur consentement. Ville choisie et compteur de lectures uniques.,apps/services/api/core/test_campaigns.py,apps/flutter/test/campaign_test.dart
 A202,Marketing — témoignages,À examiner,,,
 A203,Marketing — liens promotionnels,À examiner,,,
-A204,Marketing — préférences,À examiner,,,
-A205,Marketing — désabonnement,À examiner,,,
+A204,Marketing — préférences,Travaux à valider,Diffusion interne sur consentement. Ville choisie et compteur de lectures uniques.,apps/services/api/core/test_campaigns.py,apps/flutter/test/campaign_test.dart
+A205,Marketing — désabonnement,Travaux à valider,Diffusion interne sur consentement. Ville choisie et compteur de lectures uniques.,apps/services/api/core/test_campaigns.py,apps/flutter/test/campaign_test.dart
 A206,Recrutement — écoles partenaires,Travaux à valider,Nom de l’établissement uniquement.,apps/services/api/core/test_recruitment.py,apps/flutter/test/recruitment_test.dart
 A207,Recrutement — offres,Travaux à valider,"Offres, filtres, dossiers et décisions. Alertes dans la plateforme.",apps/services/api/core/test_recruitment.py,apps/flutter/test/recruitment_test.dart
 A208,Recrutement — validation annonces,Travaux à valider,"Offres, filtres, dossiers et décisions. Alertes dans la plateforme.",apps/services/api/core/test_recruitment.py,apps/flutter/test/recruitment_test.dart
@@ -322,7 +322,7 @@ R045,Tarifs — examens,À examiner,,,
 R046,Tarifs — essai,À examiner,,,
 R047,Tarifs — déplacement,À examiner,,,
 R048,Tarifs — promotion,À examiner,,,
-R049,Tarifs — simulation net,À examiner,,,
+R049,Tarifs — simulation net,Travaux à valider,Simulation du montant brut avec déplacement selon les offres. Net non calculé.,,apps/flutter/test/teacher_income_test.dart
 R050,Tarifs — historique,À examiner,,,
 R051,Disponibilités — GPS volontaire,À examiner,,,
 R052,Disponibilités — arrêt GPS,À examiner,,,
@@ -627,7 +627,7 @@ P135,Paiements — carte,À examiner,,,
 P136,Paiements — espèces autorisées,À examiner,,,
 P137,Paiements — séance,À examiner,,,
 P138,Paiements — forfait,À examiner,,,
-P139,Paiements — abonnement,À examiner,,,
+P139,Paiements — abonnement,Travaux à valider,"Gratuit et essais, devis sans débit pour les offres payantes.",apps/services/api/core/test_plans.py,apps/flutter/test/plan_desk_test.dart
 P140,Paiements — récapitulatif,Travaux à valider,"Dépenses confirmées, remboursements et alerte interne. Reçu texte.",apps/services/api/core/test_family_budget.py,apps/flutter/test/family_budget_test.dart
 P141,Paiements — statut,Travaux à valider,"Dépenses confirmées, remboursements et alerte interne. Reçu texte.",apps/services/api/core/test_family_budget.py,apps/flutter/test/family_budget_test.dart
 P142,Paiements — relance échec,À examiner,,,
@@ -679,7 +679,7 @@ P187,Résultats — assiduité,À examiner,,,
 P188,Résultats — appréciations,Travaux à valider,"Sources séparées, import CSV et bilans. Alerte visuelle et pagination locale.",apps/services/api/core/test_school.py,apps/flutter/test/school_test.dart
 P189,Résultats — bilan semaine,Travaux à valider,"Sources séparées, import CSV et bilans. Alerte visuelle et pagination locale.",apps/services/api/core/test_school.py,apps/flutter/test/school_test.dart
 P190,Résultats — bilan mois,Travaux à valider,"Sources séparées, import CSV et bilans. Alerte visuelle et pagination locale.",apps/services/api/core/test_school.py,apps/flutter/test/school_test.dart
-P191,Résultats — PDF,À examiner,,,
+P191,Résultats — PDF,Travaux à valider,Bilan familial de la période sans identité ni commentaire.,apps/services/api/core/test_school.py,apps/flutter/test/school_test.dart
 P192,Résultats — alerte baisse,Travaux à valider,"Sources séparées, import CSV et bilans. Alerte visuelle et pagination locale.",apps/services/api/core/test_school.py,apps/flutter/test/school_test.dart
 P193,Résultats — cours supplémentaires,À examiner,,,
 P194,Résultats — examens,Travaux à valider,"Sources séparées, import CSV et bilans. Alerte visuelle et pagination locale.",apps/services/api/core/test_school.py,apps/flutter/test/school_test.dart

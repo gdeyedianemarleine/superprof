@@ -283,6 +283,36 @@ extension AccountView on AppState {
         ],
       ),
     ),
+    if (parent || teacher || role == 'admin')
+      panel(
+        Column(
+          children: [
+            if (parent || role == 'admin')
+              ListTile(
+                leading: const Icon(Icons.card_membership, color: green),
+                title: Text(
+                  tr('Formules et abonnements', 'Plans and subscriptions'),
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: openPlans,
+              ),
+            ListTile(
+              leading: const Icon(Icons.campaign_outlined, color: green),
+              title: Text(
+                role == 'admin'
+                    ? 'Campagnes'
+                    : tr(
+                        'Annonces et préférences',
+                        'Announcements and preferences',
+                      ),
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: openCampaigns,
+            ),
+          ],
+        ),
+        padding: 6,
+      ),
     if (parent || teacher || role == 'support')
       button(
         role == 'support'

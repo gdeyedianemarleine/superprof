@@ -29,3 +29,9 @@ Chaque note est ramenée sur 20 avant pondération. Une absence est exclue du nu
 Le répétiteur peut compléter un rapport validé de ses propres séances. L’original et chaque complément daté restent visibles et ordonnés. Un blocage coupe les accès croisés. Les déclarations, imports et compléments sont chiffrés en base. Les accès sont journalisés.
 
 Les routes API `GET` et `POST` sont `/api/v1/school/learners/{id_enfant}` et `/api/v1/school/lessons/{id_seance}`. Les filtres GET sont `?period=week`, `?period=month` ou `?year=AAAA`. Appliquer la migration Django `0023_school` avant d’utiliser le module.
+
+## Bilan PDF familial
+
+Depuis Résultats scolaires, sélectionner l’enfant et la période puis choisir **Bilan PDF**. Confirmer le téléchargement uniquement sur un appareil privé. La copie locale reste accessible après la fermeture de session.
+
+Le serveur vérifie la famille et consigne chaque export. Le fichier regroupe les notes et les moyennes par matière et par source. Il exclut les noms, identifiants, coordonnées et commentaires libres. Les absences sont indiquées séparément. Ce relevé familial ne vaut pas bulletin officiel. L’export accepte jusqu’à 2 000 résultats par période. Une période vide ne permet aucun téléchargement.

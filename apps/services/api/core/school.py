@@ -2,7 +2,10 @@
 
 import csv
 import hashlib
+from base64 import b64encode
+from textwrap import wrap
 import re
+from .insights_export import pdf
 from datetime import date, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -203,6 +206,38 @@ def save(s, child, lesson, data, imported=False):
     return {"saved": True}
 
 
+def grade_summary(first, last, rows, stats):
+    # Do not persist exports or include contact details, names, or free text.
+    lines = [
+        (f"Du {first} au {last}",),
+        ("Document familial non officiel",),
+        ("Les absences ne comptent pas dans la moyenne.",),
+    ]
+    sources = {
+        "parent": "Déclaration du parent",
+        "teacher": "Évaluation du répétiteur",
+        "import": "Import familial non vérifié",
+    }
+    for stat in stats:
+        source, subject = stat["source"], stat["subject"]
+        average = stat["average"]
+        lines.extend([("",), (sources[source],)])
+        lines.extend((part,) for part in wrap(subject, 26))
+        lines.append(
+            ("Moyenne pondérée", "Sans note" if average is None else f"{average} / 20")
+        )
+        lines.append(("Date", "Épreuve", "Note", "Coefficient"))
+        for row in rows:
+            if (row["subject"], row["source"]) == (subject, source):
+                score = (
+                    "Absence"
+                    if row["score"] is None
+                    else f'{row["score"]} / {row["scale"]}'
+                )
+                lines.append((row["day"], row["kind"], score, row["weight"]))
+    return dict(content=b64encode(pdf(lines, school=True)).decode("ascii"))
+
+
 def handle(r, p, id, s, d):
     parent = p == FAMILY
     require(s.role == ("parent" if parent else "teacher"), "Accès refusé.", 403)
@@ -245,7 +280,13 @@ def handle(r, p, id, s, d):
             return import_csv(s, child, d["csv"])
         return save(s, child, lesson, d)
 
-    first, last = period(r.query_params)
+    params = r.query_params.copy()
+    download = "export" in params
+    if download:
+        require(parent, "Export réservé à la famille.", 403)
+        require(params.pop("export") == ["pdf"])
+        limit("school-pdf:" + str(s.owner_id), 20, 600)
+    first, last = period(params)
     rows, reports, additions = [], [], {}
     records = SchoolRecord.objects.filter(child=child, day__range=(first, last))
     if parent:
@@ -256,7 +297,11 @@ def handle(r, p, id, s, d):
                 dict(day=record.day.isoformat(), source="parent")
                 | open_box(record.payload)
             )
-    for record in records.filter(booking__in=lessons).order_by("created", "id"):
+    for record in (
+        ()
+        if download
+        else records.filter(booking__in=lessons).order_by("created", "id")
+    ):
         additions.setdefault(record.booking_id, []).append(
             dict(**open_box(record.payload), created=record.created.isoformat())
         )
@@ -280,6 +325,8 @@ def handle(r, p, id, s, d):
                     comment=display_public(b.assessment["comment"]),
                 )
             )
+        if download:
+            continue
         reports.append(
             dict(
                 lesson=str(b.pk),
@@ -290,12 +337,18 @@ def handle(r, p, id, s, d):
             )
         )
     rows.sort(key=lambda row: row["day"])
+    stats = statistics(rows)
+    if download:
+        require(rows, "Aucun résultat à exporter.")
+        require(len(rows) <= 2000, "Sélectionnez une période plus courte.")
+        audit(s.owner, "Export PDF des résultats scolaires", child)
+        return grade_summary(first, last, rows, stats)
     audit(s.owner, "Consultation des résultats scolaires", child if parent else lesson)
     return dict(
         start=first.isoformat(),
         end=last.isoformat(),
         updated=now().isoformat(),
-        stats=statistics(rows),
+        stats=stats,
         grades=rows,
         reports=reports,
     )

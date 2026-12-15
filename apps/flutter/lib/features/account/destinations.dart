@@ -126,6 +126,10 @@ extension Destinations on AppState {
     entryPath = '/';
     if (role == 'admin') {
       adminSection = adminSections[path] ?? 'overview';
+      if (path == '/admin/abonnements') _afterLoad(openPlans, guarded: false);
+      if (path == '/admin/marketing' ||
+          path == '/admin/marketing/calendrier-editorial')
+        _afterLoad(openCampaigns, guarded: false);
       if (path == '/admin/cms')
         _afterLoad(
           () => _page('Publication', CmsDesk(api: api)),
@@ -145,6 +149,10 @@ extension Destinations on AppState {
     }
     final direct = <String, Future<void> Function()>{
       '/parent/recherche/historique': searchHistory,
+      '/parent/recherche/favoris': savedTutors,
+      '/parent/paiements/abonnement': openPlans,
+      '/parent/annonces': openCampaigns,
+      '/repetiteur/annonces': openCampaigns,
       '/repetiteur/outils-pedagogiques': library,
       '/repetiteur/outils-pedagogiques/bibliotheque-cours': library,
       '/repetiteur/emploi-et-formation': careers,
@@ -155,7 +163,6 @@ extension Destinations on AppState {
     }
     final action = <String, Future<void> Function()>{
       '/parent/enfants/historique': learnerDetails,
-      '/parent/recherche/favoris': savedTutors,
       '/parent/paiements/budget': familyBudget,
       '/parent/paiements/alerte-budget': familyBudget,
       '/parent/resultats': schoolResults,

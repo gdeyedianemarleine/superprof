@@ -42,9 +42,9 @@ E040,Administration,Finances — doubles paiements,/admin/finances/doubles-paiem
 E041,Administration,Finances — factures,/admin/finances/factures,À rapprocher des parcours existants
 E042,Administration,Finances — budgets,/admin/finances/budgets,À rapprocher des parcours existants
 E043,Administration,Finances — rapports,/admin/finances/rapports,"Lien vers un parcours, recette requise"
-E044,Administration,Abonnements,/admin/abonnements,À rapprocher des parcours existants
-E045,Administration,Marketing,/admin/marketing,À rapprocher des parcours existants
-E046,Administration,Marketing — calendrier éditorial,/admin/marketing/calendrier-editorial,À rapprocher des parcours existants
+E044,Administration,Abonnements,/admin/abonnements,"Lien vers un parcours, recette requise"
+E045,Administration,Marketing,/admin/marketing,"Lien vers un parcours, recette requise"
+E046,Administration,Marketing — calendrier éditorial,/admin/marketing/calendrier-editorial,"Lien vers un parcours, recette requise"
 E047,Administration,Marketing — désabonnement,/admin/marketing/desabonnement,À rapprocher des parcours existants
 E048,Administration,Recrutement,/admin/recrutement,"Lien vers un parcours, recette requise"
 E049,Administration,Recrutement — validation annonces,/admin/recrutement/validation-annonces,À rapprocher des parcours existants
@@ -128,7 +128,7 @@ E126,Parent,Réservation — historique,/parent/reservation/historique,"Lien ver
 E127,Parent,Paiements,/parent/paiements,À rapprocher des parcours existants
 E128,Parent,Paiements — carte,/parent/paiements/carte,À rapprocher des parcours existants
 E129,Parent,Paiements — séance,/parent/paiements/seance,À rapprocher des parcours existants
-E130,Parent,Paiements — abonnement,/parent/paiements/abonnement,À rapprocher des parcours existants
+E130,Parent,Paiements — abonnement,/parent/paiements/abonnement,"Lien vers un parcours, recette requise"
 E131,Parent,Paiements — facture,/parent/paiements/facture,À rapprocher des parcours existants
 E132,Parent,Paiements — historique,/parent/paiements/historique,À rapprocher des parcours existants
 E133,Parent,Paiements — budget,/parent/paiements/budget,"Lien vers un parcours, recette requise"

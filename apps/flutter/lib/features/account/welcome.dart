@@ -15,29 +15,49 @@ extension WelcomeScreen on AppState {
   }
 
   Widget welcome() {
+    final media = MediaQuery.of(context);
+    final wide = media.size.width >= 920 && media.textScaler.scale(16) <= 20;
+    final compact = media.size.height < 500 || media.textScaler.scale(16) > 24;
     final intro = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        brand,
-        const SizedBox(height: 32),
-        badge('Côte d’Ivoire', icon: Icons.place_outlined),
-        space,
-        bold(
-          tr(
-            'Des cours à domicile, près de chez vous',
-            'Home tutoring in your neighbourhood',
-          ),
-          30,
+        Wrap(
+          spacing: 16,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            brand,
+            badge('Côte d’Ivoire', icon: Icons.place_outlined),
+          ],
         ),
-        space,
+        SizedBox(height: wide ? 28 : 16),
+        Semantics(
+          header: true,
+          child: Text(
+            tr(
+              'Des cours à domicile, près de chez vous',
+              'Home tutoring in your neighbourhood',
+            ),
+            style: TextStyle(
+              fontSize: wide ? 40 : 26,
+              height: 1.13,
+              letterSpacing: -.7,
+              color: ink,
+              fontWeight: FontWeight.w800,
+              fontVariations: const [FontVariation.weight(840)],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
         txt(
           tr(
-            'Choisissez les matières et la classe de votre enfant. Retrouvez les répétiteurs qui se déplacent dans votre quartier.',
-            'Choose your child’s subjects and grade. Find tutors who can visit your neighbourhood.',
+            'Indiquez la classe, les matières et votre quartier pour trouver un répétiteur qui se déplace chez vous.',
+            'Choose a grade, subjects and neighbourhood to find a tutor who comes to your home.',
           ),
-          16,
+          wide ? 17 : 14,
           muted,
         ),
+        if (!compact) ...[space, const Neighbourhood()],
       ],
     );
     final actions = panel(
@@ -108,20 +128,29 @@ extension WelcomeScreen on AppState {
           ],
         ],
       ),
+      padding: wide ? 32 : 18,
+      radius: 24,
     );
     return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-            child: LayoutBuilder(
-              builder: (context, c) {
-                final wide =
-                    c.maxWidth >= 860 &&
-                    MediaQuery.textScalerOf(context).scale(16) <= 20;
-                return Center(
+      body: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xfffdfbf4), paper, Color(0xffe1f5ee)],
+          ),
+        ),
+        child: SizedBox.expand(
+          child: SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.symmetric(
+                  horizontal: wide ? 40 : 18,
+                  vertical: wide ? 40 : 18,
+                ),
+                child: Center(
                   child: ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: wide ? 970 : 464),
+                    constraints: BoxConstraints(maxWidth: wide ? 1056 : 480),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -135,10 +164,10 @@ extension WelcomeScreen on AppState {
                           )
                         else ...[
                           intro,
-                          const SizedBox(height: 24),
+                          space,
                           actions,
                         ],
-                        space,
+                        SizedBox(height: wide ? 40 : 16),
                         languageChoice(),
                         if (registrationAvailable)
                           Wrap(
@@ -168,8 +197,8 @@ extension WelcomeScreen on AppState {
                       ],
                     ),
                   ),
-                );
-              },
+                ),
+              ),
             ),
           ),
         ),

@@ -46,6 +46,27 @@ class SchoolTests(TransactionTestCase):
         self.request(self.p, route, self.note("d", 0))
         self.assertTrue(self.request(self.p, route)["stats"][0]["decline"])
 
+    def test_P191_private_report(self):
+        from io import BytesIO
+        from base64 import b64decode
+        from pypdf import PdfReader
+
+        route = "school/learners/" + self.child["id"]
+        dl = route + "?export=pdf"
+        self.request(self.p, dl, None, 422)
+        self.request(self.p, route, self.note("f", 12))
+        self.request(self.p, route, self.note("e", None))
+        self.request(self.other, dl, None, 404)
+        self.request(self.t, dl, None, 403)
+        self.request(self.p, dl + "&export=pdf", None, 422)
+        result = self.request(self.p, dl)
+        reader = PdfReader(BytesIO(b64decode(result["content"])))
+        text = reader.pages[0].extract_text()
+        self.assertIn("12.0 / 20", text)
+        self.assertIn("Absence", text)
+        self.assertNotIn("Exercice du jour", text)
+        self.assertNotIn(str(self.child["id"]), text)
+
     def test_P176_P194_isolation(self):
         route = "school/learners/" + self.child["id"]
         for body in (None, self.note("a", 10)):

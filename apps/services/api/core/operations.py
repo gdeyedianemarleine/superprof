@@ -22,6 +22,8 @@ ROLES = {"admin": "Administration", "verifier": "Vérification", "support": "Ass
 # Ne jamais transmettre Event.action tel quel. Le journal contient aussi des
 # références internes, des commandes de réservation et des notifications.
 OPERATIONS = {
+    "Formule enregistrée": "Enregistrement d’une formule",
+    **{x: x for x in ("Modèle campagne", "Programmation campagne", "Retrait campagne")},
     "Export pilotage pdf": "Export du pilotage en PDF",
     "Export pilotage xlsx": "Export du pilotage en XLSX",
     "Consultation CV": "Consultation d’un CV",

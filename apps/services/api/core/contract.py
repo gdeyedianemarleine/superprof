@@ -1499,7 +1499,7 @@ READ_FILTERS = {
     "me/library": dict(page=VERSION, kind=TEXT),
     "me/library/{id}": dict(answers=dict(TEXT, enum=["1"])),
     "household/learners/{id}/details": dict(page=VERSION),
-    "school/learners/{id}": PERIOD,
+    "school/learners/{id}": dict(PERIOD, export=dict(TEXT, enum=["pdf"])),
     "school/lessons/{id}": PERIOD,
     "admin/insights": dict(RANGE, export=dict(TEXT, enum=["pdf", "xlsx"])),
     "admin/reservations": dict(
@@ -1715,6 +1715,112 @@ NEW_OPERATIONS = {
         DOC,
     ),
 }
+PLAN_FIELDS = dict(
+    name=TEXT,
+    tier=dict(TEXT, enum=["Gratuit", "Premium", "Professionnel"]),
+    published=BOOL,
+    sponsor=TEXT,
+    coupon=TEXT,
+    price=dict(NUMBER, maximum=10**9),
+    days=dict(VERSION, maximum=366),
+    trial=dict(NUMBER, maximum=90),
+    discount=dict(NUMBER, maximum=99),
+    hours=dict(NUMBER, maximum=1000),
+    children=dict(VERSION, maximum=50),
+)
+CITY_ID = dict(NUMBER, nullable=True)
+RECORD = obj(dict(id=UUID, version=VERSION))
+PAGE_ITEMS = obj(dict(items=many(DOC), more=BOOL))
+NEW_SCHEMAS.update(
+    {
+        "PlanDraft": obj(PLAN_FIELDS),
+        "PlanUpdate": obj(dict(PLAN_FIELDS, version=VERSION)),
+        "PlanEnrollment": obj(
+            dict(
+                plan=UUID,
+                version=VERSION,
+                mode=dict(TEXT, enum=["free", "trial", "quote"]),
+                coupon=TEXT,
+            )
+        ),
+        "PlanCancellation": obj(dict(version=VERSION)),
+        "CampaignDraft": obj(
+            dict(
+                title=dict(TEXT, maxLength=100),
+                body=dict(TEXT, maxLength=3000),
+                audience=dict(TEXT, enum=["all", "parent", "teacher"]),
+                category=dict(TEXT, enum=["newsletter", "announcement"]),
+                city=CITY_ID,
+                start=dict(STAMP, nullable=True),
+                end=dict(STAMP, nullable=True),
+            )
+        ),
+        "CampaignConsent": obj(
+            dict(
+                city=CITY_ID,
+                version=dict(UUID, nullable=True),
+                newsletter=BOOL,
+                announcement=BOOL,
+            )
+        ),
+        "CampaignOpen": obj(dict(action=dict(TEXT, enum=["open"]))),
+        "CampaignCancel": obj(dict(action=dict(TEXT, enum=["cancel"]))),
+    }
+)
+for endpoint in ("admin/plans", "me/plans", "admin/campaigns", "campaigns"):
+    READ_FILTERS[endpoint] = dict(page=VERSION)
+NEW_OPERATIONS.update(
+    {
+        ("admin/plans", "get"): (
+            "Formules et statistiques d’adhésion",
+            None,
+            PAGE_ITEMS,
+        ),
+        ("admin/plans", "post"): ("Créer une formule", "PlanDraft", RECORD),
+        ("admin/plans/{id}", "put"): (
+            "Publier une révision de formule",
+            "PlanUpdate",
+            RECORD,
+        ),
+        ("me/plans", "get"): ("Formules disponibles et historique", None, PAGE_ITEMS),
+        ("me/plans", "post"): (
+            "Choisir une formule gratuite, un essai ou un devis sans débit",
+            "PlanEnrollment",
+            RECORD,
+        ),
+        ("me/plans/{id}/cancel", "post"): (
+            "Annuler une adhésion ou un devis",
+            "PlanCancellation",
+            RECORD,
+        ),
+        ("admin/campaigns", "get"): (
+            "Calendrier de diffusion et lectures",
+            None,
+            PAGE_ITEMS,
+        ),
+        ("admin/campaigns", "post"): (
+            "Créer un modèle ou programmer une diffusion",
+            "CampaignDraft",
+            obj(dict(id=UUID)),
+        ),
+        ("admin/campaigns/{id}", "post"): (
+            "Retirer une campagne",
+            "CampaignCancel",
+            obj(dict(id=UUID)),
+        ),
+        ("campaigns", "get"): ("Annonces selon les préférences", None, PAGE_ITEMS),
+        ("campaigns", "post"): (
+            "Enregistrer ou retirer son consentement",
+            "CampaignConsent",
+            PAGE_ITEMS,
+        ),
+        ("campaigns/{id}", "post"): (
+            "Lire une annonce autorisée",
+            "CampaignOpen",
+            obj(dict(body=TEXT)),
+        ),
+    }
+)
 OPERATIONS.update(NEW_OPERATIONS)
 
 

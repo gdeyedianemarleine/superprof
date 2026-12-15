@@ -1,0 +1,262 @@
+part of '../../main.dart';
+
+typedef _Tool = ({
+  String label,
+  String keywords,
+  IconData icon,
+  Future<void> Function() open,
+});
+
+String _simplify(String input) => input
+    .toLowerCase()
+    .replaceAll(RegExp('[éèêë]'), 'e')
+    .replaceAll(RegExp('[àâä]'), 'a')
+    .replaceAll(RegExp('[ïî]'), 'i')
+    .replaceAll(RegExp('[ôö]'), 'o')
+    .replaceAll(RegExp('[ùûü]'), 'u')
+    .replaceAll('ç', 'c')
+    .trim();
+
+extension ToolFinder on AppState {
+  Future<void> openPlans() async {
+    if (!parent && role != 'admin') return;
+    await _page(
+      tr('Formules et abonnements', 'Plans and subscriptions'),
+      PlanDesk(api: api, admin: role == 'admin'),
+    );
+  }
+
+  Future<void> openCampaigns() async {
+    if (!parent && !teacher && role != 'admin') return;
+    await _page(
+      role == 'admin'
+          ? 'Campagnes'
+          : tr('Annonces et préférences', 'Announcements and preferences'),
+      CampaignDesk(api: api, admin: role == 'admin'),
+    );
+  }
+
+  Future<void> findTool() async {
+    if (!mounted ||
+        busy ||
+        staff ||
+        me == null ||
+        ModalRoute.of(context)?.isCurrent != true)
+      return;
+    final current = generation;
+    final tools = <_Tool>[
+      for (final i in [5, 0, 1, 2, 4, 3])
+        (
+          label: labels[i],
+          keywords: switch (i) {
+            0 =>
+              parent
+                  ? 'recherche matiere cours quartier carte distance'
+                  : 'offres tarif planning gps',
+            1 => 'reservation calendrier agenda',
+            2 => 'messagerie discussion',
+            3 => 'profil reglages parametres',
+            4 => 'progression rapport',
+            _ => 'tableau de bord',
+          },
+          icon: icons[i],
+          open: () => run(() => visit(i)),
+        ),
+      if (parent) ...[
+        (
+          label: tr('Dossiers des enfants', 'Learner records'),
+          keywords: 'eleve famille classe',
+          icon: Icons.folder_shared_outlined,
+          open: () => run(learnerDetails),
+        ),
+        (
+          label: tr('Budget et dépenses', 'Budget and spending'),
+          keywords: 'argent paiement recu depense',
+          icon: Icons.savings_outlined,
+          open: () => run(familyBudget),
+        ),
+        (
+          label: tr('Favoris', 'Favourites'),
+          keywords: 'repetiteur selection',
+          icon: Icons.favorite_outline,
+          open: savedTutors,
+        ),
+        (
+          label: tr('Recherches récentes', 'Recent searches'),
+          keywords: 'historique',
+          icon: Icons.history,
+          open: searchHistory,
+        ),
+        (
+          label: tr('Forfaits de suivi', 'Lesson packages'),
+          keywords: 'cours',
+          icon: Icons.inventory_2_outlined,
+          open: packages,
+        ),
+        (
+          label: tr('Formules et abonnements', 'Plans and subscriptions'),
+          keywords: 'prix essai devis',
+          icon: Icons.card_membership,
+          open: openPlans,
+        ),
+      ],
+      if (teacher) ...[
+        (
+          label: tr('Bibliothèque pédagogique', 'Teaching library'),
+          keywords: 'qcm exercices cours',
+          icon: Icons.library_books_outlined,
+          open: library,
+        ),
+        (
+          label: tr('Emploi et formation', 'Jobs and training'),
+          keywords: 'candidature recrutement',
+          icon: Icons.work_outline,
+          open: careers,
+        ),
+        (
+          label: tr('Reversements', 'Payouts'),
+          keywords: 'revenus gains argent',
+          icon: Icons.payments_outlined,
+          open: () => run(showRevenue),
+        ),
+      ],
+      (
+        label: tr('Résultats scolaires', 'School results'),
+        keywords: 'notes bulletin examens',
+        icon: Icons.school_outlined,
+        open: () => run(schoolResults),
+      ),
+      (
+        label: tr('Annonces et préférences', 'Announcements and preferences'),
+        keywords: 'newsletter marketing desabonnement',
+        icon: Icons.campaign_outlined,
+        open: openCampaigns,
+      ),
+      (
+        label: tr('Ressources', 'Resources'),
+        keywords: 'faq blog aide articles',
+        icon: Icons.menu_book_outlined,
+        open: () => resources(),
+      ),
+      (
+        label: 'Notifications',
+        keywords: 'alertes',
+        icon: Icons.notifications_none,
+        open: () => run(alerts),
+      ),
+      (
+        label: tr('Sessions ouvertes', 'Active sessions'),
+        keywords: 'appareil securite',
+        icon: Icons.devices,
+        open: () => run(sessionsPanel),
+      ),
+      (
+        label: tr('Données personnelles', 'Personal data'),
+        keywords: 'confidentialite droits copie',
+        icon: Icons.security,
+        open: () => run(privacyPanel),
+      ),
+    ];
+    final chosen = await showDialog<_Tool>(
+      context: context,
+      builder: (_) => _ToolDialog(tools, english),
+    );
+    if (mounted && current == generation && chosen != null && !busy)
+      await chosen.open();
+  }
+}
+
+class _ToolDialog extends StatefulWidget {
+  final List<_Tool> options;
+  final bool english;
+  const _ToolDialog(this.options, this.english);
+  @override
+  State<_ToolDialog> createState() => _ToolDialogState();
+}
+
+class _ToolDialogState extends State<_ToolDialog> {
+  String query = '';
+  List<_Tool> matching(String value) {
+    final terms = _simplify(value).split(RegExp(r'\s+'));
+    return widget.options.where((item) {
+      final text = _simplify('${item.label} ${item.keywords}');
+      return terms.every(text.contains);
+    }).toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final list = matching(query);
+    final english = widget.english;
+    return Dialog(
+      backgroundColor: Colors.white,
+      insetPadding: const EdgeInsets.all(12),
+      clipBehavior: Clip.antiAlias,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 540, maxHeight: 560),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      autofocus: true,
+                      textInputAction: TextInputAction.search,
+                      decoration: InputDecoration(
+                        hintText: english ? 'Find a tool' : 'Chercher un outil',
+                        prefixIcon: const Icon(Icons.search),
+                      ),
+                      onChanged: (value) => setState(() => query = value),
+                      onSubmitted: (value) {
+                        final selected = matching(value).firstOrNull;
+                        if (selected != null) Navigator.pop(context, selected);
+                      },
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: english ? 'Close' : 'Fermer',
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1, color: line),
+            Expanded(
+              child: list.isEmpty
+                  ? SingleChildScrollView(
+                      padding: const EdgeInsets.all(24),
+                      child: Semantics(
+                        liveRegion: true,
+                        child: txt(
+                          english
+                              ? 'No results. Try a different word.'
+                              : 'Aucun outil trouvé. Essayez un autre mot.',
+                        ),
+                      ),
+                    )
+                  : ListView.builder(
+                      key: ValueKey(query),
+                      itemCount: list.length,
+                      itemBuilder: (context, i) {
+                        final item = list[i];
+                        return ListTile(
+                          leading: Icon(item.icon, color: green),
+                          title: Text(item.label),
+                          trailing: const Icon(
+                            Icons.chevron_right,
+                            color: muted,
+                          ),
+                          onTap: () => Navigator.pop(context, item),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

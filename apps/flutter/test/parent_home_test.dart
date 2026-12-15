@@ -78,6 +78,72 @@ Future<void> _open(WidgetTester t, Size size, {bool empty = false}) async {
 }
 
 void main() {
+  for (final width in [360.0, 768.0, 1440.0]) {
+    testWidgets('Famille active, agenda et outils à ${width.toInt()} px', (
+      t,
+    ) async {
+      await _open(t, Size(width, 900));
+      final state = t.state<AppState>(find.byType(Shell));
+      state.change(() {
+        state.bookings = [
+          ...state.bookings,
+          for (final (name, id, day, bookingState, blocked) in [
+            ('Géographie', 'a', 18, 'Confirmée', false),
+            ('Anglais', 'a', 12, 'Confirmée', false),
+            ('Musique', 'b', 11, 'Confirmée', false),
+            ('Sport', 'a', 10, 'Confirmée', true),
+            ('Dessin', 'a', 13, 'Contre-proposition', false),
+          ])
+            <String, dynamic>{
+              'id': name,
+              'subject': name,
+              'child': id,
+              'start': DateTime.utc(2030, 8, day, 15).toIso8601String(),
+              'state': bookingState,
+              'blocked': blocked,
+            },
+        ];
+      });
+      await t.pumpAndSettle();
+      final scroll = find
+          .descendant(
+            of: find.byKey(const PageStorageKey('parent-home')),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      Future<void> reveal(String name) async {
+        await t.scrollUntilVisible(find.text(name), 180, scrollable: scroll);
+        await t.pumpAndSettle();
+        expect(find.text(name), findsOneWidget);
+        expect(t.takeException(), isNull);
+      }
+
+      expect(find.text('1 en attente'), findsOneWidget);
+      await reveal('Anglais');
+      expect(
+        t.getTopLeft(find.text('Anglais')).dy,
+        lessThan(t.getTopLeft(find.text('Géographie')).dy),
+      );
+      expect(find.text('Sport'), findsNothing);
+      expect(find.text('Musique'), findsNothing);
+      expect(find.text('Dessin'), findsOneWidget);
+      await reveal('Dossiers des enfants');
+      await reveal('Budget et dépenses');
+      await reveal('Gérer mon compte');
+      await t.scrollUntilVisible(
+        find.text('B · CE1'),
+        -220,
+        scrollable: scroll,
+      );
+      await t.pumpAndSettle();
+      await t.tap(find.text('B · CE1'));
+      await t.pumpAndSettle();
+      expect(find.text('1 en attente'), findsNothing);
+      await reveal('Musique');
+      expect(find.text('Anglais'), findsNothing);
+      await t.pumpWidget(const SizedBox.shrink());
+    });
+  }
   testWidgets('La classe corrigée est conservée sur la fiche active', (
     t,
   ) async {

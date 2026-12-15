@@ -453,52 +453,68 @@ extension Discovery on AppState {
     );
   }
 
-  Widget modes() => panel(
-    Wrap(
-      spacing: 3,
-      children: [
-        for (final i in [0, 1])
-          TextButton.icon(
-            style: TextButton.styleFrom(
-              backgroundColor: (i == 0) == (start == null)
-                  ? green
-                  : Colors.white,
-              foregroundColor: (i == 0) == (start == null) ? Colors.white : ink,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 15),
-              minimumSize: const Size(48, 46),
+  Widget modes({bool stretch = false}) {
+    Widget option(bool now) {
+      final selected = now == (start == null);
+      return Semantics(
+        selected: selected,
+        child: TextButton.icon(
+          style: TextButton.styleFrom(
+            backgroundColor: selected ? green : Colors.transparent,
+            foregroundColor: selected ? Colors.white : green,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
             ),
-            onPressed: i == 1
-                ? plan
-                : () {
-                    change(() => start = null);
-                    search();
-                  },
-            icon: Icon(
-              i == 0 ? Icons.bolt_rounded : Icons.calendar_month_outlined,
-              size: 20,
-            ),
-            label: Text(
-              i == 0
-                  ? tr('Maintenant', 'Now')
-                  : start == null
-                  ? tr('Planifier', 'Schedule')
-                  : dateStr(start!.toIso8601String()),
-              style: const TextStyle(
-                fontVariations: [FontVariation.weight(750)],
-                fontWeight: FontWeight.w800,
-              ),
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            minimumSize: const Size(48, 44),
           ),
-      ],
-    ),
-    padding: 4,
-    radius: 16,
-  );
-  Widget locateNational({bool parent = true}) => TextButton.icon(
-    onPressed: () async {
+          onPressed: now
+              ? () {
+                  change(() => start = null);
+                  search();
+                }
+              : plan,
+          icon: Icon(
+            now ? Icons.bolt_rounded : Icons.calendar_month_outlined,
+            size: 19,
+          ),
+          label: Text(
+            now
+                ? tr('Maintenant', 'Now')
+                : start == null
+                ? tr('Planifier', 'Schedule')
+                : dateStr(start!.toIso8601String()),
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontWeight: FontWeight.w800),
+          ),
+        ),
+      );
+    }
+
+    final vertical = stretch && MediaQuery.textScalerOf(context).scale(16) > 20;
+    return panel(
+      vertical
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [option(true), option(false)],
+            )
+          : Row(
+              mainAxisSize: stretch ? MainAxisSize.max : MainAxisSize.min,
+              children: [
+                for (final now in [true, false])
+                  if (stretch) Expanded(child: option(now)) else option(now),
+              ],
+            ),
+      color: const Color(0xffe8f6f0),
+      edge: const Color(0xffd2eae1),
+      padding: 3,
+      radius: 16,
+    );
+  }
+
+  Widget locateNational({bool parent = true, bool compact = false}) {
+    Future<void> locate() async {
+      final current = generation;
       final area = await sheet<String>(
         'Se repérer en Côte d’Ivoire',
         (_) => NationalLocator(
@@ -508,12 +524,68 @@ extension Discovery on AppState {
           allowAddress: parent,
         ),
       );
-      if (mounted && parent && area != null)
+      if (mounted && current == generation && parent && area != null)
         await run(() => newAddress(preferred: area));
+    }
+
+    final label = tr('Me situer', 'Locate me');
+    const icon = Icon(Icons.my_location_outlined, size: 20);
+    if (compact)
+      return IconButton(
+        tooltip: label,
+        icon: icon,
+        onPressed: locate,
+        color: green,
+      );
+    return TextButton.icon(onPressed: locate, icon: icon, label: Text(label));
+  }
+
+  Widget _searchActions(Widget filters) => LayoutBuilder(
+    builder: (context, box) {
+      final compact =
+          box.maxWidth < 375 || MediaQuery.textScalerOf(context).scale(16) > 19;
+      return Row(
+        children: [
+          Flexible(fit: FlexFit.tight, child: filters),
+          gap,
+          locateNational(compact: compact),
+          const SizedBox(
+            height: 20,
+            child: VerticalDivider(width: 10, color: line),
+          ),
+          ListenableBuilder(
+            listenable: feed,
+            builder: (_, _) {
+              final showing = showMap && feed.items.isNotEmpty;
+              final label = showing
+                  ? tr('Liste', 'List')
+                  : tr('Zones', 'Areas');
+              final icon = Icon(
+                showing ? Icons.view_list_outlined : Icons.layers_outlined,
+                size: 20,
+              );
+              final action = feed.items.isEmpty
+                  ? null
+                  : () => change(() => showMap = !showMap);
+              if (compact)
+                return IconButton(
+                  tooltip: label,
+                  onPressed: action,
+                  icon: icon,
+                  color: green,
+                );
+              return TextButton.icon(
+                onPressed: action,
+                icon: icon,
+                label: Text(label),
+              );
+            },
+          ),
+        ],
+      );
     },
-    icon: const Icon(Icons.my_location_outlined),
-    label: Text(tr('Me situer', 'Locate me')),
   );
+
   Widget useCurrentLocation() => TextButton.icon(
     onPressed: busy
         ? null
@@ -574,8 +646,10 @@ extension Discovery on AppState {
               selector(2),
               const Divider(color: line),
               selector(0),
-              useCurrentLocation(),
-              locateNational(),
+              Wrap(
+                spacing: 8,
+                children: [useCurrentLocation(), locateNational()],
+              ),
               const Divider(color: line),
               selector(3),
             ],
@@ -583,7 +657,10 @@ extension Discovery on AppState {
         ),
         space,
         txt(
-          'Vérifiez la classe et le lieu du cours. Nous classons les répétiteurs par nombre de matières enseignées à ce niveau, puis par proximité pour les cours immédiats.',
+          tr(
+            'Vérifiez la classe et le lieu. Les répétiteurs qui enseignent le plus de matières demandées passent en premier. Pour un cours immédiat, la distance les départage.',
+            'Check the grade and location. Tutors who cover more requested subjects appear first. For immediate lessons, closer tutors break ties.',
+          ),
           15,
           muted,
         ),
@@ -603,15 +680,23 @@ extension Discovery on AppState {
         budget != 1000000 ||
         language.isNotEmpty ||
         (start == null && radius != 5000);
-    final filterBtn = button(
-      budget != 1000000
-          ? '≤ ${money(budget)}'
-          : filtered
-          ? tr('Filtres •', 'Filters •')
-          : tr('Filtres', 'Filters'),
-      filters,
-      secondary: true,
-      icon: Icons.tune,
+    final filterBtn = TextButton.icon(
+      onPressed: filters,
+      style: TextButton.styleFrom(
+        foregroundColor: green,
+        backgroundColor: filtered ? mint : paper,
+        minimumSize: const Size(48, 46),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      icon: const Icon(Icons.tune_rounded, size: 20),
+      label: Text(
+        budget != 1000000
+            ? '≤ ${money(budget)}'
+            : filtered
+            ? tr('Filtres •', 'Filters •')
+            : tr('Filtres', 'Filters'),
+        style: const TextStyle(fontWeight: FontWeight.w800),
+      ),
     );
     final top = <Widget>[
       if (desktop) ...[
@@ -675,7 +760,7 @@ extension Discovery on AppState {
           ],
         ),
         gap,
-        modes(),
+        modes(stretch: true),
         gap,
         panel(
           Column(
@@ -705,9 +790,13 @@ extension Discovery on AppState {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            bold("${home!['label']} · ${home!['area']}"),
+                            bold(
+                              "$subjectSummary · ${child!['grade']}",
+                              15,
+                              green,
+                            ),
                             txt(
-                              "$subjectSummary · ${child!['grade']} · $duration min",
+                              "${home!['area']} · $duration min${start == null ? ' · ${radius ~/ 1000} km' : ''}",
                               14,
                               muted,
                             ),
@@ -726,36 +815,27 @@ extension Discovery on AppState {
                 ),
               ),
               const Divider(color: line, height: 10),
-              Wrap(
-                spacing: 4,
-                alignment: WrapAlignment.spaceBetween,
-                children: [
-                  filterBtn,
-                  locateNational(),
-                  ListenableBuilder(
-                    listenable: feed,
-                    builder: (_, _) => TextButton.icon(
-                      onPressed: feed.items.isEmpty
-                          ? null
-                          : () => change(() => showMap = !showMap),
-                      icon: Icon(
-                        showMap
-                            ? Icons.view_list_outlined
-                            : Icons.layers_outlined,
-                        size: 20,
-                      ),
-                      label: Text(
-                        showMap && feed.items.isNotEmpty
-                            ? tr('Liste', 'List')
-                            : tr('Zones', 'Areas'),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+              _searchActions(filterBtn),
             ],
           ),
           padding: 8,
+        ),
+      ],
+      if (feed.minRating > 0 ||
+          feed.publicName.isNotEmpty ||
+          language.isNotEmpty) ...[
+        gap,
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            if (feed.minRating > 0)
+              badge('Dès ${feed.minRating}/5', icon: Icons.star_rounded),
+            if (feed.publicName.isNotEmpty)
+              badge('Nom public', icon: Icons.person_search_rounded),
+            if (language.isNotEmpty)
+              badge(language, icon: Icons.translate_rounded),
+          ],
         ),
       ],
       if (!home!['confirmed']) ...[
@@ -767,7 +847,7 @@ extension Discovery on AppState {
         ),
         useCurrentLocation(),
       ],
-      SizedBox(height: desktop ? 24 : 16),
+      SizedBox(height: desktop ? 20 : 10),
     ];
     return ListenableBuilder(
       listenable: feed,
@@ -987,6 +1067,14 @@ extension Discovery on AppState {
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            Align(
+              alignment: Alignment.centerLeft,
+              child: badge(
+                "${child!['grade']} · $duration min",
+                icon: Icons.school_outlined,
+              ),
+            ),
+            space,
             bold('Cours indisponible', 18),
             gap,
             txt(feed.error, 14, muted),
@@ -1004,6 +1092,8 @@ extension Discovery on AppState {
             ],
           ],
         ),
+        color: const Color(0xffeffaf5),
+        edge: const Color(0xffc4e9d8),
       );
     }
     final failed = feed.error.isNotEmpty || feed.offline;
@@ -1013,13 +1103,28 @@ extension Discovery on AppState {
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Icon(
-              failed ? Icons.cloud_off_outlined : Icons.manage_search_rounded,
-              size: 32,
-              color: green,
-            ),
+          Row(
+            children: [
+              CircleAvatar(
+                backgroundColor: failed ? warm : mint,
+                radius: 24,
+                child: Icon(
+                  failed
+                      ? Icons.cloud_off_outlined
+                      : Icons.travel_explore_rounded,
+                  size: 26,
+                  color: green,
+                ),
+              ),
+              space,
+              Expanded(
+                child: bold(
+                  "${home!['area']}${start == null ? ' · ${radius ~/ 1000} km' : ''}",
+                  15,
+                  green,
+                ),
+              ),
+            ],
           ),
           gap,
           bold(
@@ -1041,7 +1146,7 @@ extension Discovery on AppState {
             button(tr('Réessayer', 'Retry'), search),
           ] else ...[
             txt(
-              "Pour $duration min${budget == 1000000 ? '' : ' et un total de ${money(budget)} maximum'}, aucune offre ne correspond à vos critères.",
+              "$subjectSummary · ${child!['grade']} · $duration min${budget == 1000000 ? '' : ' · ${money(budget)} maximum'}",
               15,
               muted,
             ),
@@ -1056,7 +1161,7 @@ extension Discovery on AppState {
             if (duration > 60) ...[
               gap,
               txt(
-                'Vous pouvez essayer une séance plus courte au même plafond. Seule la durée changera.',
+                'Essayez une séance plus courte en gardant le même budget.',
                 14,
                 muted,
               ),
@@ -1092,6 +1197,8 @@ extension Discovery on AppState {
           button('Changer de matière', () => select(1), secondary: true),
         ],
       ),
+      color: failed ? Colors.white : const Color(0xffeffaf5),
+      edge: failed ? line : const Color(0xffc4e9d8),
     );
   }
 
@@ -1124,7 +1231,7 @@ extension Discovery on AppState {
                       ],
                     ),
                     const SizedBox(height: 3),
-                    txt("${r['subject']} · ${r['grade']}", 14, muted),
+                    bold("${r['subject']} · ${r['grade']}", 14, green),
                   ],
                 ),
               ),
@@ -1141,14 +1248,30 @@ extension Discovery on AppState {
                 ),
             ],
           ),
-          space,
-          if (r['score'] != null) bold("Score · ${r['score']} / 100"),
-          if (r.containsKey('rating'))
-            txt(
-              r['rating'] == null
-                  ? 'Aucun avis'
-                  : "Note · ${r['rating'].toStringAsFixed(1)} / 5",
+          const SizedBox(height: 12),
+          if (r['score'] != null || r.containsKey('rating')) ...[
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                if (r['score'] != null)
+                  badge(
+                    "Score · ${r['score']} / 100",
+                    icon: Icons.tune_rounded,
+                  ),
+                if (r.containsKey('rating'))
+                  badge(
+                    r['rating'] == null
+                        ? 'Aucun avis'
+                        : "Note · ${r['rating'].toStringAsFixed(1)} / 5",
+                    icon: Icons.star_rounded,
+                    bg: paper,
+                    fg: ink,
+                  ),
+              ],
             ),
+            gap,
+          ],
           if (requestedSubjects.length > 1) ...[
             badge(
               '${_matched(r).length}/${requestedSubjects.length} matières · ${_matched(r).map((x) => x['subject']).join(' · ')}',
@@ -1172,41 +1295,26 @@ extension Discovery on AppState {
             ),
             gap,
           ],
-          if (first &&
-              ['subjects', 'near'].contains(feed.sort) &&
-              live &&
-              !roomy &&
-              requestedSubjects.length == 1) ...[
-            badge(
-              'Le plus proche',
-              bg: warm,
-              fg: ink,
-              icon: Icons.near_me_rounded,
-            ),
-            gap,
-          ],
           Wrap(
-            spacing: 16,
+            spacing: 8,
             runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    Icons.location_on_outlined,
-                    size: 18,
-                    color: green,
-                  ),
-                  const SizedBox(width: 4),
-                  Flexible(
-                    child: bold(
-                      r['band'] ?? 'Dessert votre quartier',
-                      14,
-                      green,
-                    ),
-                  ),
-                ],
+              badge(
+                r['band'] ?? 'Dessert votre quartier',
+                icon: Icons.location_on_outlined,
               ),
+              if (first &&
+                  ['subjects', 'near'].contains(feed.sort) &&
+                  live &&
+                  !roomy &&
+                  requestedSubjects.length == 1)
+                badge(
+                  'Le plus proche',
+                  bg: warm,
+                  fg: ink,
+                  icon: Icons.near_me_rounded,
+                ),
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -1239,7 +1347,7 @@ extension Discovery on AppState {
                     Semantics(
                       label: "${r['price']['total']} francs CFA",
                       excludeSemantics: true,
-                      child: bold(money(r['price']['total']), 23),
+                      child: bold(money(r['price']['total']), 23, green),
                     ),
                     if (requestedSubjects.length > 1)
                       txt(r['subject'], 14, green),

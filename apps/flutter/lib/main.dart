@@ -2,6 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'features/guide.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'features/account/plan_desk.dart';
+import 'features/account/campaign_desk.dart';
+import 'features/account/neighbourhood.dart';
 import 'features/account/cms_desk.dart';
 import 'features/account/library_desk.dart';
 import 'features/account/recruitment_desk.dart';
@@ -34,6 +38,7 @@ part 'features/account/destinations.dart';
 part 'features/booking/family_budget.dart';
 part 'features/booking/school.dart';
 part 'features/account/welcome.dart';
+part 'features/account/tool_finder.dart';
 part 'features/account/parent_home.dart';
 part 'features/account/learner_details.dart';
 part 'features/account/teacher_home.dart';
@@ -506,38 +511,61 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
                     child: FittedBox(fit: BoxFit.scaleDown, child: brand),
                   ),
                 ),
-              if (desktop) const Spacer(),
               if (desktop)
-                for (final i in staff ? [0] : [5, 0, 1, 2, 4])
-                  InkWell(
-                    onTap: () => run(() => visit(i)),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 24,
-                      ),
-                      decoration: BoxDecoration(
-                        border: Border(
-                          bottom: BorderSide(
-                            color: tab == i ? green : Colors.transparent,
-                            width: 3,
-                          ),
-                        ),
-                      ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
                       child: Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(
-                            icons[i],
-                            size: 20,
-                            color: tab == i ? green : muted,
-                          ),
-                          gap,
-                          bold(labels[i], 15, tab == i ? green : muted),
+                          for (final i in staff ? [0] : [5, 0, 1, 2, 4])
+                            InkWell(
+                              onTap: () => run(() => visit(i)),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 24,
+                                ),
+                                decoration: BoxDecoration(
+                                  border: Border(
+                                    bottom: BorderSide(
+                                      color: tab == i
+                                          ? green
+                                          : Colors.transparent,
+                                      width: 3,
+                                    ),
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      icons[i],
+                                      size: 20,
+                                      color: tab == i ? green : muted,
+                                    ),
+                                    gap,
+                                    bold(
+                                      labels[i],
+                                      15,
+                                      tab == i ? green : muted,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
                         ],
                       ),
                     ),
                   ),
-              if (desktop) const Spacer(),
+                ),
+              if (!staff)
+                IconButton(
+                  tooltip: tr('Chercher un outil', 'Find a tool'),
+                  onPressed: busy ? null : findTool,
+                  icon: const Icon(Icons.manage_search_rounded, color: green),
+                ),
               IconButton(
                 tooltip: tr('Guide animé', 'Guided tour'),
                 icon: const Icon(
@@ -630,91 +658,120 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
     if (!ready)
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     if (me == null) return welcome();
-    return Scaffold(
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, c) {
-            final desktop =
-                c.maxWidth >=
-                    1220 *
-                        MediaQuery.textScalerOf(
-                          context,
-                        ).scale(16).clamp(16, 21) /
-                        16 &&
-                MediaQuery.textScalerOf(context).scale(16) < 21;
-            final rail = !desktop && c.maxWidth >= 600 && c.maxHeight >= 480;
-            final order = staff ? [0, 1] : [5, 0, 1, 2, 4, 3];
-            final content = tab == (staff ? 1 : 3)
-                ? account()
-                : role == 'admin'
-                ? OperationsPanel(
-                    initialSection: adminSection,
-                    api: api,
-                    onExpired: () => run(() async {
-                      throw SessionExpired();
-                    }),
-                  )
-                : staff
-                ? operations()
-                : tab == 5
-                ? (parent ? parentHome() : teacherHome())
-                : tab == 0
-                ? (parent ? explorer(desktop) : availability())
-                : tab == 4
-                ? dashboard()
-                : lessons(tab == 2);
-            return Column(
-              children: [
-                SizedBox(height: desktop ? 78 : 68, child: header(desktop)),
-                const Divider(height: 1, color: line),
-                if (busy) const LinearProgressIndicator(minHeight: 2),
-                Expanded(
-                  child: Row(
-                    children: [
-                      if (rail)
-                        NavigationRail(
-                          selectedIndex: order.indexOf(tab),
-                          onDestinationSelected: (i) =>
-                              run(() => visit(order[i])),
-                          destinations: [
-                            for (final i in order)
-                              NavigationRailDestination(
-                                icon: Icon(icons[i]),
-                                label: Text(labels[i]),
+    return CallbackShortcuts(
+      bindings: {
+        if (!staff) ...{
+          const SingleActivator(LogicalKeyboardKey.keyK, control: true):
+              findTool,
+          const SingleActivator(LogicalKeyboardKey.keyK, meta: true): findTool,
+        },
+      },
+      child: Focus(
+        autofocus: true,
+        canRequestFocus: true,
+        skipTraversal: true,
+        child: Scaffold(
+          body: SafeArea(
+            child: LayoutBuilder(
+              builder: (context, c) {
+                final desktop =
+                    c.maxWidth >=
+                        1220 *
+                            MediaQuery.textScalerOf(
+                              context,
+                            ).scale(16).clamp(16, 21) /
+                            16 &&
+                    MediaQuery.textScalerOf(context).scale(16) < 21;
+                final rail =
+                    !desktop && c.maxWidth >= 600 && c.maxHeight >= 520;
+                final labelsFit =
+                    c.maxWidth >= 980 &&
+                    MediaQuery.textScalerOf(context).scale(16) <= 18;
+                final order = staff ? [0, 1] : [5, 0, 1, 2, 4, 3];
+                final content = tab == (staff ? 1 : 3)
+                    ? account()
+                    : role == 'admin'
+                    ? OperationsPanel(
+                        initialSection: adminSection,
+                        api: api,
+                        onExpired: () => run(() async {
+                          throw SessionExpired();
+                        }),
+                      )
+                    : staff
+                    ? operations()
+                    : tab == 5
+                    ? (parent ? parentHome() : teacherHome())
+                    : tab == 0
+                    ? (parent ? explorer(desktop) : availability())
+                    : tab == 4
+                    ? dashboard()
+                    : lessons(tab == 2);
+                return Column(
+                  children: [
+                    SizedBox(height: desktop ? 78 : 68, child: header(desktop)),
+                    const Divider(height: 1, color: line),
+                    if (busy) const LinearProgressIndicator(minHeight: 2),
+                    Expanded(
+                      child: Row(
+                        children: [
+                          if (rail)
+                            NavigationRail(
+                              extended: labelsFit,
+                              minExtendedWidth: 200,
+                              indicatorColor: mint,
+                              backgroundColor: Colors.white,
+                              selectedIndex: order.indexOf(tab),
+                              onDestinationSelected: (i) =>
+                                  run(() => visit(order[i])),
+                              destinations: [
+                                for (final i in order)
+                                  NavigationRailDestination(
+                                    icon: Tooltip(
+                                      message: labels[i],
+                                      child: Icon(icons[i]),
+                                    ),
+                                    label: Text(labels[i]),
+                                  ),
+                              ],
+                            ),
+                          Expanded(
+                            child: Center(
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 1360,
+                                ),
+                                child: content,
                               ),
-                          ],
-                        ),
-                      Expanded(
-                        child: Center(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 1360),
-                            child: content,
+                            ),
                           ),
-                        ),
+                        ],
                       ),
-                    ],
-                  ),
-                ),
-                if (!desktop && !rail)
-                  NavigationBar(
-                    labelBehavior: !staff && c.maxWidth < 620
-                        ? NavigationDestinationLabelBehavior.onlyShowSelected
-                        : NavigationDestinationLabelBehavior.alwaysShow,
-                    selectedIndex: order.indexOf(tab),
-                    onDestinationSelected: (i) => run(() => visit(order[i])),
-                    indicatorColor: mint,
-                    backgroundColor: Colors.white,
-                    destinations: [
-                      for (final i in order)
-                        NavigationDestination(
-                          icon: Icon(icons[i]),
-                          label: labels[i],
-                        ),
-                    ],
-                  ),
-              ],
-            );
-          },
+                    ),
+                    if (!desktop && !rail)
+                      NavigationBar(
+                        labelBehavior: !staff && c.maxWidth < 620
+                            ? NavigationDestinationLabelBehavior
+                                  .onlyShowSelected
+                            : NavigationDestinationLabelBehavior.alwaysShow,
+                        selectedIndex: order.indexOf(tab),
+                        onDestinationSelected: (i) =>
+                            run(() => visit(order[i])),
+                        indicatorColor: mint,
+                        backgroundColor: Colors.white,
+                        destinations: [
+                          for (final i in order)
+                            NavigationDestination(
+                              icon: Icon(icons[i]),
+                              label: labels[i],
+                            ),
+                        ],
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
         ),
       ),
     );

@@ -8,6 +8,8 @@ from rest_framework.response import Response
 from .lessons import *
 from . import (
     school,
+    campaigns,
+    plans,
     library,
     learner_details,
     search_history,
@@ -45,6 +47,8 @@ from . import (
 routes = {
     "public/cms": "GET",
     **school.ROUTES,
+    **campaigns.ROUTES,
+    **plans.ROUTES,
     **library.ROUTES,
     **learner_details.ROUTES,
     **search_history.ROUTES,
@@ -179,6 +183,8 @@ def dispatch(r, p, id, s, d):
 
     for module in (
         school,
+        campaigns,
+        plans,
         library,
         learner_details,
         search_history,
@@ -287,6 +293,8 @@ def dispatch(r, p, id, s, d):
         require(d["purpose"] in ["gps", "marketing"] and type(d["granted"]) is bool)
         a = one(Account.objects.select_for_update(), pk=a.pk, active=True)
         Consent.objects.create(owner=a, purpose=d["purpose"], granted=d["granted"])
+        if not d["granted"] and d["purpose"] == "marketing":
+            campaigns.CampaignPreference.objects.filter(owner=a).delete()
         if not d["granted"] and d["purpose"] == "gps":
             Presence.objects.filter(tutor=a).delete()
         return {}
