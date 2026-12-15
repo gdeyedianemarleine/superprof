@@ -468,6 +468,8 @@ class _TeacherDeskState extends State<_TeacherDesk> {
           () => select(3),
         ),
       button('Consulter mes reversements', () => app.run(app.showRevenue)),
+      button('Demander un retrait', app.withdrawals, secondary: true),
+      button('Historique des reversements', app.payoutHistory, secondary: true),
       button('Bilan et paiements', () => go(4), secondary: true),
       for (final b in selected.where(
         (b) => app.possible(b).contains('received'),
@@ -872,6 +874,14 @@ class _GrossEstimateState extends State<_GrossEstimate> {
                 ),
                 color: mint,
                 edge: mint,
+              ),
+            if (valid)
+              TravelEstimate(
+                course: course,
+                travel: travel,
+                teacher: true,
+                count: count,
+                rateBps: offer['commissionBps'],
               ),
             gap,
             txt(

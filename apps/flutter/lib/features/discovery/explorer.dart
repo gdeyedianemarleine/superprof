@@ -876,6 +876,12 @@ extension Discovery on AppState {
                           : '${list.length} répétiteur${list.length == 1 ? '' : 's'}',
                       20,
                     ),
+                    if (list.isNotEmpty && !feed.loading)
+                      TextButton.icon(
+                        onPressed: () => openTutorProfiles(reviewsOnly: true),
+                        icon: const Icon(Icons.reviews_outlined),
+                        label: Text(tr('Avis vérifiés', 'Verified reviews')),
+                      ),
                     if (list.length > 1 && !feed.loading)
                       TextButton.icon(
                         onPressed: compareTutors,
@@ -1372,6 +1378,57 @@ extension Discovery on AppState {
     );
   }
 
+  Future<void> openTutorProfiles({bool reviewsOnly = false}) async {
+    if (!parent) return;
+    final owner = generation;
+    if (tab != 0) await visit(0);
+    if (!mounted || owner != generation || !parent || tab != 0) return;
+    if (child == null ||
+        home == null ||
+        requestedSubjects.isEmpty ||
+        (child?['grade'] as String? ?? '').trim().isEmpty) {
+      say('Choisissez un élève, sa classe, les matières et le lieu du cours.');
+      return;
+    }
+    final session = feed.epoch;
+    final learner = child!['id'];
+    final place = home!['id'];
+    final id = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (_) => Scaffold(
+          appBar: AppBar(
+            title: Text(reviewsOnly ? 'Avis vérifiés' : 'Profils compatibles'),
+          ),
+          body: SafeArea(
+            child: TutorProfiles(
+              feed: feed,
+              subjects: List.of(requestedSubjects),
+              grade: child!['grade'],
+              area: home!['area'],
+              duration: duration,
+              reviewsOnly: reviewsOnly,
+            ),
+          ),
+        ),
+      ),
+    );
+    if (!mounted ||
+        owner != generation ||
+        !parent ||
+        tab != 0 ||
+        id == null ||
+        feed.epoch != session ||
+        child?['id'] != learner ||
+        home?['id'] != place)
+      return;
+    final selected = _currentOffer(id);
+    if (selected == null) {
+      say('Cette offre a expiré. Actualisez la recherche.');
+      return;
+    }
+    await detail(selected);
+  }
+
   List<Data> _matched(Data row) =>
       (row['matches'] as List?)?.whereType<Data>().toList() ?? [row];
 
@@ -1410,8 +1467,18 @@ extension Discovery on AppState {
               space,
               if (current != null) ...[
                 bold("${current['count']} avis"),
-                for (final a in current['reviews'])
+                for (final a in current['reviews']) ...[
                   txt("${a['rating']}/5 · ${a['review']}"),
+                  if (a['reply'] != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 4, 0, 8),
+                      child: txt(
+                        "Réponse du répétiteur · ${a['reply']}",
+                        14,
+                        green,
+                      ),
+                    ),
+                ],
                 space,
               ],
               if (current == null) ...[
@@ -1572,6 +1639,14 @@ extension Discovery on AppState {
         txt("Déplacement · ${money(p['travel'])}"),
         const Divider(),
         bold("Total · ${money(p['total'])} CFA", 21, green),
+        if (p['course'] is int &&
+            p['travel'] is int &&
+            p['course'] + p['travel'] == p['total'])
+          TravelEstimate(
+            course: p['course'],
+            travel: p['travel'],
+            teacher: false,
+          ),
       ],
     ),
     color: paper,
@@ -1885,6 +1960,8 @@ class _PublicTutorState extends State<_PublicTutor> {
               semanticsLabel: 'Chargement du profil',
             )
           else ...[
+            TutorActivity(rates: p['activityRates'] as Data?),
+            gap,
             _catalogue(p, selected: item['id']),
           ],
         ],
@@ -1920,4 +1997,374 @@ class _ZoneFocusState extends State<_ZoneFocus> {
     widget.zones.where((z) => z['id'] == zoneId).firstOrNull,
     (id) => setState(() => zoneId = id),
   );
+}
+
+class TutorActivity extends StatelessWidget {
+  const TutorActivity({super.key, this.rates});
+  final Data? rates;
+
+  String metric(String field) {
+    final value = rates?[field];
+    if (value is! int || value < 0 || value > 100)
+      return 'Données insuffisantes';
+    return '$value %';
+  }
+
+  @override
+  Widget build(BuildContext context) => panel(
+    Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        bold('Activité sur 90 jours', 16),
+        gap,
+        txt('Ponctualité · ${metric("punctuality")}', 14),
+        txt('Taux de réponse · ${metric("response")}', 14),
+        gap,
+        txt(
+          'Chaque taux nécessite au moins 5 observations et 3 familles distinctes.',
+          13,
+          muted,
+        ),
+        ExpansionTile(
+          tilePadding: EdgeInsets.zero,
+          title: const Text('Comment lire ces taux ?'),
+          children: [
+            txt(
+              'La ponctualité compare l’arrivée signalée par le répétiteur à l’heure prévue des séances terminées avec démarrage par code. La position réelle n’est pas contrôlée.',
+              14,
+            ),
+            gap,
+            txt(
+              'Les réponses incluent les acceptations, refus et contre-propositions. Une demande sans réponse est comptée après son échéance, sauf annulation du parent.',
+              14,
+            ),
+          ],
+        ),
+      ],
+    ),
+    padding: 12,
+    color: paper,
+  );
+}
+
+int? _declaredYears(Data row) {
+  final fields = row['qualifications'];
+  final value = fields is Data ? fields['years'] : null;
+  return value is int && value >= 0 && value <= 80 ? value : null;
+}
+
+bool _degreeListed(Data row) =>
+    row['qualifications'] is Data &&
+    row['qualifications']['degreeListed'] == true;
+
+/// Toutes les données proviennent de la même recherche active.
+class TutorProfiles extends StatefulWidget {
+  const TutorProfiles({
+    super.key,
+    required this.feed,
+    required this.subjects,
+    required this.grade,
+    required this.area,
+    required this.duration,
+    this.reviewsOnly = false,
+  });
+  final Feed feed;
+  final List<String> subjects;
+  final String grade, area;
+  final int duration;
+  final bool reviewsOnly;
+  @override
+  State<TutorProfiles> createState() => _TutorProfilesState();
+}
+
+class _TutorProfilesState extends State<TutorProfiles> {
+  late final int epoch;
+  late String subject;
+  late bool rated;
+  final chosen = <String>{};
+  bool comparing = false;
+  bool degree = false;
+  int minimumYears = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    epoch = widget.feed.epoch;
+    subject = widget.subjects.first;
+    rated = widget.reviewsOnly;
+    widget.feed.addListener(refresh);
+  }
+
+  @override
+  void dispose() {
+    widget.feed.removeListener(refresh);
+    super.dispose();
+  }
+
+  List<Data> offers() {
+    if (widget.feed.epoch != epoch || widget.feed.error.isNotEmpty) return [];
+    final result = <Data>[];
+    final seen = <String>{};
+    for (final item in widget.feed.items.whereType<Data>()) {
+      if ((degree && !_degreeListed(item)) ||
+          (minimumYears > 0 && (_declaredYears(item) ?? -1) < minimumYears) ||
+          item['area'] != widget.area ||
+          item['grade'] != widget.grade ||
+          item['tutor'] is! String ||
+          (rated && (item['reviews'] as List? ?? const []).isEmpty))
+        continue;
+      final matches = (item['matches'] as List? ?? [item]).whereType<Data>();
+      final compatible = matches
+          .where(
+            (m) =>
+                m['subject'] == subject &&
+                m['price']?['duration'] == widget.duration &&
+                m['id'] is String,
+          )
+          .firstOrNull;
+      if (compatible != null && seen.add(item['tutor']))
+        result.add({...item, ...compatible});
+    }
+    return result;
+  }
+
+  void refresh() {
+    if (!mounted) return;
+    setState(() {
+      chosen.retainAll(offers().map((r) => r['id']).toSet());
+      if (chosen.length < 2) comparing = false;
+    });
+  }
+
+  void resetFilter() {
+    chosen.clear();
+    comparing = false;
+  }
+
+  Widget profile(Data row) {
+    final reviews = (row['reviews'] as List? ?? const [])
+        .whereType<Data>()
+        .toList();
+    final total = row['count'] ?? reviews.length;
+    final price = row['price'];
+    final checked = chosen.contains(row['id']);
+    return panel(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            runSpacing: 4,
+            spacing: 8,
+            children: [
+              bold(row['name'], 18),
+              bold(money(price['total']), 17, green),
+            ],
+          ),
+          gap,
+          txt(
+            "${row['subject']} · ${row['grade']} · ${row['band'] ?? 'Secteur desservi'}",
+            14,
+            muted,
+          ),
+          txt("Déplacement inclus · ${money(price['travel'])}", 14, muted),
+          if (row['start'] != null)
+            txt("Créneau proposé · ${dateStr(row['start'])} GMT", 14, muted),
+          gap,
+          if (_degreeListed(row))
+            txt('Diplôme renseigné sur la fiche', 14, green),
+          if (_declaredYears(row) case final int years)
+            txt('Expérience déclarée · $years ${years > 1 ? "ans" : "an"}', 14),
+          if (reviews.isNotEmpty) ...[
+            bold('$total avis vérifiés', 15, green),
+            if (total > reviews.length)
+              txt(
+                'Les ${reviews.length} plus récents sont affichés.',
+                13,
+                muted,
+              ),
+            for (final a in reviews.take(1)) ...[
+              txt("${a['rating']}/5 · ${a['review']}"),
+              if (a['reply'] != null) txt("Réponse · ${a['reply']}", 14, green),
+            ],
+            if (reviews.length > 1)
+              ExpansionTile(
+                key: ValueKey(row['id']),
+                tilePadding: EdgeInsets.zero,
+                title: const Text('Autres avis'),
+                children: [
+                  for (final a in reviews.skip(1))
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: txt("${a['rating']}/5 · ${a['review']}"),
+                      subtitle: a['reply'] == null
+                          ? null
+                          : txt("Réponse · ${a['reply']}", 14, green),
+                    ),
+                ],
+              ),
+          ] else
+            txt('Aucun avis publié', 14, muted),
+          if (!comparing)
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              value: checked,
+              onChanged: !checked && chosen.length == 3
+                  ? null
+                  : (_) => setState(() {
+                      if (checked) {
+                        chosen.remove(row['id']);
+                      } else {
+                        chosen.add(row['id']);
+                      }
+                    }),
+              title: const Text('Retenir pour comparer'),
+            ),
+          gap,
+          button(
+            'Profil et créneaux',
+            () => Navigator.pop(context, row['id']),
+            secondary: true,
+          ),
+        ],
+      ),
+      padding: 14,
+      color: checked ? mint : Colors.white,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final all = offers();
+    final items = comparing
+        ? all.where((r) => chosen.contains(r['id'])).toList()
+        : all;
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1100),
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            bold(
+              "${widget.grade} · ${widget.area} · ${widget.duration} min",
+              18,
+            ),
+            gap,
+            txt(
+              'Comparez jusqu’à trois offres de même matière pour cet élève. Chaque avis concerne une séance terminée.',
+              14,
+              muted,
+            ),
+            gap,
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (final name in widget.subjects)
+                  ChoiceChip(
+                    label: Text(name),
+                    selected: subject == name,
+                    onSelected: (_) => setState(() {
+                      subject = name;
+                      resetFilter();
+                    }),
+                  ),
+                FilterChip(
+                  label: const Text('Diplôme renseigné'),
+                  selected: degree,
+                  onSelected: (value) => setState(() {
+                    degree = value;
+                    resetFilter();
+                  }),
+                ),
+                for (final years in [1, 3, 5])
+                  FilterChip(
+                    label: Text(
+                      'Expérience ≥ $years ${years == 1 ? "an" : "ans"}',
+                    ),
+                    selected: minimumYears == years,
+                    onSelected: (value) => setState(() {
+                      minimumYears = value ? years : 0;
+                      resetFilter();
+                    }),
+                  ),
+                FilterChip(
+                  label: const Text('Avec avis'),
+                  selected: rated,
+                  onSelected: (v) => setState(() {
+                    rated = v;
+                    resetFilter();
+                  }),
+                ),
+              ],
+            ),
+            gap,
+            if (degree || minimumYears > 0) ...[
+              txt(
+                'Filtres appliqués aux profils affichés selon les déclarations publiées par les répétiteurs. Les profils sans cette information sont écartés.',
+                13,
+                muted,
+              ),
+              gap,
+            ],
+            if (widget.feed.loading)
+              const LinearProgressIndicator()
+            else if (widget.feed.epoch != epoch || widget.feed.error.isNotEmpty)
+              txt(
+                'Cette recherche a changé ou est indisponible. Revenez aux résultats.',
+              )
+            else if (items.isEmpty)
+              txt(
+                degree || minimumYears > 0
+                    ? 'Aucun profil ne correspond à ces filtres. Retirez un critère pour élargir la sélection.'
+                    : rated
+                    ? 'Aucun avis publié pour cette sélection. Désactivez « Avec avis » pour voir toutes les offres.'
+                    : 'Aucune offre compatible dans cette recherche.',
+              )
+            else ...[
+              if (widget.feed.offline)
+                txt(
+                  'Actualisation différée. Vérifiez le créneau avant toute demande.',
+                  14,
+                  muted,
+                ),
+              if (all.length > 1)
+                button(
+                  comparing
+                      ? 'Modifier la sélection'
+                      : 'Comparer · ${chosen.length}/3',
+                  chosen.length < 2
+                      ? null
+                      : () => setState(() => comparing = !comparing),
+                ),
+              space,
+              LayoutBuilder(
+                builder: (context, box) {
+                  final columns = box.maxWidth >= 920
+                      ? 3
+                      : box.maxWidth >= 610
+                      ? 2
+                      : 1;
+                  final width = (box.maxWidth - 12 * (columns - 1)) / columns;
+                  return Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    children: [
+                      for (final row in items)
+                        SizedBox(
+                          key: ValueKey(row['id']),
+                          width: width,
+                          child: profile(row),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 }

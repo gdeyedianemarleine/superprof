@@ -1,4 +1,6 @@
 """Vérification sans fournisseur du lancement sur le domaine de production."""
+import json
+from pathlib import Path
 import os
 import runpy
 import secrets
@@ -33,3 +35,9 @@ for endpoint in ("auth/challenges", "auth/verify", "me"):
     assert resolve("/api/v1/" + endpoint)
 assert client.post("/api/v1/auth/demo").status_code == 404
 assert client.get("/api/health", HTTP_HOST="other.vercel.app").status_code == 400
+
+# Le contrat livré doit rester synchronisé avec les routes du serveur.
+from core.urls import schema
+
+published = json.loads((Path(__file__).resolve().parents[1] / "docs/openapi.json").read_bytes())
+assert json.loads(schema(None).content) == published, "Régénérer docs/openapi.json"

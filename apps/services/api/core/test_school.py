@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from django.test import TransactionTestCase
 from django.utils import timezone
 from . import test_supervision as base
@@ -45,6 +47,49 @@ class SchoolTests(TransactionTestCase):
         self.assertNotIn("Exercice du jour", SchoolRecord.objects.first().payload)
         self.request(self.p, route, self.note("d", 0))
         self.assertTrue(self.request(self.p, route)["stats"][0]["decline"])
+
+    def test_P187_attendance_counts_each_booking_once_and_keeps_reasons_private(self):
+        route = "school/learners/" + self.child["id"]
+        self.reserve(planned=True)
+        self.act(self.t, "accept", arrivalConfirmed=True)
+        self.assertEqual(self.request(self.p, route)["attendance"]["rows"], [])
+        Booking.objects.update(start=timezone.now() - timedelta(minutes=16))
+        self.act(self.t, "absence", reason="Motif privé")
+        for _ in range(2):
+            self.act(self.p, "dispute", reason="Litige privé")
+        self.act(self.p, "cancel", reason="Annulation privée")
+        start = timezone.now()
+        Booking.objects.update(start=start)
+        report = self.request(self.p, route + "?period=week")["attendance"]
+        rows = report.pop("rows")
+        self.assertEqual(
+            report,
+            dict(completed=0, cancelled=1, other=0, disputes=1, absences=1),
+        )
+        self.assertEqual(
+            rows,
+            [
+                dict(
+                    lesson=str(Booking.objects.get().pk),
+                    subject=self.filters["subject"],
+                    start=start.isoformat(),
+                    state="Annulée",
+                    dispute=True,
+                    absence=True,
+                )
+            ],
+        )
+        year = start.year - 1
+        self.assertEqual(
+            self.request(self.p, route + f"?year={year}")["attendance"]["rows"], []
+        )
+        Booking.objects.update(start=start.replace(year=year, month=1, day=1))
+        self.assertEqual(
+            self.request(self.p, route + "?period=month")["attendance"]["rows"], []
+        )
+        self.assertEqual(
+            self.request(self.p, route + f"?year={year}")["attendance"]["absences"], 1
+        )
 
     def test_P191_private_report(self):
         from io import BytesIO
@@ -109,10 +154,16 @@ class SchoolTests(TransactionTestCase):
         self.assertEqual({g["source"] for g in page["grades"]}, {"parent", "teacher"})
         self.assertEqual(len(page["reports"][0]["additions"]), 1)
         self.assertEqual(Booking.objects.get().report, b.report)
-        self.assertEqual(len(self.request(self.t, tutor)["grades"]), 1)
+        self.assertEqual(page["attendance"]["completed"], 1)
+        self.assertEqual(page["attendance"]["absences"], 0)
+        teacher = self.request(self.t, tutor)
+        self.assertEqual(len(teacher["grades"]), 1)
+        self.assertNotIn("attendance", teacher)
         Block.objects.create(owner=b.tutor, target=b.quote.parent)
         self.request(self.t, tutor, status=403)
-        self.assertEqual(self.request(self.p, family)["reports"], [])
+        page = self.request(self.p, family)
+        self.assertEqual(page["reports"], [])
+        self.assertEqual(page["attendance"]["rows"], [])
 
     def test_csv_private_separate_atomic_and_deduplicated(self):
         route = "school/learners/" + self.child["id"]

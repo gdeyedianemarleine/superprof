@@ -6,6 +6,7 @@ import 'package:minprof/network.dart';
 class _Api extends Api {
   final routes = <String>[];
   bool denied = false;
+  Data? activity;
   @override
   Future<dynamic> call(String route, [Data? body, String? method]) async {
     routes.add(route);
@@ -18,15 +19,25 @@ class _Api extends Api {
     if (route.startsWith('admin/reservations'))
       return {
         ...common,
-        'stats': <String, dynamic>{'total': 1},
+        'stats': <String, dynamic>{
+          'total': 1,
+          'weekly': 1,
+          'weeklyConfirmed': 0,
+          'weeklyFinished': 0,
+          'weeklyCancelled': 0,
+          'extensionLessons': 1,
+          'extensionPending': 0,
+          'extensionAccepted': 1,
+          'extensionMinutes': 15,
+        },
         'page': 1,
         'pages': 1,
-        'states': ['En attente'],
+        'states': ['En cours'],
         'subjects': ['Français'],
         'items': [
           <String, dynamic>{
             'subject': 'Français',
-            'state': 'En attente',
+            'state': 'En cours',
             'grade': 'CM2',
             'duration': 90,
             'start': '2026-02-15T12:00:00Z',
@@ -58,6 +69,7 @@ class _Api extends Api {
       'subjects': [],
       'tutors': [],
       'threshold': 5,
+      'parentActivity': activity,
     };
   }
 }
@@ -102,6 +114,10 @@ void main() {
       await t.tap(find.byType(CheckedPopupMenuItem<String>).last);
       await t.pumpAndSettle();
       expect(api.routes.last, 'admin/reservations?page=1');
+      await scroll(find.text('Réservations hebdomadaires'), 180);
+      expect(find.textContaining('anciennes demandes'), findsOneWidget);
+      await scroll(find.text('Minutes offertes'), 180);
+      expect(find.text('15'), findsOneWidget);
       final entry = find.textContaining('Français · CM2');
       await scroll(entry, 200);
       await t.tap(entry);
@@ -109,6 +125,56 @@ void main() {
       await scroll(find.textContaining('Demande reçue'), 140);
       expect(t.takeException(), isNull);
     });
+  }
+  for (final hasParents in [true, false]) {
+    testWidgets(
+      'Parents · données protégées et absence explicite · $hasParents',
+      (t) async {
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = const Size(360, 840);
+        addTearDown(t.view.resetDevicePixelRatio);
+        addTearDown(t.view.resetPhysicalSize);
+        final api = _Api()
+          ..activity = <String, dynamic>{
+            'threshold': 5,
+            'hasParents': hasParents,
+            'recency': null,
+            'frequency': <String, dynamic>{
+              'empty': 0,
+              'once': 0,
+              'returning': 0,
+              'regular': 7,
+            },
+          };
+        await t.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: OperationsPanel(api: api, initialSection: 'insights'),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+        Future<void> scroll(String text) async {
+          await t.scrollUntilVisible(
+            find.text(text),
+            190,
+            scrollable: find.byType(Scrollable).first,
+          );
+          await t.pumpAndSettle();
+          expect(find.text(text), findsOneWidget);
+        }
+
+        await scroll('Activité des familles');
+        if (hasParents) {
+          await scroll('Répartition masquée pour protéger les familles.');
+          await scroll('5 cours ou plus');
+        } else {
+          await scroll('Aucun compte parent actif à ce jour.');
+          expect(find.text('Nombre de cours terminés'), findsNothing);
+        }
+        expect(t.takeException(), isNull);
+      },
+    );
   }
   testWidgets('Refus explicite des indicateurs confidentiels', (t) async {
     final api = _Api()..denied = true;

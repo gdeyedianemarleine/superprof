@@ -2,7 +2,7 @@ from . import coverage
 from .monitoring import heartbeat
 from .ticket_assignment import assign_tickets
 from . import privacy, verification
-from . import message_cases
+from . import message_cases, review_replies
 from .moderation import assign_pending
 from .pedagogy import LABEL as FOLLOWUP_LABEL
 from celery import Celery
@@ -70,6 +70,7 @@ def cleanup():
 
     assign_pending()
     message_cases.assign_pending()
+    review_replies.assign_pending()
     assign_tickets()
     privacy.assign_pending()
     verification.reassign_pending()
@@ -137,4 +138,20 @@ def notify_subscriptions():
 app.conf.beat_schedule["subscription-alerts"] = {
     "task": "core.tasks.notify_subscriptions",
     "schedule": 900.0,
+}
+
+
+@app.task
+def retry_inbox():
+    from .common import dispatch_inbox
+    from .models import InboxDelivery
+
+    due = InboxDelivery.objects.filter(due__lte=now()).order_by("due", "event_id")
+    for event_id in list(due.values_list("event_id", flat=True)[:100]):
+        dispatch_inbox(event_id)
+
+
+app.conf.beat_schedule["inbox-retry"] = {
+    "task": "core.tasks.retry_inbox",
+    "schedule": 30.0,
 }

@@ -4,6 +4,7 @@ import re
 from unicodedata import normalize
 from .common import audit, clean, limit, one, open_box, require, seal
 from .models import TeachingResource
+from .public_text import has_contact
 
 ROOT = "me/library"
 ROUTES = {ROOT: "GET POST", ROOT + "/<uuid:id>": "GET PUT"}
@@ -111,9 +112,20 @@ def handle(r, p, id, s, d):
             return dict(
                 items=[summary(item) for item in items[:PAGE]], more=len(items) > PAGE
             )
-        require(set(q) <= {"answers"} and q.get("answers", "1") == "1")
+        require(not q or q.dict() in ({"answers": "1"}, {"offline": "1"}))
         item = one(owned, pk=id)
         result = summary(item) | open_box(item.statement)
+        if "offline" in q:
+            limit(f"offline-resource:{s.owner_id}", 30, 60)
+            require(item.kind != "Corrigé", "Le corrigé reste privé.", 403)
+            fields = [result[k] for k in ("title", "grade", "subject", "body")]
+            for question in result["questions"]:
+                fields.extend([question["prompt"], *question["choices"]])
+            require(
+                not any(has_contact(field) for field in fields),
+                "Retirez les coordonnées et les liens avant tout export.",
+            )
+            audit(s.owner, "Préparation d’un support hors connexion", item)
         if "answers" in q:
             result.update(open_box(item.solution))
         return result

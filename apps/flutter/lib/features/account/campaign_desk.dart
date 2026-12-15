@@ -40,6 +40,65 @@ class _Desk extends State<CampaignDesk> {
     load();
   }
 
+  Future<void> assisted() async {
+    if (busy || prefs?['granted'] != true) return;
+    final session = widget.api.sessionId;
+    final version = prefs!['version'];
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Désabonnement avec vérification'),
+        scrollable: true,
+        content: const Text(
+          'Les annonces et la lettre d’information seront interrompues immédiatement. L’administration recevra une demande de vérification sans vos coordonnées. Vous pourrez modifier vos préférences à tout moment.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Me désabonner et demander le contrôle'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || ok != true || busy) return;
+    setState(() => busy = true);
+    try {
+      if (session != widget.api.sessionId) throw SessionExpired();
+      await widget.api.call('me/marketing-optout-request', {
+        'version': version,
+      });
+      if (!mounted) return;
+      if (session != widget.api.sessionId) throw SessionExpired();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Désabonnement effectué. Demande transmise.'),
+        ),
+      );
+      page = 1;
+    } on SessionExpired {
+      if (mounted) Navigator.pop(context, true);
+      return;
+    } catch (e) {
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              e is String
+                  ? e
+                  : 'Demande non confirmée. Vérifiez vos préférences.',
+            ),
+          ),
+        );
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+    if (mounted) await load();
+  }
+
   Future<void> load({Data? update, String? cancel}) async {
     if (busy) return;
     setState(() {
@@ -260,6 +319,13 @@ class _Desk extends State<CampaignDesk> {
                     );
                   },
                   child: const Text('Me désabonner de tout'),
+                ),
+              if (prefs!['granted'] == true)
+                TextButton(
+                  onPressed: assisted,
+                  child: const Text(
+                    'Me désabonner avec vérification administrative',
+                  ),
                 ),
             ],
             space,

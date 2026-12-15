@@ -137,6 +137,8 @@ extension _Insights on _OperationsPanelState {
         ),
       ],
       space,
+      if (data['parentActivity'] is Data)
+        ..._familyActivity(data['parentActivity']),
       ..._top('Répétiteurs par cours terminés', data['tutors'], tutors: true),
       txt(
         "Les recherches ne sont comptées qu’à partir de ${data['threshold']} familles distinctes par jour, commune et matière.",
@@ -146,6 +148,71 @@ extension _Insights on _OperationsPanelState {
       gap,
       ..._top('Matières demandées', data['subjects']),
       ..._top('Communes les plus recherchées', data['areas']),
+    ];
+  }
+
+  List<Widget> _familyActivity(Data activity) {
+    Widget group(String title, String key, Map<String, String> labels) {
+      final values = activity[key] as Data?;
+      return panel(
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            bold(title, 17),
+            gap,
+            if (values == null)
+              txt('Répartition masquée pour protéger les familles.', 14, muted)
+            else
+              for (final item in labels.entries)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    children: [
+                      Expanded(child: txt(item.value, 14)),
+                      gap,
+                      bold('${values[item.key]}', 16, green),
+                    ],
+                  ),
+                ),
+          ],
+        ),
+        padding: 14,
+      );
+    }
+
+    return [
+      bold('Activité des familles', 20),
+      gap,
+      txt(
+        'Comptes parents actifs à ce jour. Tous les enfants d’un compte sont regroupés. Le filtre de dates et les exports ne concernent pas ce bilan.',
+        14,
+        muted,
+      ),
+      gap,
+      if (activity['hasParents'] != true)
+        txt('Aucun compte parent actif à ce jour.', 14, muted)
+      else ...[
+        txt(
+          'Chaque répartition est masquée si un groupe non vide compte moins de ${activity["threshold"]} familles.',
+          14,
+          muted,
+        ),
+        gap,
+        group('Dernier cours terminé', 'recency', const {
+          'empty': 'Aucun cours terminé',
+          'recent': '30 jours ou moins',
+          'occasional': 'Plus de 30 à 90 jours',
+          'inactive': 'Plus de 90 jours',
+        }),
+        gap,
+        group('Nombre de cours terminés', 'frequency', const {
+          'empty': 'Aucun cours terminé',
+          'once': '1 cours',
+          'returning': '2 à 4 cours',
+          'regular': '5 cours ou plus',
+        }),
+      ],
+      space,
     ];
   }
 

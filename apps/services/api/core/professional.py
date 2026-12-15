@@ -90,6 +90,10 @@ def handle(r, p, id, s, d):
         profile.published = d["published"]
         profile.version += 1
         profile.save()
+        if not profile.published:
+            from .tutor_links import revoke
+
+            revoke(owner)
         audit(
             owner,
             (

@@ -71,6 +71,15 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('8 256 F'), findsOneWidget);
       expect(find.text('Revenu net estimé'), findsNothing);
+      await tap('Estimer le net après trajet');
+      expect(find.text('Séances retenues · 3'), findsOneWidget);
+      expect(find.text('Net avant frais personnels'), findsNothing);
+      await t.enterText(find.byKey(const Key('rateEstimate')), '10');
+      await t.enterText(find.byKey(const Key('tripCost')), '500');
+      await t.pumpAndSettle();
+      expect(find.text('6 081 F CFA'), findsOneWidget);
+      await tap('Fermer');
+      expect(find.text('8 256 F'), findsOneWidget);
       expect(t.takeException(), isNull);
     });
   }

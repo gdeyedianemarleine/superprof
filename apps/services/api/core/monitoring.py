@@ -4,7 +4,7 @@ import logging
 from django.core.cache import cache
 from django.db.models import Q
 from .common import now, mins
-from .models import Booking, Presence, Reminder, Search
+from .models import Booking, Presence, Reminder, Search, InboxDelivery
 
 RENEWAL_RUN = "monitor:renewals:v1"
 HEARTBEAT = "monitor:cleanup:v1"
@@ -54,4 +54,9 @@ def signals(fixture=None):
         alerts.append("reminders")
     if presence.exists() or searches.exists():
         alerts.append("expiry")
+    stalled = InboxDelivery.objects.filter(Q(due=None) | Q(due__lt=cutoff))
+    if fixture is not None:
+        stalled = stalled.filter(event__recipient__fixture=fixture)
+    if stalled.exists():
+        alerts.append("inbox")
     return alerts

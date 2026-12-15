@@ -1,9 +1,23 @@
 """Vérifier la page publique sans s'authentifier, saisir de numéro ou envoyer de SMS."""
 
+import json
 import os
+from pathlib import Path
+import re
 from playwright.sync_api import sync_playwright
 
 BASE = "http://127.0.0.1:3215"
+RULES = json.loads((Path(__file__).resolve().parents[1] / "vercel.json").read_text())[
+    "rewrites"
+]
+
+
+def destination(path):
+    return next(
+        rule["destination"] for rule in RULES if re.fullmatch(rule["source"], path)
+    )
+
+
 with sync_playwright() as engine:
     browser = engine.chromium.launch(
         executable_path=os.getenv("CHROME", "/usr/bin/chromium"),
@@ -56,7 +70,7 @@ with sync_playwright() as engine:
         assert not any("auth/" in url for url in requests)
         assert not errors, errors
         if width in (360, 1440):
-            # La réécriture Vercel sert le même index pour un lien direct.
+            # Servir le fichier réellement ciblé par chaque réécriture Vercel.
             page.route(
                 BASE + "/api/v1/public/subjects?*",
                 lambda route: route.fulfill(
@@ -66,8 +80,10 @@ with sync_playwright() as engine:
             for path in ("/contact", "/recherche-publique", "/admin/abonnements"):
                 page.route(
                     BASE + path,
-                    lambda route: route.fulfill(
-                        response=route.fetch(url=BASE + "/index.html")
+                    lambda route, request: route.fulfill(
+                        response=route.fetch(
+                            url=BASE + destination(request.url.removeprefix(BASE))
+                        )
                     ),
                 )
                 page.goto(BASE + path)
@@ -78,7 +94,9 @@ with sync_playwright() as engine:
                     page.get_by_role("textbox").first.wait_for()
                     assert page.get_by_role("textbox").count() == 3
                 elif path == "/recherche-publique":
-                    page.get_by_text("Aucune offre publiée", exact=False).first.wait_for()
+                    page.get_by_text(
+                        "Aucune offre publiée", exact=False
+                    ).first.wait_for()
                     assert any("/public/subjects?page=1" in url for url in requests)
                 else:
                     page.get_by_role(

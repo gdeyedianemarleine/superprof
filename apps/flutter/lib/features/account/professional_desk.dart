@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../network.dart';
 import '../../ui.dart';
+import 'public_tutor.dart';
 
 const _labels = {
   'title': ('Titre', 80),
@@ -218,6 +219,32 @@ class _ProfessionalDeskState extends State<ProfessionalDesk> {
                 14,
                 muted,
               ),
+              if (row['published']) ...[
+                gap,
+                OutlinedButton.icon(
+                  onPressed: waiting
+                      ? null
+                      : () async {
+                          final expired = await Navigator.push<bool>(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => Scaffold(
+                                appBar: AppBar(
+                                  title: const Text('Lien public'),
+                                ),
+                                body: SafeArea(
+                                  child: TutorLinkDesk(api: widget.api),
+                                ),
+                              ),
+                            ),
+                          );
+                          if (mounted && expired == true)
+                            Navigator.pop(this.context, true);
+                        },
+                  icon: const Icon(Icons.link),
+                  label: const Text('Gérer mon lien public'),
+                ),
+              ],
               if (!row['approved']) ...[
                 gap,
                 bold(

@@ -5,6 +5,7 @@ import 'package:minprof/network.dart';
 
 class LibraryApi extends Api {
   Data? saved;
+  bool modified = false;
   final summary = <String, dynamic>{
     'kind': 'QCM',
     'title': 'Fractions',
@@ -26,7 +27,7 @@ class LibraryApi extends Api {
       };
     return <String, dynamic>{
       ...summary,
-      'body': 'Consigne',
+      'body': modified ? 'Nouveau support' : 'Consigne',
       'questions': [
         <String, dynamic>{
           'prompt': 'Question',
@@ -42,6 +43,57 @@ class LibraryApi extends Api {
 }
 
 void main() {
+  testWidgets(
+    'Copie volontaire, sans réponse ni identifiant, révocation sur modification',
+    (t) async {
+      final api = LibraryApi();
+      final downloads = <String>[];
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: LibraryDesk(
+              api: api,
+              download: (value) async {
+                downloads.add(value);
+              },
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      Future<void> tap(String label) async {
+        final button = find.text(label).last;
+        if (button.evaluate().isEmpty) {
+          await t.scrollUntilVisible(
+            button,
+            160,
+            scrollable: find.byType(Scrollable).first,
+          );
+        }
+        await t.ensureVisible(button);
+        await t.pumpAndSettle();
+        await t.tap(button);
+        await t.pumpAndSettle();
+      }
+
+      await tap('Fractions');
+      await tap('Voir le corrigé privé');
+      await tap('Enregistrer hors connexion');
+      await tap('Annuler');
+      expect(downloads, isEmpty);
+      await tap('Enregistrer hors connexion');
+      await tap('J’ai vérifié le texte');
+      expect(
+        downloads.single,
+        'Fractions\nQCM · Mathématiques · 3e\n\nConsigne\n\n1. Question\n• A\n• B\n',
+      );
+      api.modified = true;
+      await tap('Enregistrer hors connexion');
+      await tap('J’ai vérifié le texte');
+      expect(downloads.length, 1);
+      expect(find.textContaining('Le support a changé'), findsOneWidget);
+    },
+  );
   for (final width in [360.0, 1024.0]) {
     testWidgets('Corrigé privé et édition QCM $width', (t) async {
       await t.binding.setSurfaceSize(Size(width, 820));

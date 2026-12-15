@@ -419,6 +419,13 @@ void main() {
       expect(api.quote?['objective'], 'À préciser avec le répétiteur');
       expect(api.quote.toString(), isNot(contains('Objectif privé')));
       expect(find.text('Objectif validé par le serveur'), findsOneWidget);
+      final before = api.quote.toString();
+      await tap(tester, 'Simuler mon budget avec trajet');
+      await tester.enterText(find.byKey(const Key('visitCount')), '3');
+      await tester.pumpAndSettle();
+      expect(find.text('15 000 F CFA'), findsOneWidget);
+      await tap(tester, 'Fermer');
+      expect(api.quote.toString(), before);
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );

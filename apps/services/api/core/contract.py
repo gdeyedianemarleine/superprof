@@ -466,12 +466,18 @@ def schemas():
                             grade=TEXT,
                             tutor=UUID,
                             rating={"type": "number", "nullable": True},
+                            qualifications=obj(
+                                dict(
+                                    degreeListed=BOOL,
+                                    years=dict(NUMBER, nullable=True, maximum=80),
+                                )
+                            ),
                             score={"type": "number", "minimum": 0, "maximum": 100},
                             matches=many(
                                 obj(dict(id=UUID, subject=TEXT, price=ref("Price")))
                             ),
                         ),
-                        optional=("matches", "rating", "score"),
+                        optional=("matches", "rating", "score", "qualifications"),
                     )
                 ),
             )
@@ -1254,9 +1260,16 @@ OPERATIONS = {
                 language=TEXT,
                 badges=many(obj(dict(label=TEXT, scope=TEXT))),
                 offers=many(obj(dict(**OFFER, id=UUID, prices=PRICES))),
+                activityRates=obj(
+                    dict(
+                        punctuality=dict(NUMBER, maximum=100),
+                        response=dict(NUMBER, maximum=100),
+                    ),
+                    optional=("punctuality", "response"),
+                ),
                 professional=ref("ProfessionalFields"),
             ),
-            optional=("professional",),
+            optional=("professional", "activityRates"),
         ),
     ),
     ("me/offers/preview", "post"): (
@@ -1524,13 +1537,34 @@ PERIOD = dict(
 READ_FILTERS = {
     "me/search-history": dict(before=UUID),
     "me/library": dict(page=VERSION, kind=TEXT),
-    "me/library/{id}": dict(answers=dict(TEXT, enum=["1"])),
+    "me/library/{id}": dict(
+        answers=dict(TEXT, enum=["1"]), offline=dict(TEXT, enum=["1"])
+    ),
     "household/learners/{id}/details": dict(page=VERSION),
     "school/learners/{id}": dict(PERIOD, export=dict(TEXT, enum=["pdf"])),
     "school/lessons/{id}": PERIOD,
     "admin/insights": dict(RANGE, export=dict(TEXT, enum=["pdf", "xlsx"])),
     "admin/reservations": dict(
-        RANGE, page=VERSION, subject=TEXT, state=TEXT, flag=TEXT
+        RANGE,
+        page=VERSION,
+        subject=TEXT,
+        state=TEXT,
+        flag=dict(
+            TEXT,
+            enum=[
+                "absence",
+                "dispute",
+                "delay",
+                "rescheduled",
+                "pending",
+                "online",
+                "report",
+                "package",
+                "weekly",
+                "extension",
+                "extended",
+            ],
+        ),
     ),
     "admin/contact": dict(page=VERSION, state=TEXT),
     "public/cms": CMS_FILTERS,
@@ -1544,6 +1578,63 @@ READ_FILTERS = {
 
 TOKEN = dict(TEXT, pattern="^[a-f0-9]{40}$")
 DOC = {"type": "object"}
+RESERVATION_AGENDA = obj(
+    dict(
+        fixture=BOOL,
+        start=DAY,
+        end=DAY,
+        page=VERSION,
+        pages=VERSION,
+        states=many(TEXT),
+        subjects=many(TEXT),
+        stats=obj(
+            dict(
+                total=NUMBER,
+                pending=NUMBER,
+                confirmed=NUMBER,
+                finished=NUMBER,
+                cancelled=NUMBER,
+                weekly=dict(
+                    NUMBER,
+                    description="Dates créées via le parcours hebdomadaire et tracées, hors séance source.",
+                ),
+                weeklyConfirmed=NUMBER,
+                weeklyFinished=NUMBER,
+                weeklyCancelled=NUMBER,
+                extensionLessons=dict(
+                    NUMBER,
+                    description="Séances avec proposition, tous états confondus.",
+                ),
+                extensionPending=NUMBER,
+                extensionAccepted=NUMBER,
+                extensionMinutes=dict(
+                    NUMBER,
+                    description="Minutes gratuites acceptées, sans mesure de la durée effectuée.",
+                ),
+            )
+        ),
+        items=many(
+            obj(
+                dict(
+                    start=STAMP,
+                    requested=STAMP,
+                    state=TEXT,
+                    subject=TEXT,
+                    grade=TEXT,
+                    duration=NUMBER,
+                    report=BOOL,
+                    delay=BOOL,
+                    absence=BOOL,
+                    dispute=BOOL,
+                    pending=BOOL,
+                    online=BOOL,
+                    history=many(obj(dict(action=TEXT, role=TEXT, date=STAMP))),
+                    closed=dict(STAMP, nullable=True),
+                )
+            )
+        ),
+    )
+)
 QUESTIONS = many(
     obj(
         dict(
@@ -1695,7 +1786,46 @@ NEW_OPERATIONS = {
         "TeachingUpdate",
         DOC,
     ),
-    ("school/learners/{id}", "get"): ("Résultats et rapports par enfant", None, DOC),
+    ("school/learners/{id}", "get"): (
+        "Résultats, rapports et assiduité par enfant ou PDF des notes",
+        None,
+        {
+            "oneOf": [
+                obj(
+                    dict(
+                        start=DAY,
+                        end=DAY,
+                        updated=STAMP,
+                        stats=many(DOC),
+                        grades=many(DOC),
+                        reports=many(DOC),
+                        attendance=obj(
+                            dict(
+                                completed=NUMBER,
+                                cancelled=NUMBER,
+                                other=NUMBER,
+                                disputes=NUMBER,
+                                absences=NUMBER,
+                                rows=many(
+                                    obj(
+                                        dict(
+                                            lesson=UUID,
+                                            start=STAMP,
+                                            subject=TEXT,
+                                            state=TEXT,
+                                            dispute=BOOL,
+                                            absence=BOOL,
+                                        )
+                                    )
+                                ),
+                            )
+                        ),
+                    )
+                ),
+                obj(dict(content=dict(TEXT, format="byte"))),
+            ]
+        },
+    ),
     ("school/learners/{id}", "post"): (
         "Saisir une note ou importer un bulletin CSV",
         "FamilyResult",
@@ -1707,8 +1837,24 @@ NEW_OPERATIONS = {
         "LessonRevision",
         DOC,
     ),
-    ("admin/insights", "get"): ("Indicateurs agrégés ou export en base64", None, DOC),
-    ("admin/reservations", "get"): ("Supervision des réservations", None, DOC),
+    ("admin/insights", "get"): (
+        "Indicateurs agrégés ou export en base64",
+        None,
+        {"oneOf": [
+            obj(dict(content=TEXT, fixture=BOOL)),
+            obj(dict(parentActivity=obj(dict(
+                threshold=VERSION,
+                hasParents=BOOL,
+                recency=dict(obj(dict(empty=NUMBER,recent=NUMBER,occasional=NUMBER,inactive=NUMBER)),nullable=True),
+                frequency=dict(obj(dict(empty=NUMBER,once=NUMBER,returning=NUMBER,regular=NUMBER)),nullable=True),
+            )))),
+        ]},
+    ),
+    ("admin/reservations", "get"): (
+        "Supervision des réservations et totaux filtrés sur toutes les pages",
+        None,
+        RESERVATION_AGENDA,
+    ),
     ("public/contact", "post"): (
         "Déposer une demande de contact",
         "ContactMessage",
@@ -1986,6 +2132,11 @@ NEW_OPERATIONS.update(
                 )
             ),
         ),
+        ("admin/platform-status/retry-inbox", "post"): (
+            "Reprogrammer au plus 100 signaux de notification en échec",
+            "RetryInbox",
+            obj(dict(queued=NUMBER)),
+        ),
         ("admin/platform-status", "get"): (
             "État technique et configuration des intégrations",
             None,
@@ -2004,7 +2155,7 @@ NEW_OPERATIONS.update(
                     ),
                     configured=obj(dict(redis=BOOL, sms=BOOL, email=BOOL, jeko=BOOL)),
                     attention=obj(
-                        dict(payments=NUMBER, tickets=NUMBER, unassigned=NUMBER)
+                        dict(payments=NUMBER, tickets=NUMBER, unassigned=NUMBER, inboxFailed=NUMBER)
                     ),
                 )
             ),
@@ -2491,7 +2642,67 @@ NEW_OPERATIONS["admin/fne", "post"] = (
     FISCAL_LINK,
 )
 
+from . import (
+    withdrawal_contract,
+    extension_contract,
+    incident_contract,
+    curriculum_contract,
+    cost_contract,
+    study_contract,
+    goal_contract,
+    invite_contract,
+    template_contract,
+    advisor_contract,
+    quality_contract,
+    demand_contract,
+    optout_contract,
+    verification_contract,
+    progress_contract,
+    target_contract,
+    map_contract,
+    home_location_contract,
+    records_contract,
+    duplicate_contract,
+    history_contract,
+    reply_contract,
+    support_contract,
+    learning_contract,
+    tutor_link_contract,
+)
+
+for extension in (
+    withdrawal_contract,
+    extension_contract,
+    incident_contract,
+    curriculum_contract,
+    cost_contract,
+    study_contract,
+    goal_contract,
+    invite_contract,
+    template_contract,
+    advisor_contract,
+    quality_contract,
+    demand_contract,
+    optout_contract,
+    verification_contract,
+    progress_contract,
+    target_contract,
+    map_contract,
+    home_location_contract,
+    records_contract,
+    duplicate_contract,
+    history_contract,
+    reply_contract,
+    support_contract,
+    learning_contract,
+    tutor_link_contract,
+):
+    extension.register(NEW_OPERATIONS, NEW_SCHEMAS, READ_FILTERS)
+
 OPERATIONS.update(NEW_OPERATIONS)
+
+
+NEW_SCHEMAS["RetryInbox"] = obj(dict(confirm=dict(BOOL, enum=[True])))
 
 
 def enrich(schema: dict) -> dict:
@@ -2507,6 +2718,7 @@ def enrich(schema: dict) -> dict:
         route = path.removeprefix("/api/v1/")
         for method, op in methods.items():
             if route in (
+                "public/tutor",
                 "public/subjects",
                 "public/contact",
                 "public/cms",
@@ -2547,7 +2759,7 @@ def enrich(schema: dict) -> dict:
                             "schema": kind,
                             **(
                                 {"required": True}
-                                if route in ("me/fne", "admin/fne")
+                                if route in ("me/fne", "admin/fne", "public/tutor")
                                 else {}
                             ),
                         }

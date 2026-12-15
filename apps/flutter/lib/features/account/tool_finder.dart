@@ -86,6 +86,18 @@ extension ToolFinder on AppState {
           icon: icons[i],
           open: () => run(() => visit(i)),
         ),
+      for (final focus in LessonFocus.values.where((e) => e.forRole(parent)))
+        (
+          label: english ? focus.en : focus.fr,
+          keywords: switch (focus) {
+            LessonFocus.help ||
+            LessonFocus.tickets => 'litige assistance support réclamation',
+            LessonFocus.unpaid => 'revenus paiement manquant',
+            _ => 'séances',
+          },
+          icon: Icons.event_note_outlined,
+          open: () => run(() => focusLessons(focus)),
+        ),
       if (parent) ...[
         (
           label: tr('Partage familial', 'Family sharing'),
@@ -94,10 +106,29 @@ extension ToolFinder on AppState {
           open: guardianAccess,
         ),
         (
+          label: 'Profils compatibles',
+          keywords: 'comparer avis vérifiés répétiteurs',
+          icon: Icons.compare_arrows,
+          open: openTutorProfiles,
+        ),
+        (
+          label: tr('Mes lieux de cours', 'Lesson locations'),
+          keywords:
+              'geolocalisation gps adresses favorites carte commune quartier',
+          icon: Icons.place_outlined,
+          open: openLocations,
+        ),
+        (
           label: tr('Dossiers des enfants', 'Learner records'),
           keywords: 'eleve famille classe',
           icon: Icons.folder_shared_outlined,
           open: () => run(learnerDetails),
+        ),
+        (
+          label: tr('Moyens de paiement', 'Payment methods'),
+          keywords: 'mobile money Jèko carte bancaire',
+          icon: Icons.credit_card,
+          open: paymentOptions,
         ),
         (
           label: tr('Budget et dépenses', 'Budget and spending'),
@@ -150,6 +181,30 @@ extension ToolFinder on AppState {
       ],
       if (teacher) ...[
         (
+          label: 'Suivi de candidature',
+          keywords: 'validation verification profil',
+          icon: Icons.verified_outlined,
+          open: verificationStatus,
+        ),
+        (
+          label: tr('Élèves et progression', 'Learner progress'),
+          keywords: 'liste attribuee eleve diagnostic rapport mensuel',
+          icon: Icons.school_outlined,
+          open: learners,
+        ),
+        (
+          label: tr('Bilan personnel', 'Personal goals'),
+          keywords: 'frais gains objectifs assiduité',
+          icon: Icons.query_stats,
+          open: teacherGoals,
+        ),
+        (
+          label: tr('Tableau blanc', 'Whiteboard'),
+          keywords: 'dessin schéma formule',
+          icon: Icons.draw_outlined,
+          open: whiteboard,
+        ),
+        (
           label: tr('Profil professionnel', 'Professional profile'),
           keywords: 'experience diplome parcours',
           icon: Icons.badge_outlined,
@@ -174,12 +229,60 @@ extension ToolFinder on AppState {
           open: careers,
         ),
         (
+          label: tr('Demandes de retrait', 'Withdrawal requests'),
+          keywords: 'statut paiement solde',
+          icon: Icons.account_balance_wallet_outlined,
+          open: withdrawals,
+        ),
+        (
+          label: tr('Historique des reversements', 'Payout history'),
+          keywords: 'revenus commission export',
+          icon: Icons.receipt_long_outlined,
+          open: payoutHistory,
+        ),
+        (
           label: tr('Reversements', 'Payouts'),
           keywords: 'revenus gains argent',
           icon: Icons.payments_outlined,
           open: () => run(showRevenue),
         ),
       ],
+      (
+        label: 'Mes invitations',
+        keywords: 'candidature enseignant modification',
+        icon: Icons.mark_email_unread_outlined,
+        open: tutorInvitations,
+      ),
+      (
+        label: tr('Référentiel scolaire', 'Curriculum'),
+        keywords: 'ecole programme examens',
+        icon: Icons.menu_book_outlined,
+        open: curriculum,
+      ),
+      (
+        label: tr('Objectifs scolaires', 'Learning goals'),
+        keywords: 'progression bilans élève',
+        icon: Icons.track_changes,
+        open: studyGoals,
+      ),
+      (
+        label: tr('Signaler un incident', 'Report an incident'),
+        keywords: 'sécurité cours protection mineur assistance signalement',
+        icon: Icons.health_and_safety_outlined,
+        open: incidents,
+      ),
+      (
+        label: tr('Assistant IA', 'AI assistant'),
+        keywords: 'pedagogie brouillon révision planning rapport',
+        icon: Icons.auto_awesome_outlined,
+        open: assistant,
+      ),
+      (
+        label: tr('Avis et réponses', 'Reviews and replies'),
+        keywords: 'notation evaluation',
+        icon: Icons.reviews_outlined,
+        open: reviewDesk,
+      ),
       (
         label: tr('Agenda des cours', 'Lesson calendar'),
         keywords: 'calendrier planning heures rappels ics',

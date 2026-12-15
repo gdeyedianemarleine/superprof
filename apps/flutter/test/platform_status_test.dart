@@ -6,8 +6,14 @@ import 'package:minprof/ui.dart';
 
 class _Api extends Api {
   int count = 0;
+  int writes = 0;
   @override
   Future<dynamic> call(String route, [Data? body, String? method]) async {
+    if (route == 'admin/platform-status/retry-inbox') {
+      expect(body, {'confirm': true});
+      writes++;
+      return {'queued': 1};
+    }
     expect(route, 'admin/platform-status');
     expect(body, isNull);
     if (count++ == 0) throw 'private.example';
@@ -22,7 +28,12 @@ class _Api extends Api {
         'btreeGist': true,
         'latencyMs': 12,
       },
-      'attention': {'payments': 1, 'tickets': 2, 'unassigned': 1},
+      'attention': {
+        'payments': 1,
+        'tickets': 2,
+        'unassigned': 1,
+        'inboxFailed': writes == 0 ? 1 : 0,
+      },
     };
   }
 }
@@ -53,6 +64,20 @@ void main() {
       await t.ensureVisible(find.text('Jèko'));
       await t.pumpAndSettle();
       expect(find.text('Inactif ou incomplet'), findsNWidgets(2));
+      for (final action in ['Annuler', 'Relancer']) {
+        await t.ensureVisible(find.text('Relancer les alertes'));
+        await t.pumpAndSettle();
+        await t.tap(find.text('Relancer les alertes'));
+        await t.pumpAndSettle();
+        expect(api.writes, 0);
+        await t.ensureVisible(find.text(action));
+        await t.pumpAndSettle();
+        await t.tap(find.text(action));
+        await t.pumpAndSettle();
+      }
+      expect(api.writes, 1);
+      expect(find.text('Relancer les alertes'), findsNothing);
+      expect(find.text('Alertes remises en file · 1'), findsOneWidget);
       expect(t.takeException(), isNull);
     });
   }

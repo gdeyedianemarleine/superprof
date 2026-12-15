@@ -9,9 +9,11 @@ from uuid import UUID
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from .models import Event
-from django.db.models import F
+from django.db import transaction
+from django.db.models import F, OuterRef, Subquery
+from .withdrawal_models import Withdrawal
 
-from .common import Failure, date, now, require, limit, audit
+from .common import Failure, date, now, require, limit, audit, seal
 from .plan_refunds import _unique
 from .settlements import (
     PAGE_SIZE,
@@ -34,6 +36,9 @@ def preview(b, c):
         rate = None
     if c.disputed:
         status = "Litige ouvert"
+    elif b.state != "Terminée":
+        # Clôturer le ticket de sécurité ne rétablit pas la séance terminée.
+        status = "Rapprochement manuel"
     elif c.pending:
         status = "Remboursement en attente"
     elif c.refunded or c.paid or c.commission or remaining <= 0:
@@ -93,8 +98,16 @@ def handle(r, p, id, s, d):
         and len(params.getlist("page")) <= 1
         and re.fullmatch("[1-9][0-9]{0,7}", page)
     )
+    latest = Withdrawal.objects.filter(checkout=OuterRef("pk")).order_by(
+        "-created", "-pk"
+    )
     rows = (
         balance(verified(s.owner.fixture).filter(booking__state="Terminée"))
+        .annotate(
+            withdrawal_state=Subquery(latest.values("state")[:1]),
+            withdrawal_amount=Subquery(latest.values("amount")[:1]),
+            withdrawal_fee=Subquery(latest.values("commission")[:1]),
+        )
         .exclude(amount=F("paid") + F("commission") + F("refunded"))
         .select_related("booking__quote", "booking__tutor")
         .order_by("booking__start", "pk")
@@ -106,12 +119,36 @@ def handle(r, p, id, s, d):
     items = []
     for c in rows[offset : offset + PAGE_SIZE]:
         item = preview(c.booking, c)
+        if (
+            item["request"]
+            and c.withdrawal_state == "approved"
+            and (
+                c.withdrawal_amount != item["net"]
+                or c.withdrawal_fee != item["commission"]
+            )
+        ):
+            item.update(
+                request="",
+                beneficiary="",
+                status="Montants du retrait modifiés",
+                net=None,
+                commission=None,
+            )
+        if item["request"] and c.withdrawal_state not in (None, "approved"):
+            item.update(
+                request="",
+                beneficiary="",
+                status="Retrait non approuvé",
+                net=None,
+                commission=None,
+            )
         if item["request"]:
             audit(s.owner, "Consultation des références de reversement", c)
         items.append(item)
     return dict(page=page, pages=pages, total=total, items=items)
 
 
+@transaction.atomic
 def confirm(evidence, *, dry_run=False):
     require(type(evidence) is bytes and 0 < len(evidence) <= 65536)
     try:
@@ -158,7 +195,28 @@ def confirm(evidence, *, dry_run=False):
     ):
         raise Failure("Attestation invalide ou clé publique absente.", 422) from None
 
+    withdrawal = None
+    earlier_payment = False
+
     def check(b, c, proof):
+        nonlocal withdrawal, earlier_payment
+        # Sous les verrous de la séance et de l’encaissement, comme les décisions.
+        history = Withdrawal.objects.select_for_update().filter(checkout=c)
+        withdrawal = history.order_by("-created", "-pk").first()
+        if withdrawal:
+            # Une preuve antérieure à toute demande peut être importée en retard.
+            earlier_payment = not history.filter(created__lte=issued).exists()
+            require(
+                earlier_payment
+                or (
+                    withdrawal.state == "approved"
+                    and withdrawal.decided_at <= issued
+                    and withdrawal.amount == proof.amount
+                    and withdrawal.commission == proof.commission
+                ),
+                "Demande de retrait non approuvée à la date du versement.",
+                409,
+            )
         result = preview(b, c)
         confirmed = Event.objects.filter(
             resource=b.pk,
@@ -177,6 +235,26 @@ def confirm(evidence, *, dry_run=False):
             409,
         )
 
-    return record_confirmation(
+    settlement = record_confirmation(
         raw, verify=lambda _: proof, payout_check=check, dry_run=dry_run
     )
+
+    if withdrawal and not dry_run and withdrawal.state in ("pending", "approved"):
+        if earlier_payment:
+            withdrawal.state = "cancelled"
+            withdrawal.decided_at = now()
+            withdrawal.decision = seal("Versement déjà effectué avant la demande.")
+            audit(
+                None,
+                "Demande clôturée pour versement antérieur",
+                withdrawal,
+                withdrawal.checkout.booking.tutor,
+            )
+        else:
+            withdrawal.state = "confirmed"
+            withdrawal.settlement = settlement
+        withdrawal.version += 1
+        withdrawal.save(
+            update_fields=["state", "settlement", "version", "decision", "decided_at"]
+        )
+    return settlement

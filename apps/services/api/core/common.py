@@ -87,13 +87,50 @@ def notify_inbox(recipient_id):
     )
 
 
+def dispatch_inbox(event_id):
+    # Le message réel reste dans Event. Un doublon de signal ne révèle aucun
+    # contenu et déclenche uniquement une nouvelle lecture authentifiée.
+    stamp = now()
+    with transaction.atomic():
+        delivery = (
+            InboxDelivery.objects.select_for_update(skip_locked=True, of=("self",))
+            .select_related("event")
+            .filter(event_id=event_id, due__lte=stamp)
+            .first()
+        )
+        if not delivery:
+            return
+        recipient = delivery.event.recipient_id
+        if not recipient or delivery.attempts >= 5:
+            delivery.due = None
+            delivery.save(update_fields=["due"])
+            return
+        attempt = delivery.attempts + 1
+        delivery.attempts = attempt
+        # Un worker interrompu laisse une tâche récupérable.
+        delivery.due = stamp + mins(2)
+        delivery.save(update_fields=["attempts", "due"])
+    current = InboxDelivery.objects.filter(event_id=event_id, attempts=attempt)
+    try:
+        notify_inbox(recipient)
+    except Exception:
+        retry = now() + sec(30 * 2 ** (attempt - 1)) if attempt < 5 else None
+        current.update(due=retry)
+        return
+    with transaction.atomic():
+        Event.objects.filter(pk=event_id, delivered=None).update(delivered=now())
+        current.delete()
+
+
+@transaction.atomic
 def audit(actor, action, obj, recipient=None):
     event = Event.objects.create(
         actor=actor, recipient=recipient, action=action, resource=obj.pk
     )
 
     if event.recipient_id:
-        transaction.on_commit(lambda: notify_inbox(event.recipient_id), robust=True)
+        InboxDelivery.objects.create(event=event, due=now())
+        transaction.on_commit(lambda: dispatch_inbox(event.pk), robust=True)
 
 
 def banned(a, b):

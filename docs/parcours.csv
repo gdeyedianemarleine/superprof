@@ -1,133 +1,133 @@
 ID,Espace,Écran proposé,Chemin proposé,Accès dans cette branche
 E001,Administration,Pilotage général,/admin/pilotage-general,"Lien vers un parcours, recette requise"
 E002,Administration,Pilotage général — nouvelles inscriptions,/admin/pilotage-general/nouvelles-inscriptions,"Lien vers un parcours, recette requise"
-E003,Administration,Répétiteurs,/admin/repetiteurs,"Lien vers un parcours, recette requise"
-E004,Administration,Répétiteurs — liste,/admin/repetiteurs/liste,"Lien vers un parcours, recette requise"
-E005,Administration,Répétiteurs — création,/admin/repetiteurs/creation,À rapprocher des parcours existants
-E006,Administration,Répétiteurs — modification,/admin/repetiteurs/modification,À rapprocher des parcours existants
-E007,Administration,Répétiteurs — profil complet,/admin/repetiteurs/profil-complet,À rapprocher des parcours existants
-E008,Administration,Répétiteurs — validation candidature,/admin/repetiteurs/validation-candidature,À rapprocher des parcours existants
-E009,Administration,Répétiteurs — historique prestations,/admin/repetiteurs/historique-prestations,À rapprocher des parcours existants
-E010,Administration,Répétiteurs — historique modifications,/admin/repetiteurs/historique-modifications,À rapprocher des parcours existants
-E011,Administration,Parents,/admin/parents,"Lien vers un parcours, recette requise"
-E012,Administration,Parents — liste,/admin/parents/liste,"Lien vers un parcours, recette requise"
-E013,Administration,Parents — recherche,/admin/parents/recherche,"Lien vers un parcours, recette requise"
-E014,Administration,Parents — profil familial,/admin/parents/profil-familial,À rapprocher des parcours existants
+E003,Administration,Répétiteurs,/admin/repetiteurs,"Lien vers la liste des utilisateurs, sélection du rôle sur place, recette requise"
+E004,Administration,Répétiteurs — liste,/admin/repetiteurs/liste,"Lien vers la liste des utilisateurs, sélection du rôle sur place, recette requise"
+E005,Administration,Répétiteurs — création,/admin/repetiteurs/creation,"Lien vers une invitation ou une modification avec consentement du titulaire vérifié, recette requise"
+E006,Administration,Répétiteurs — modification,/admin/repetiteurs/modification,"Lien vers une invitation ou une modification avec consentement du titulaire vérifié, recette requise"
+E007,Administration,Répétiteurs — profil complet,/admin/repetiteurs/profil-complet,"Lien vers un parcours, recette requise"
+E008,Administration,Répétiteurs — validation candidature,/admin/repetiteurs/validation-candidature,"Lien vers le suivi des candidatures, décision par agent habilité, recette requise"
+E009,Administration,Répétiteurs — historique prestations,/admin/repetiteurs/historique-prestations,"Lien vers un parcours, recette requise"
+E010,Administration,Répétiteurs — historique modifications,/admin/repetiteurs/historique-modifications,"Lien vers un parcours, recette requise"
+E011,Administration,Parents,/admin/parents,"Lien vers la liste des utilisateurs, sélection du rôle sur place, recette requise"
+E012,Administration,Parents — liste,/admin/parents/liste,"Lien vers la liste des utilisateurs, sélection du rôle sur place, recette requise"
+E013,Administration,Parents — recherche,/admin/parents/recherche,"Lien vers la liste des utilisateurs, sélection du rôle sur place, recette requise"
+E014,Administration,Parents — profil familial,/admin/parents/profil-familial,"Lien vers un parcours, recette requise"
 E015,Administration,Parents — paiements,/admin/parents/paiements,"Lien vers un parcours, recette requise"
 E016,Administration,Parents — abonnements,/admin/parents/abonnements,"Lien vers un parcours, recette requise"
 E017,Administration,Parents — remboursements,/admin/parents/remboursements,"Lien vers un parcours, recette requise"
 E018,Administration,Pédagogie,/admin/pedagogie,"Lien vers un parcours, recette requise"
-E019,Administration,Pédagogie — dossiers,/admin/pedagogie/dossiers,À rapprocher des parcours existants
-E020,Administration,Pédagogie — diagnostics,/admin/pedagogie/diagnostics,À rapprocher des parcours existants
-E021,Administration,Pédagogie — modèles rapports,/admin/pedagogie/modeles-rapports,À rapprocher des parcours existants
-E022,Administration,Pédagogie — progressions,/admin/pedagogie/progressions,À rapprocher des parcours existants
+E019,Administration,Pédagogie — dossiers,/admin/pedagogie/dossiers,"Lien vers des indicateurs pédagogiques agrégés, recette requise"
+E020,Administration,Pédagogie — diagnostics,/admin/pedagogie/diagnostics,"Lien vers des indicateurs pédagogiques agrégés, recette requise"
+E021,Administration,Pédagogie — modèles rapports,/admin/pedagogie/modeles-rapports,"Lien vers un parcours, recette requise"
+E022,Administration,Pédagogie — progressions,/admin/pedagogie/progressions,"Lien vers des indicateurs pédagogiques agrégés, recette requise"
 E023,Administration,Réservations,/admin/reservations,"Lien vers un parcours, recette requise"
-E024,Administration,Réservations — demandes,/admin/reservations/demandes,À rapprocher des parcours existants
-E025,Administration,Réservations — calendrier,/admin/reservations/calendrier,"Lien vers un parcours, recette requise"
-E026,Administration,Réservations — rapports,/admin/reservations/rapports,À rapprocher des parcours existants
-E027,Administration,Réservations — historique,/admin/reservations/historique,"Lien vers un parcours, recette requise"
+E024,Administration,Réservations — demandes,/admin/reservations/demandes,"Lien vers un parcours, recette requise"
+E025,Administration,Réservations — calendrier,/admin/reservations/calendrier,"Lien vers le tableau des réservations, recette requise"
+E026,Administration,Réservations — rapports,/admin/reservations/rapports,"Lien vers un parcours, recette requise"
+E027,Administration,Réservations — historique,/admin/reservations/historique,"Lien vers le tableau des réservations, recette requise"
 E028,Administration,Géolocalisation,/admin/geolocalisation,"Lien vers un parcours, recette requise"
-E029,Administration,Géolocalisation — carte nationale,/admin/geolocalisation/carte-nationale,À rapprocher des parcours existants
-E030,Administration,Géolocalisation — carte agrégée offre,/admin/geolocalisation/carte-agregee-offre,À rapprocher des parcours existants
-E031,Administration,Géolocalisation — carte agrégée demande,/admin/geolocalisation/carte-agregee-demande,À rapprocher des parcours existants
+E029,Administration,Géolocalisation — carte nationale,/admin/geolocalisation/carte-nationale,"Lien vers une carte par zone avec seuils de confidentialité, recette requise"
+E030,Administration,Géolocalisation — carte agrégée offre,/admin/geolocalisation/carte-agregee-offre,"Lien vers un parcours, recette requise"
+E031,Administration,Géolocalisation — carte agrégée demande,/admin/geolocalisation/carte-agregee-demande,"Lien vers un parcours, recette requise"
 E032,Administration,Géolocalisation — offre demande,/admin/geolocalisation/offre-demande,"Lien vers un parcours, recette requise"
-E033,Administration,Géolocalisation — rapports anonymisés,/admin/geolocalisation/rapports-anonymises,À rapprocher des parcours existants
+E033,Administration,Géolocalisation — rapports anonymisés,/admin/geolocalisation/rapports-anonymises,"Lien vers un parcours, recette requise"
 E034,Administration,Finances,/admin/finances,"Lien vers un parcours, recette requise"
-E035,Administration,Finances — carte bancaire,/admin/finances/carte-bancaire,À rapprocher des parcours existants
-E036,Administration,Finances — demandes retrait,/admin/finances/demandes-retrait,À rapprocher des parcours existants
+E035,Administration,Finances — carte bancaire,/admin/finances/carte-bancaire,"Lien vers les moyens Jèko disponibles, carte bancaire non prise en charge, recette requise"
+E036,Administration,Finances — demandes retrait,/admin/finances/demandes-retrait,"Lien vers un parcours, recette requise"
 E037,Administration,Finances — validation reversement,/admin/finances/validation-reversement,"Lien vers un parcours, recette requise"
-E038,Administration,Finances — historique reversements,/admin/finances/historique-reversements,À rapprocher des parcours existants
+E038,Administration,Finances — historique reversements,/admin/finances/historique-reversements,"Lien vers un parcours, recette requise"
 E039,Administration,Finances — remboursements,/admin/finances/remboursements,"Lien vers un parcours, recette requise"
-E040,Administration,Finances — doubles paiements,/admin/finances/doubles-paiements,À rapprocher des parcours existants
+E040,Administration,Finances — doubles paiements,/admin/finances/doubles-paiements,"Lien vers un parcours, recette requise"
 E041,Administration,Finances — factures,/admin/finances/factures,"Lien vers un parcours, recette requise"
-E042,Administration,Finances — budgets,/admin/finances/budgets,À rapprocher des parcours existants
+E042,Administration,Finances — budgets,/admin/finances/budgets,"Lien vers un parcours, recette requise"
 E043,Administration,Finances — rapports,/admin/finances/rapports,"Lien vers un parcours, recette requise"
 E044,Administration,Abonnements,/admin/abonnements,"Lien vers un parcours, recette requise"
 E045,Administration,Marketing,/admin/marketing,"Lien vers un parcours, recette requise"
 E046,Administration,Marketing — calendrier éditorial,/admin/marketing/calendrier-editorial,"Lien vers un parcours, recette requise"
-E047,Administration,Marketing — désabonnement,/admin/marketing/desabonnement,À rapprocher des parcours existants
+E047,Administration,Marketing — désabonnement,/admin/marketing/desabonnement,"Lien vers un parcours, recette requise"
 E048,Administration,Recrutement,/admin/recrutement,"Lien vers un parcours, recette requise"
-E049,Administration,Recrutement — validation annonces,/admin/recrutement/validation-annonces,À rapprocher des parcours existants
-E050,Administration,Recrutement — candidatures,/admin/recrutement/candidatures,À rapprocher des parcours existants
-E051,Administration,Recrutement — recherche candidats,/admin/recrutement/recherche-candidats,À rapprocher des parcours existants
-E052,Administration,IA,/admin/ia,À rapprocher des parcours existants
-E053,Administration,IA — prévision demande,/admin/ia/prevision-demande,À rapprocher des parcours existants
-E054,Administration,IA — analyse avis,/admin/ia/analyse-avis,À rapprocher des parcours existants
-E055,Administration,IA — synthèse rapports,/admin/ia/synthese-rapports,À rapprocher des parcours existants
-E056,Administration,IA — rapports activité,/admin/ia/rapports-activite,À rapprocher des parcours existants
-E057,Administration,IA — configuration agents,/admin/ia/configuration-agents,À rapprocher des parcours existants
+E049,Administration,Recrutement — validation annonces,/admin/recrutement/validation-annonces,"Lien vers un parcours, recette requise"
+E050,Administration,Recrutement — candidatures,/admin/recrutement/candidatures,"Lien vers un parcours, recette requise"
+E051,Administration,Recrutement — recherche candidats,/admin/recrutement/recherche-candidats,"Lien vers un parcours, recette requise"
+E052,Administration,IA,/admin/ia,"Lien vers un assistant facultatif, configuration du serveur et du rôle requise, recette requise"
+E053,Administration,IA — prévision demande,/admin/ia/prevision-demande,"Lien vers une analyse descriptive des données disponibles, recette requise"
+E054,Administration,IA — analyse avis,/admin/ia/analyse-avis,"Lien vers une analyse descriptive des données disponibles, recette requise"
+E055,Administration,IA — synthèse rapports,/admin/ia/synthese-rapports,"Lien vers une analyse descriptive des données disponibles, recette requise"
+E056,Administration,IA — rapports activité,/admin/ia/rapports-activite,"Lien vers une analyse descriptive des données disponibles, recette requise"
+E057,Administration,IA — configuration agents,/admin/ia/configuration-agents,"Lien vers un assistant facultatif, configuration du serveur et du rôle requise, recette requise"
 E058,Administration,CMS,/admin/cms,"Lien vers un parcours, recette requise"
-E059,Administration,Sécurité et support,/admin/securite-et-support,À rapprocher des parcours existants
-E060,Administration,Sécurité et support — tickets,/admin/securite-et-support/tickets,À rapprocher des parcours existants
+E059,Administration,Sécurité et support,/admin/securite-et-support,"Lien vers un parcours, recette requise"
+E060,Administration,Sécurité et support — tickets,/admin/securite-et-support/tickets,"Lien vers un parcours, recette requise"
 E061,Administration,Sécurité et support — connexions,/admin/securite-et-support/connexions,"Lien vers un parcours, recette requise"
 E062,Administration,Sécurité et support — configuration,/admin/securite-et-support/configuration,"Lien vers un parcours, recette requise"
-E063,Répétiteur,Inscription,/repetiteur/inscription,À rapprocher des parcours existants
-E064,Répétiteur,Inscription — OTP,/repetiteur/inscription/otp,À rapprocher des parcours existants
-E065,Répétiteur,Inscription — connexion,/repetiteur/inscription/connexion,À rapprocher des parcours existants
+E063,Répétiteur,Inscription,/repetiteur/inscription,"Lien vers un parcours de connexion ou inscription par code SMS hors session, recette requise"
+E064,Répétiteur,Inscription — OTP,/repetiteur/inscription/otp,"Lien vers un parcours de connexion ou inscription par code SMS hors session, recette requise"
+E065,Répétiteur,Inscription — connexion,/repetiteur/inscription/connexion,"Lien vers un parcours de connexion ou inscription par code SMS hors session, recette requise"
 E066,Répétiteur,Inscription — profil,/repetiteur/inscription/profil,"Lien vers un parcours, recette requise"
-E067,Répétiteur,Inscription — suivi validation,/repetiteur/inscription/suivi-validation,À rapprocher des parcours existants
+E067,Répétiteur,Inscription — suivi validation,/repetiteur/inscription/suivi-validation,"Lien vers un parcours, recette requise"
 E068,Répétiteur,Profil professionnel,/repetiteur/profil-professionnel,"Lien vers un parcours, recette requise"
 E069,Répétiteur,Profil professionnel — historique professionnel,/repetiteur/profil-professionnel/historique-professionnel,"Lien vers un parcours, recette requise"
-E070,Répétiteur,Tarifs,/repetiteur/tarifs,"Lien vers un parcours, recette requise"
+E070,Répétiteur,Tarifs,/repetiteur/tarifs,"Lien vers les disponibilités du répétiteur, recette requise"
 E071,Répétiteur,Tarifs — historique,/repetiteur/tarifs/historique,"Lien vers un parcours, recette requise"
-E072,Répétiteur,Disponibilités,/repetiteur/disponibilites,"Lien vers un parcours, recette requise"
+E072,Répétiteur,Disponibilités,/repetiteur/disponibilites,"Lien vers les disponibilités du répétiteur, recette requise"
 E073,Répétiteur,Disponibilités — calendrier externe,/repetiteur/disponibilites/calendrier-externe,"Lien vers un parcours, recette requise"
 E074,Répétiteur,Réservations,/repetiteur/reservations,"Lien vers un parcours, recette requise"
-E075,Répétiteur,Réservations — devis,/repetiteur/reservations/devis,À rapprocher des parcours existants
+E075,Répétiteur,Réservations — devis,/repetiteur/reservations/devis,"Lien vers un parcours, recette requise"
 E076,Répétiteur,Réservations — historique,/repetiteur/reservations/historique,"Lien vers un parcours, recette requise"
 E077,Répétiteur,Élèves,/repetiteur/eleves,"Lien vers un parcours, recette requise"
-E078,Répétiteur,Élèves — liste attribuée,/repetiteur/eleves/liste-attribuee,À rapprocher des parcours existants
-E079,Répétiteur,Élèves — diagnostic,/repetiteur/eleves/diagnostic,À rapprocher des parcours existants
+E078,Répétiteur,Élèves — liste attribuée,/repetiteur/eleves/liste-attribuee,"Lien vers un parcours, recette requise"
+E079,Répétiteur,Élèves — diagnostic,/repetiteur/eleves/diagnostic,"Lien vers un parcours, recette requise"
 E080,Répétiteur,Élèves — historique séances,/repetiteur/eleves/historique-seances,"Lien vers un parcours, recette requise"
-E081,Répétiteur,Élèves — rapport mensuel,/repetiteur/eleves/rapport-mensuel,À rapprocher des parcours existants
+E081,Répétiteur,Élèves — rapport mensuel,/repetiteur/eleves/rapport-mensuel,"Lien vers un parcours, recette requise"
 E082,Répétiteur,Séances,/repetiteur/seances,"Lien vers un parcours, recette requise"
 E083,Répétiteur,Séances — planning,/repetiteur/seances/planning,"Lien vers un parcours, recette requise"
-E084,Répétiteur,Séances — OTP début,/repetiteur/seances/otp-debut,À rapprocher des parcours existants
-E085,Répétiteur,Séances — rapport parent,/repetiteur/seances/rapport-parent,À rapprocher des parcours existants
+E084,Répétiteur,Séances — OTP début,/repetiteur/seances/otp-debut,"Lien vers un parcours, recette requise"
+E085,Répétiteur,Séances — rapport parent,/repetiteur/seances/rapport-parent,"Lien vers un parcours, recette requise"
 E086,Répétiteur,Séances — historique,/repetiteur/seances/historique,"Lien vers un parcours, recette requise"
 E087,Répétiteur,Outils pédagogiques,/repetiteur/outils-pedagogiques,"Lien vers un parcours, recette requise"
 E088,Répétiteur,Outils pédagogiques — bibliothèque cours,/repetiteur/outils-pedagogiques/bibliotheque-cours,"Lien vers un parcours, recette requise"
-E089,Répétiteur,Outils pédagogiques — hors connexion,/repetiteur/outils-pedagogiques/hors-connexion,À rapprocher des parcours existants
+E089,Répétiteur,Outils pédagogiques — hors connexion,/repetiteur/outils-pedagogiques/hors-connexion,"Lien vers la bibliothèque avec export local explicite sans corrigés, recette requise"
 E090,Répétiteur,Revenus,/repetiteur/revenus,"Lien vers un parcours, recette requise"
-E091,Répétiteur,Revenus — retrait,/repetiteur/revenus/retrait,À rapprocher des parcours existants
-E092,Répétiteur,Revenus — statut retrait,/repetiteur/revenus/statut-retrait,À rapprocher des parcours existants
-E093,Répétiteur,Revenus — historique,/repetiteur/revenus/historique,À rapprocher des parcours existants
-E094,Répétiteur,Revenus — paiement manquant,/repetiteur/revenus/paiement-manquant,À rapprocher des parcours existants
+E091,Répétiteur,Revenus — retrait,/repetiteur/revenus/retrait,"Lien vers un parcours, recette requise"
+E092,Répétiteur,Revenus — statut retrait,/repetiteur/revenus/statut-retrait,"Lien vers un parcours, recette requise"
+E093,Répétiteur,Revenus — historique,/repetiteur/revenus/historique,"Lien vers un parcours, recette requise"
+E094,Répétiteur,Revenus — paiement manquant,/repetiteur/revenus/paiement-manquant,"Lien vers un parcours, recette requise"
 E095,Répétiteur,Communication,/repetiteur/communication,"Lien vers un parcours, recette requise"
-E096,Répétiteur,Communication — avis,/repetiteur/communication/avis,À rapprocher des parcours existants
-E097,Répétiteur,Communication — réponse avis,/repetiteur/communication/reponse-avis,À rapprocher des parcours existants
-E098,Répétiteur,IA pédagogique,/repetiteur/ia-pedagogique,À rapprocher des parcours existants
-E099,Répétiteur,IA pédagogique — rapports,/repetiteur/ia-pedagogique/rapports,À rapprocher des parcours existants
-E100,Répétiteur,IA pédagogique — planning,/repetiteur/ia-pedagogique/planning,À rapprocher des parcours existants
+E096,Répétiteur,Communication — avis,/repetiteur/communication/avis,"Lien vers un parcours, recette requise"
+E097,Répétiteur,Communication — réponse avis,/repetiteur/communication/reponse-avis,"Lien vers un parcours, recette requise"
+E098,Répétiteur,IA pédagogique,/repetiteur/ia-pedagogique,"Lien vers un assistant facultatif, configuration du serveur et du rôle requise, recette requise"
+E099,Répétiteur,IA pédagogique — rapports,/repetiteur/ia-pedagogique/rapports,"Lien vers un assistant facultatif, configuration du serveur et du rôle requise, recette requise"
+E100,Répétiteur,IA pédagogique — planning,/repetiteur/ia-pedagogique/planning,"Lien vers un assistant facultatif, configuration du serveur et du rôle requise, recette requise"
 E101,Répétiteur,Emploi et formation,/repetiteur/emploi-et-formation,"Lien vers un parcours, recette requise"
-E102,Répétiteur,Emploi et formation — candidature,/repetiteur/emploi-et-formation/candidature,À rapprocher des parcours existants
-E103,Répétiteur,Emploi et formation — favoris,/repetiteur/emploi-et-formation/favoris,À rapprocher des parcours existants
-E104,Répétiteur,Emploi et formation — progression formation,/repetiteur/emploi-et-formation/progression-formation,À rapprocher des parcours existants
-E105,Répétiteur,Emploi et formation — abonnement,/repetiteur/emploi-et-formation/abonnement,À rapprocher des parcours existants
+E102,Répétiteur,Emploi et formation — candidature,/repetiteur/emploi-et-formation/candidature,"Lien vers un parcours, recette requise"
+E103,Répétiteur,Emploi et formation — favoris,/repetiteur/emploi-et-formation/favoris,"Lien vers un parcours, recette requise"
+E104,Répétiteur,Emploi et formation — progression formation,/repetiteur/emploi-et-formation/progression-formation,"Lien vers un parcours, recette requise"
+E105,Répétiteur,Emploi et formation — abonnement,/repetiteur/emploi-et-formation/abonnement,"Lien vers un parcours, recette requise"
 E106,Parent,Compte,/parent/compte,"Lien vers un parcours, recette requise"
-E107,Parent,Compte — OTP,/parent/compte/otp,À rapprocher des parcours existants
-E108,Parent,Compte — connexion,/parent/compte/connexion,À rapprocher des parcours existants
+E107,Parent,Compte — OTP,/parent/compte/otp,"Lien vers un parcours de connexion ou inscription par code SMS hors session, recette requise"
+E108,Parent,Compte — connexion,/parent/compte/connexion,"Lien vers un parcours de connexion ou inscription par code SMS hors session, recette requise"
 E109,Parent,Compte — profil,/parent/compte/profil,"Lien vers un parcours, recette requise"
-E110,Parent,Enfants,/parent/enfants,"Lien vers un parcours, recette requise"
+E110,Parent,Enfants,/parent/enfants,"Lien vers l’accueil parent et la rubrique Mes enfants, recette requise"
 E111,Parent,Enfants — historique,/parent/enfants/historique,"Lien vers un parcours, recette requise"
 E112,Parent,Recherche,/parent/recherche,"Lien vers un parcours, recette requise"
 E113,Parent,Recherche — liste,/parent/recherche/liste,"Lien vers un parcours, recette requise"
 E114,Parent,Recherche — carte,/parent/recherche/carte,"Lien vers un parcours, recette requise"
 E115,Parent,Recherche — favoris,/parent/recherche/favoris,"Lien vers un parcours, recette requise"
 E116,Parent,Recherche — historique,/parent/recherche/historique,"Lien vers un parcours, recette requise"
-E117,Parent,Géolocalisation,/parent/geolocalisation,À rapprocher des parcours existants
-E118,Parent,Géolocalisation — carte,/parent/geolocalisation/carte,À rapprocher des parcours existants
-E119,Parent,Géolocalisation — favoris adresses,/parent/geolocalisation/favoris-adresses,À rapprocher des parcours existants
-E120,Parent,Profils,/parent/profils,À rapprocher des parcours existants
-E121,Parent,Profils — avis vérifiés,/parent/profils/avis-verifies,À rapprocher des parcours existants
+E117,Parent,Géolocalisation,/parent/geolocalisation,"Lien vers un parcours, recette requise"
+E118,Parent,Géolocalisation — carte,/parent/geolocalisation/carte,"Lien vers un parcours, recette requise"
+E119,Parent,Géolocalisation — favoris adresses,/parent/geolocalisation/favoris-adresses,"Lien vers un parcours, recette requise"
+E120,Parent,Profils,/parent/profils,"Lien vers un parcours, recette requise"
+E121,Parent,Profils — avis vérifiés,/parent/profils/avis-verifies,"Lien vers un parcours, recette requise"
 E122,Parent,Réservation,/parent/reservation,"Lien vers un parcours, recette requise"
-E123,Parent,Réservation — devis,/parent/reservation/devis,À rapprocher des parcours existants
-E124,Parent,Réservation — modification,/parent/reservation/modification,À rapprocher des parcours existants
+E123,Parent,Réservation — devis,/parent/reservation/devis,"Lien vers un parcours, recette requise"
+E124,Parent,Réservation — modification,/parent/reservation/modification,"Lien vers un parcours, recette requise"
 E125,Parent,Réservation — calendrier,/parent/reservation/calendrier,"Lien vers un parcours, recette requise"
 E126,Parent,Réservation — historique,/parent/reservation/historique,"Lien vers un parcours, recette requise"
 E127,Parent,Paiements,/parent/paiements,"Lien vers un parcours, recette requise"
-E128,Parent,Paiements — carte,/parent/paiements/carte,À rapprocher des parcours existants
-E129,Parent,Paiements — séance,/parent/paiements/seance,À rapprocher des parcours existants
+E128,Parent,Paiements — carte,/parent/paiements/carte,"Lien vers les moyens Jèko disponibles, carte bancaire non prise en charge, recette requise"
+E129,Parent,Paiements — séance,/parent/paiements/seance,"Lien vers un parcours, recette requise"
 E130,Parent,Paiements — abonnement,/parent/paiements/abonnement,"Lien vers un parcours, recette requise"
 E131,Parent,Paiements — facture,/parent/paiements/facture,"Lien vers un parcours, recette requise"
 E132,Parent,Paiements — historique,/parent/paiements/historique,"Lien vers un parcours, recette requise"
@@ -143,24 +143,24 @@ E141,Parent,Suivi cours — historique,/parent/suivi-cours/historique,"Lien vers
 E142,Parent,Résultats,/parent/resultats,"Lien vers un parcours, recette requise"
 E143,Parent,Résultats — historique annuel,/parent/resultats/historique-annuel,"Lien vers un parcours, recette requise"
 E144,Parent,Communication,/parent/communication,"Lien vers un parcours, recette requise"
-E145,Parent,Communication — avis vérifié,/parent/communication/avis-verifie,À rapprocher des parcours existants
-E146,Parent,Communication — ticket,/parent/communication/ticket,À rapprocher des parcours existants
-E147,Parent,Communication — suivi ticket,/parent/communication/suivi-ticket,À rapprocher des parcours existants
-E148,Parent,IA parent,/parent/ia-parent,À rapprocher des parcours existants
-E149,Parent,IA parent — recherche,/parent/ia-parent/recherche,À rapprocher des parcours existants
-E150,Parent,IA parent — budget,/parent/ia-parent/budget,À rapprocher des parcours existants
-E151,Public,Accueil,/accueil,À rapprocher des parcours existants
+E145,Parent,Communication — avis vérifié,/parent/communication/avis-verifie,"Lien vers un parcours, recette requise"
+E146,Parent,Communication — ticket,/parent/communication/ticket,"Lien vers un parcours, recette requise"
+E147,Parent,Communication — suivi ticket,/parent/communication/suivi-ticket,"Lien vers un parcours, recette requise"
+E148,Parent,IA parent,/parent/ia-parent,"Lien vers un assistant facultatif, configuration du serveur et du rôle requise, recette requise"
+E149,Parent,IA parent — recherche,/parent/ia-parent/recherche,"Lien vers un assistant facultatif, configuration du serveur et du rôle requise, recette requise"
+E150,Parent,IA parent — budget,/parent/ia-parent/budget,"Lien vers un assistant facultatif, configuration du serveur et du rôle requise, recette requise"
+E151,Public,Accueil,/accueil,"Lien vers l’accueil public également accessible à la racine, recette requise"
 E152,Public,Recherche publique,/recherche-publique,"Lien vers un parcours, recette requise"
-E153,Public,Profil public répétiteur,/profil-public-repetiteur,À rapprocher des parcours existants
-E154,Public,À propos,/a-propos,À rapprocher des parcours existants
+E153,Public,Profil public répétiteur,/profil-public-repetiteur,"Lien vers la fiche consentie avec le paramètre fiche et une clé valide, recette requise"
+E154,Public,À propos,/a-propos,"Lien vers un parcours, recette requise"
 E155,Public,FAQ,/faq,"Lien vers un parcours, recette requise"
 E156,Public,Contact,/contact,"Lien vers un parcours, recette requise"
 E157,Public,Blog,/blog,"Lien vers un parcours, recette requise"
-E158,Public,Article,/article,À rapprocher des parcours existants
+E158,Public,Article,/article,"Lien vers la liste des articles ou un article publié avec le paramètre slug, recette requise"
 E159,Public,Conditions d'utilisation,/conditions-d-utilisation,"Lien vers un parcours, recette requise"
 E160,Public,Confidentialité,/confidentialite,"Lien vers un parcours, recette requise"
-E161,Public,Inscription,/inscription,À rapprocher des parcours existants
-E162,Public,Connexion,/connexion,À rapprocher des parcours existants
-E163,Public,Mot de passe oublié,/mot-de-passe-oublie,À rapprocher des parcours existants
-E164,Public,Vérification OTP,/verification-otp,À rapprocher des parcours existants
-E165,Public,Erreur 404,/erreur-404,À rapprocher des parcours existants
+E161,Public,Inscription,/inscription,"Lien vers un parcours de connexion ou inscription par code SMS hors session, recette requise"
+E162,Public,Connexion,/connexion,"Lien vers un parcours de connexion ou inscription par code SMS hors session, recette requise"
+E163,Public,Mot de passe oublié,/mot-de-passe-oublie,"Lien vers l’aide à la connexion sans mot de passe, recette requise"
+E164,Public,Vérification OTP,/verification-otp,"Lien vers un parcours de connexion ou inscription par code SMS hors session, recette requise"
+E165,Public,Erreur 404,/erreur-404,"Lien vers une page d’erreur visuelle, statut HTTP à vérifier, recette requise"

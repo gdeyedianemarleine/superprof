@@ -2,9 +2,9 @@ name: API et hébergement Web
 on:
   push:
     branches: [main]
-    paths: ['apps/services/api/**', 'apps/api/**', 'api/**', 'apps/requirements.txt', 'requirements.txt', '**/.python-version', 'vercel.json', 'build-web.mjs', 'apps/build-web.mjs', 'apps/vercel.json', 'apps/minprof-web.tgz', 'infra/vercel-*', '.github/workflows/api.yml']
+    paths: ['apps/services/api/**', 'apps/api/**', 'api/**', 'apps/requirements.txt', 'requirements.txt', '**/.python-version', 'vercel.json', 'build-web.mjs', 'apps/build-web.mjs', 'apps/vercel.json', 'apps/minprof-web.tgz', 'infra/vercel-*', 'infra/*seo_public.py', 'tests/requirements_catalog.py', 'docs/*.csv', 'docs/openapi.json', 'apps/flutter/web/**', '.github/workflows/api.yml']
   pull_request:
-    paths: ['apps/services/api/**', 'apps/api/**', 'api/**', 'apps/requirements.txt', 'requirements.txt', '**/.python-version', 'vercel.json', 'build-web.mjs', 'apps/build-web.mjs', 'apps/vercel.json', 'apps/minprof-web.tgz', 'infra/vercel-*', '.github/workflows/api.yml']
+    paths: ['apps/services/api/**', 'apps/api/**', 'api/**', 'apps/requirements.txt', 'requirements.txt', '**/.python-version', 'vercel.json', 'build-web.mjs', 'apps/build-web.mjs', 'apps/vercel.json', 'apps/minprof-web.tgz', 'infra/vercel-*', 'infra/*seo_public.py', 'tests/requirements_catalog.py', 'docs/*.csv', 'docs/openapi.json', 'apps/flutter/web/**', '.github/workflows/api.yml']
   workflow_dispatch:
 
 permissions:
@@ -38,6 +38,10 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Vérifier les liens du cahier des charges et les pages publiques
+        run: |
+          python3 tests/requirements_catalog.py
+          python3 -m unittest infra.test_seo_public
       - run: node --test infra/vercel-test.mjs
       - name: Vérifier Django dans le runtime Vercel
         run: |

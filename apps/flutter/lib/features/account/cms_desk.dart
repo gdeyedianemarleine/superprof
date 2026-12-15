@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../../network.dart';
 import '../../ui.dart';
 import 'contact.dart';
+import 'public_tutor.dart';
+import 'package:flutter/services.dart';
 export 'contact.dart' show ContactForm;
 
 const _kinds = {
@@ -21,10 +23,11 @@ class CmsDesk extends StatefulWidget {
     this.reader = false,
     this.public = false,
     this.category,
+    this.slug,
   });
   final Api api;
   final bool reader, public;
-  final String? category;
+  final String? category, slug;
   @override
   State<CmsDesk> createState() => _CmsDeskState();
 }
@@ -70,6 +73,7 @@ class _CmsDeskState extends State<CmsDesk> {
       path: history == null ? base : '$base/$history',
       queryParameters: {
         'page': '$index',
+        if (widget.slug != null) 'slug': widget.slug!,
         if (history == null && category != null) 'kind': category!,
         if (history == null && query.text.trim().isNotEmpty)
           'q': query.text.trim(),
@@ -166,6 +170,10 @@ class _CmsDeskState extends State<CmsDesk> {
 
   Widget card(Data item) {
     final live = item['published'] == item['number'];
+    final url =
+        widget.public && item['kind'] == 'article' && item['slug'] is String
+        ? publicWebLink(widget.api, '/article', {'slug': item['slug']})
+        : '';
     return panel(
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -185,6 +193,7 @@ class _CmsDeskState extends State<CmsDesk> {
             ],
           ),
           ExpansionTile(
+            initiallyExpanded: widget.slug != null,
             tilePadding: EdgeInsets.zero,
             title: bold(item['title'], 18),
             subtitle: item['description'] == ''
@@ -199,6 +208,25 @@ class _CmsDeskState extends State<CmsDesk> {
               ),
             ],
           ),
+          if (url.isNotEmpty)
+            TextButton.icon(
+              icon: const Icon(Icons.link),
+              label: const Text('Copier le lien de l’article'),
+              onPressed: () async {
+                try {
+                  await Clipboard.setData(ClipboardData(text: url));
+                  if (mounted)
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Lien copié.')),
+                    );
+                } catch (_) {
+                  if (mounted)
+                    ScaffoldMessenger.of(
+                      context,
+                    ).showSnackBar(SnackBar(content: SelectableText(url)));
+                }
+              },
+            ),
           if (editor) ...[
             txt(
               "${item['slug']} · ${item['published'] == null ? 'Hors ligne' : 'En ligne · v${item['published']}'}",
@@ -286,7 +314,7 @@ class _CmsDeskState extends State<CmsDesk> {
                     },
               secondary: true,
             )
-          else ...[
+          else if (widget.slug == null) ...[
             if (editor) ...[
               button(
                 'Nouveau brouillon',
@@ -348,7 +376,11 @@ class _CmsDeskState extends State<CmsDesk> {
             gap,
             button('Réessayer', () => load(index: page)),
           ] else if (items.isEmpty)
-            txt('Aucun contenu pour cette sélection.')
+            txt(
+              widget.slug == null
+                  ? 'Aucun contenu pour cette sélection.'
+                  : 'Cet article est indisponible.',
+            )
           else
             for (final item in items) ...[card(item), space],
           if (!waiting && error == null && (page > 1 || more))

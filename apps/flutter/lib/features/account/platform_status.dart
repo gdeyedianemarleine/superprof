@@ -20,16 +20,62 @@ class _PlatformStatusState extends State<PlatformStatus> {
     refresh();
   }
 
-  Future<void> refresh() async {
+  String? result;
+
+  Future<void> retry() async {
+    final session = widget.api.sessionId;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        scrollable: true,
+        title: const Text('Relancer les alertes internes ?'),
+        content: const Text(
+          'Jusqu’à 100 alertes en échec seront remises en file. Le service de notifications doit être actif. Chaque message reste présent une seule fois dans la boîte de réception. Aucun SMS ni e-mail ne sera envoyé.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Relancer'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        confirmed != true ||
+        busy ||
+        widget.api.sessionId != session)
+      return;
+    await refresh(retryFailed: true);
+  }
+
+  Future<void> refresh({bool retryFailed = false}) async {
     if (busy) return;
     setState(() {
       busy = true;
       error = null;
       report = null;
+      result = null;
     });
     final session = widget.api.sessionId;
     final timer = Stopwatch()..start();
     try {
+      if (retryFailed) {
+        final reply = await widget.api.call(
+          'admin/platform-status/retry-inbox',
+          {'confirm': true},
+        );
+        if (!mounted) return;
+        if (widget.api.sessionId != session) throw SessionExpired();
+        final queued = reply['queued'];
+        if (queued is! int || queued < 0 || queued > 100)
+          throw const FormatException();
+        result = 'Alertes remises en file · $queued';
+        timer.reset();
+      }
       final data = await widget.api.call('admin/platform-status') as Data;
       timer.stop();
       if (!mounted) return;
@@ -50,6 +96,7 @@ class _PlatformStatusState extends State<PlatformStatus> {
             actions['tickets'],
             actions['unassigned'],
             actions['payments'],
+            if (actions.containsKey('inboxFailed')) actions['inboxFailed'],
           ].any((v) => v is! int || v < 0)) {
         throw const FormatException();
       }
@@ -199,6 +246,28 @@ class _PlatformStatusState extends State<PlatformStatus> {
                       muted,
                     ),
                   ]),
+                  if (attention.containsKey('inboxFailed'))
+                    group('Notifications internes', Icons.notifications_none, [
+                      lineItem(
+                        'Alertes en échec',
+                        "${attention['inboxFailed']}",
+                        issue: attention['inboxFailed'] > 0,
+                      ),
+                      if (result != null) ...[gap, txt(result!, 14, green)],
+                      if (attention['inboxFailed'] > 0) ...[
+                        gap,
+                        txt(
+                          'Vérifiez Redis et le service de notifications avant de relancer les alertes.',
+                          14,
+                          muted,
+                        ),
+                        gap,
+                        OutlinedButton(
+                          onPressed: busy ? null : retry,
+                          child: const Text('Relancer les alertes'),
+                        ),
+                      ],
+                    ]),
                   group('Configuration des services', Icons.tune, [
                     gap,
                     txt(

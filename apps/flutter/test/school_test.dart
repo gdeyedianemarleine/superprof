@@ -6,11 +6,34 @@ import 'package:minprof/ui.dart';
 
 class _Api extends Api {
   Data? sent;
+  String? lastRoute;
   @override
   Future<dynamic> call(String route, [Data? body, String? method]) async {
+    lastRoute = route;
     if (body != null) sent = body;
+    final empty = route.endsWith('?period=week');
     return {
       'updated': DateTime.now().toIso8601String(),
+      'attendance': {
+        'completed': empty ? 0 : 1,
+        'cancelled': empty ? 0 : 1,
+        'other': 0,
+        'absences': empty ? 0 : 1,
+        'disputes': empty ? 0 : 1,
+        'rows': [
+          if (!empty)
+            for (final cancelled in [true, false])
+              {
+                'start': cancelled
+                    ? '2026-01-02T09:30:00Z'
+                    : '2026-01-01T10:00:00Z',
+                'subject': 'Français',
+                'state': cancelled ? 'Annulée' : 'Terminée',
+                'absence': cancelled,
+                'dispute': cancelled,
+              },
+        ],
+      },
       'stats': [
         {
           'subject': 'Français',
@@ -47,6 +70,57 @@ class _Api extends Api {
 }
 
 void main() {
+  testWidgets(
+    'P187 · assiduité, signalements cumulés et période vide à 320 px',
+    (t) async {
+      await t.binding.setSurfaceSize(const Size(320, 710));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      final api = _Api();
+      await t.pumpWidget(
+        MaterialApp(
+          theme: theme(),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: SchoolPanel(
+                api: api,
+                parent: true,
+                choices: const {'a': 'Élève'},
+                subjects: const [],
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(find.text('Cours terminés · 1'), findsOneWidget);
+      expect(find.text('Réservations annulées · 1'), findsOneWidget);
+      expect(find.text('Séances avec absence signalée · 1'), findsOneWidget);
+      expect(find.text('Séances avec litige signalé · 1'), findsOneWidget);
+      final detail = find.text('Détail des séances (2)');
+      await t.ensureVisible(detail);
+      await t.pumpAndSettle();
+      await t.tap(detail);
+      await t.pumpAndSettle();
+      expect(find.text('Annulée'), findsOneWidget);
+      expect(find.text('Absence signalée'), findsOneWidget);
+      expect(find.text('Litige signalé'), findsOneWidget);
+      expect(find.text('02/01 à 09 h 30 · Français'), findsOneWidget);
+      final period = find.byType(DropdownButtonFormField<String>).last;
+      await t.ensureVisible(period);
+      await t.pumpAndSettle();
+      await t.tap(period);
+      await t.pumpAndSettle();
+      await t.drag(find.byType(ListView).last, const Offset(0, 220));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Cette semaine').last);
+      await t.pumpAndSettle();
+      expect(api.lastRoute, 'school/learners/a?period=week');
+      expect(find.textContaining('Aucune séance à présenter'), findsOneWidget);
+      expect(find.text('Absence signalée'), findsNothing);
+      expect(t.takeException(), isNull);
+    },
+  );
+
   for (final parent in [true, false]) {
     testWidgets('Résultats scolaires parent=$parent', (t) async {
       t.view.physicalSize = const Size(360, 760);
@@ -92,6 +166,7 @@ void main() {
         await t.pumpAndSettle();
       } else {
         expect(find.text('Déclarer un résultat'), findsNothing);
+        expect(find.textContaining('Assiduité'), findsNothing);
         await t.ensureVisible(find.byType(ExpansionTile));
         await t.tap(find.byType(ExpansionTile));
         await t.pumpAndSettle();

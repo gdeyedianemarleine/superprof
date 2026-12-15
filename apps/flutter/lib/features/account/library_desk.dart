@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../../network.dart';
 
@@ -12,8 +14,35 @@ const _types = [
   'Corrigé',
 ];
 
+Future<void> _download(String contents) async {
+  await FilePicker.platform.saveFile(
+    fileName: 'minprof-support.txt',
+    bytes: utf8.encode(contents),
+  );
+}
+
+// Seuls les champs de l'énoncé sont autorisés dans le fichier local.
+String _statement(Data row) {
+  final result = StringBuffer()
+    ..writeln(row['title'])
+    ..writeln("${row['kind']} · ${row['subject']} · ${row['grade']}")
+    ..writeln()
+    ..writeln(row['body']);
+  int index = 0;
+  for (final question in row['questions']) {
+    result
+      ..writeln()
+      ..writeln("${++index}. ${question['prompt']}");
+    for (final choice in question['choices']) {
+      result.writeln("• $choice");
+    }
+  }
+  return result.toString();
+}
+
 class LibraryDesk extends StatefulWidget {
-  const LibraryDesk({super.key, required this.api});
+  const LibraryDesk({super.key, required this.api, this.download = _download});
+  final Future<void> Function(String) download;
   final Api api;
   @override
   State<LibraryDesk> createState() => _LibraryState();
@@ -26,10 +55,12 @@ class _LibraryState extends State<LibraryDesk> {
   List<Data> items = [];
   Data? document;
   final scroll = ScrollController();
+  late final String session;
 
   @override
   void initState() {
     super.initState();
+    session = widget.api.sessionId;
     fetch();
   }
 
@@ -237,6 +268,46 @@ class _LibraryState extends State<LibraryDesk> {
       ],
     ),
   ];
+  Future<void> export(Data row) async {
+    if (busy) return;
+    final consent = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        scrollable: true,
+        title: const Text('Copie hors connexion'),
+        content: const Text(
+          'L’énoncé sera enregistré en texte lisible sur cet appareil, sans le corrigé. Toute personne ayant accès au fichier pourra le lire après déconnexion. Utilisez un appareil personnel et supprimez la copie après usage. Vérifiez que le texte ne contient aucun nom d’élève, aucune coordonnée ni information privée.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('J’ai vérifié le texte'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || consent != true) return;
+    await request(() async {
+      if (session != widget.api.sessionId) throw SessionExpired();
+      final Data fresh = await widget.api.call(
+        "me/library/${row['id']}?offline=1",
+      );
+      if (!mounted) return;
+      if (session != widget.api.sessionId) throw SessionExpired();
+      if (fresh['id'] != row['id'] ||
+          fresh['version'] != row['version'] ||
+          fresh['kind'] == 'Corrigé' ||
+          _statement(fresh) != _statement(row)) {
+        throw 'Le support a changé. Rouvrez-le et vérifiez son contenu.';
+      }
+      await widget.download(_statement(fresh));
+    });
+  }
+
   List<Widget> view(Data row) {
     final questions = row['questions'] as List;
     final reveal = row.containsKey('answers');
@@ -282,6 +353,12 @@ class _LibraryState extends State<LibraryDesk> {
         icon: Icon(reveal ? Icons.visibility_off : Icons.visibility),
         label: Text(reveal ? 'Masquer le corrigé' : 'Voir le corrigé privé'),
       ),
+      if (row['kind'] != 'Corrigé')
+        OutlinedButton.icon(
+          onPressed: () => export(row),
+          icon: const Icon(Icons.download_outlined),
+          label: const Text('Enregistrer hors connexion'),
+        ),
       FilledButton(
         onPressed: () => read(row, edit: true),
         child: const Text('Modifier'),

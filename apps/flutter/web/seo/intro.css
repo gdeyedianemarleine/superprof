@@ -1,0 +1,12 @@
+#intro {
+  margin: clamp(24px, 12vh, 132px) auto;
+  padding: 0 22px;
+  max-width: 640px;
+  color: #142d43;
+  font: 1.05rem/1.55 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+#intro strong, #intro a { color: #00695c }
+#intro h1 { font-size: clamp(1.65rem, 5vw, 2.5rem); line-height: 1.18 }
+#intro nav { display: flex; flex-wrap: wrap; gap: 8px 22px }
+#intro a { display: inline-block; padding: 12px 0; text-underline-offset: 4px }

@@ -390,12 +390,24 @@ def snapshot(s, *, renew=True):
     start = date(s.filters["start"]) if s.filters.get("start") else t + mins(45)
     items = candidates(s.session.owner, s.home, s.filters, start, t, page_size=20)
     profiles = {item["tutor"]: item for item in items}
+    from django.db.models import Case, When, Value
+    from .review_replies import blocked
+    from .profile_facts import add_qualifications
+
+    add_qualifications(profiles)
     reviews = (
         Booking.objects.filter(
             tutor_id__in=profiles.keys(), rating__isnull=False, state="Terminée"
         )
         .filter(Q(moderation__isnull=True) | Q(moderation__state="Rétabli"))
         .annotate(
+            published_reply=Case(
+                When(
+                    Q(review_reply__state="published") & ~blocked(),
+                    then=F("review_reply__text"),
+                ),
+                default=Value(""),
+            ),
             total_reviews=Window(Count("id"), partition_by=F("tutor_id")),
             review_number=Window(
                 RowNumber(),
@@ -406,12 +418,15 @@ def snapshot(s, *, renew=True):
         .filter(review_number__lte=10)
         .order_by("tutor_id", "review_number")
     )
-    for uid, rating, text, count in reviews.values_list(
-        "tutor_id", "rating", "review", "total_reviews"
+    for uid, rating, text, count, reply in reviews.values_list(
+        "tutor_id", "rating", "review", "total_reviews", "published_reply"
     ):
         item = profiles[str(uid)]
         item["count"] = count
-        item["reviews"].append(dict(rating=rating, review=display_public(text)))
+        row = dict(rating=rating, review=display_public(text))
+        if reply:
+            row["reply"] = display_public(reply)
+        item["reviews"].append(row)
     zones = group_zones(items, s.home.area)
     if s.version == 2 and renew:
         found = {

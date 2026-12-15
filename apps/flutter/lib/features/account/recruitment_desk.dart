@@ -17,7 +17,13 @@ const _states = {
 };
 
 class RecruitmentDesk extends StatefulWidget {
-  const RecruitmentDesk({super.key, required this.api, this.teacher = false});
+  const RecruitmentDesk({
+    super.key,
+    required this.api,
+    this.teacher = false,
+    this.initial = '',
+  });
+  final String initial;
   final Api api;
   final bool teacher;
   @override
@@ -38,6 +44,32 @@ class _Desk extends State<RecruitmentDesk> {
   @override
   void initState() {
     super.initState();
+    if (teacher) {
+      switch (widget.initial) {
+        case 'jobs':
+          kind = 'job';
+        case 'progress':
+          tab = 1;
+          kind = 'course';
+        case 'favorites':
+          tab = 2;
+        case 'subscription':
+          tab = 3;
+      }
+    } else {
+      switch (widget.initial) {
+        case 'validation':
+          filters = {'state': 'draft'};
+        case 'applications':
+          tab = 1;
+        case 'candidates':
+          tab = 1;
+          kind = 'job';
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) filter();
+          });
+      }
+    }
     load();
   }
 
@@ -47,7 +79,10 @@ class _Desk extends State<RecruitmentDesk> {
     super.dispose();
   }
 
+  int loadId = 0;
+  late final session = widget.api.sessionId;
   Future<void> load() async {
+    final id = ++loadId;
     setState(() {
       busy = true;
       error = null;
@@ -63,15 +98,19 @@ class _Desk extends State<RecruitmentDesk> {
           ...filters,
         },
       );
+      if (session != widget.api.sessionId) throw SessionExpired();
       final fresh = await widget.api.call(url.toString());
-      if (!mounted) return;
+      if (!mounted || id != loadId) return;
+      if (session != widget.api.sessionId) throw SessionExpired();
       data = fresh as Data;
       page = data!['page'];
       if (scroll.hasClients) scroll.jumpTo(0);
+    } on SessionExpired {
+      if (mounted && id == loadId) Navigator.of(context).pop(true);
     } catch (e) {
-      error = e.toString();
+      if (id == loadId) error = e.toString();
     } finally {
-      if (mounted) setState(() => busy = false);
+      if (mounted && id == loadId) setState(() => busy = false);
     }
   }
 
@@ -167,6 +206,8 @@ class _Desk extends State<RecruitmentDesk> {
                           warning = null;
                         });
                         try {
+                          if (session != widget.api.sessionId)
+                            throw SessionExpired();
                           await save({...values});
                           if (ctx.mounted) Navigator.pop(ctx, true);
                         } catch (e) {
@@ -203,6 +244,7 @@ class _Desk extends State<RecruitmentDesk> {
     },
     (d) async {
       filters = {
+        if (filters.containsKey('state')) 'state': filters['state']!,
         for (final k in d.keys)
           if (d[k] != '') k: d[k],
       };
@@ -361,7 +403,24 @@ class _Desk extends State<RecruitmentDesk> {
               gap,
               LinearProgressIndicator(value: progress / steps),
               gap,
-              txt('$progress / $steps étapes terminées'),
+              txt(
+                '$progress / $steps étapes terminées · ${(100 * progress / steps).round()} %',
+              ),
+              if (teacher && progress < steps) ...[
+                gap,
+                panel(
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      bold('À suivre · étape ${progress + 1}', 15, green),
+                      gap,
+                      txt(row['chapters'][progress]),
+                    ],
+                  ),
+                  padding: 12,
+                  color: mint,
+                ),
+              ],
               if (teacher)
                 for (final (index, chapter)
                     in (row['chapters'] as List).indexed)
@@ -418,7 +477,18 @@ class _Desk extends State<RecruitmentDesk> {
                 act('Archiver', 'archive'),
               ],
               if (applications && teacher && tracks && progress < steps)
-                act('Valider l’étape ${progress + 1}', 'advance'),
+                TextButton(
+                  onPressed: busy
+                      ? null
+                      : () => command(
+                          'Confirmer cette étape ?',
+                          path,
+                          action('advance'),
+                          note:
+                              'Je confirme avoir terminé l’étape ${progress + 1} de la formation « ${post["title"]} ». Cette progression est déclarative. L’attestation nécessite une validation administrative.',
+                        ),
+                  child: Text('Valider l’étape ${progress + 1}'),
+                ),
               if (applications && !teacher) ...[
                 if (state == 'completed')
                   act('Délivrer l’attestation', 'certify'),
@@ -469,7 +539,7 @@ class _Desk extends State<RecruitmentDesk> {
     final tabs = [
       'Annonces',
       teacher ? 'Mon suivi' : 'Candidatures',
-      if (teacher) 'Favoris',
+      if (teacher) ...['Favoris', 'Abonnement'],
     ];
     final current = data;
     return ListView(
@@ -501,45 +571,80 @@ class _Desk extends State<RecruitmentDesk> {
           ],
         ),
         gap,
-        Wrap(
-          spacing: 6,
-          runSpacing: 4,
-          children: [
-            for (final k in _kinds.entries)
-              FilterChip(
-                label: Text(k.value),
-                selected: kind == k.key,
-                onSelected: busy
-                    ? null
-                    : (selected) {
-                        kind = selected ? k.key : null;
-                        page = 1;
-                        load();
-                      },
+        if (!teacher && !applications)
+          Wrap(
+            spacing: 6,
+            children: [
+              for (final status in ['draft', 'published', 'archived'])
+                FilterChip(
+                  label: Text(
+                    status == 'draft' ? 'À valider' : _states[status]!,
+                  ),
+                  selected: filters['state'] == status,
+                  onSelected: busy
+                      ? null
+                      : (enable) {
+                          if (enable) {
+                            filters['state'] = status;
+                          } else {
+                            filters.remove('state');
+                          }
+                          page = 1;
+                          load();
+                        },
+                ),
+            ],
+          ),
+        if (tab != 3)
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              for (final k in _kinds.entries)
+                FilterChip(
+                  label: Text(k.value),
+                  selected: kind == k.key,
+                  onSelected: busy
+                      ? null
+                      : (selected) {
+                          kind = selected ? k.key : null;
+                          page = 1;
+                          load();
+                        },
+                ),
+              TextButton.icon(
+                onPressed: busy ? null : filter,
+                icon: const Icon(Icons.tune),
+                label: const Text('Filtrer'),
               ),
-            TextButton.icon(
-              onPressed: busy ? null : filter,
-              icon: const Icon(Icons.tune),
-              label: const Text('Filtrer'),
-            ),
-            if (filters.isNotEmpty || kind != null)
-              TextButton(
-                onPressed: busy
-                    ? null
-                    : () {
-                        filters = {};
-                        kind = null;
-                        page = 1;
-                        load();
-                      },
-                child: const Text('Effacer les filtres'),
-              ),
-          ],
-        ),
+              if (filters.isNotEmpty || kind != null)
+                TextButton(
+                  onPressed: busy
+                      ? null
+                      : () {
+                          filters = {};
+                          kind = null;
+                          page = 1;
+                          load();
+                        },
+                  child: const Text('Effacer les filtres'),
+                ),
+            ],
+          ),
         space,
         if (!teacher)
           button('Nouvelle annonce', busy ? null : create, icon: Icons.add),
-        if (teacher && current != null)
+        if (teacher && tab == 3) ...[
+          bold('Gérer mes alertes', 20),
+          space,
+          txt(
+            'Recevez une notification dans votre boîte privée à chaque nouvelle publication. Vous pouvez retirer votre consentement à tout moment, sans modifier vos inscriptions ou vos candidatures.',
+            15,
+            muted,
+          ),
+          space,
+        ],
+        if (teacher && current != null && (tab == 3 || widget.initial.isEmpty))
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Alertes emploi et formation'),
@@ -553,12 +658,15 @@ class _Desk extends State<RecruitmentDesk> {
                     v ? 'Activer les alertes ?' : 'Désactiver les alertes ?',
                     'careers/subscription',
                     {'enabled': v},
+                    note: v
+                        ? 'J’accepte de recevoir les nouvelles publications dans MINPROF. Aucun SMS ou e-mail ne sera envoyé.'
+                        : 'Vous ne recevrez plus de nouvelles alertes. Les inscriptions et les favoris seront conservés.',
                   ),
           ),
         space,
         if (busy) const LinearProgressIndicator(),
         if (error != null) ...[txt(error!), button('Réessayer', load)],
-        if (current != null) ...[
+        if (current != null && tab != 3) ...[
           txt(
             "${current['total']} résultat(s) · ${dateStr(current['updated'])}",
             14,

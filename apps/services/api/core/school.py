@@ -9,9 +9,11 @@ from .insights_export import pdf
 from datetime import date, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 
+from django.db.models import Exists, OuterRef
 from django.utils import timezone
 from .common import audit, banned, limit, now, one, open_box, require, seal
-from .models import Block, Booking, Child, SchoolRecord, Subject
+from .lessons import BEFORE, CHECK, DONE, REVIEW, RUN
+from .models import Block, Booking, Child, Event, SchoolRecord, Subject, Ticket
 from .public_text import clean_public, display_public
 
 FAMILY = "school/learners/<uuid:id>"
@@ -238,21 +240,63 @@ def grade_summary(first, last, rows, stats):
     return dict(content=b64encode(pdf(lines, school=True)).decode("ascii"))
 
 
+def attendance(bookings, first, last, stamp):
+    # Un dossier du support peut concerner autre chose qu'un litige.
+    # Une même réservation peut avoir plusieurs signalements et un état final.
+    selected = (
+        bookings.filter(
+            state__in=[*BEFORE, RUN, CHECK, DONE, REVIEW, "Annulée"],
+            start__date__range=(first, last),
+            start__lte=stamp,
+        )
+        .annotate(
+            dispute=Exists(
+                Event.objects.filter(resource=OuterRef("pk"), action="dispute")
+            ),
+            absence=Exists(
+                Ticket.objects.filter(booking_id=OuterRef("pk"), kind="absence")
+            ),
+        )
+        .order_by("-start", "pk")
+        .values("pk", "start", "state", "quote__filters__subject", "dispute", "absence")
+    )
+    rows = [
+        dict(
+            lesson=str(item["pk"]),
+            start=item["start"].isoformat(),
+            subject=display_public(item["quote__filters__subject"]),
+            state=item["state"],
+            dispute=item["dispute"],
+            absence=item["absence"],
+        )
+        for item in selected
+    ]
+    completed = sum(row["state"] == DONE for row in rows)
+    cancelled = sum(row["state"] == "Annulée" for row in rows)
+    return dict(
+        completed=completed,
+        cancelled=cancelled,
+        other=len(rows) - completed - cancelled,
+        disputes=sum(row["dispute"] for row in rows),
+        absences=sum(row["absence"] for row in rows),
+        rows=rows,
+    )
+
+
 def handle(r, p, id, s, d):
     parent = p == FAMILY
     require(s.role == ("parent" if parent else "teacher"), "Accès refusé.", 403)
     write = r.method == "POST"
     lesson = None
-    lessons = Booking.objects.filter(
-        state="Terminée",
+    bookings = Booking.objects.filter(
         tutor__fixture=s.owner.fixture,
         quote__parent__fixture=s.owner.fixture,
     )
     if parent:
         children = Child.objects.filter(owner=s.owner)
         child = one(children.select_for_update() if write else children, pk=id)
-        lessons = (
-            lessons.filter(child=child, quote__parent=s.owner)
+        bookings = (
+            bookings.filter(child=child, quote__parent=s.owner)
             .exclude(
                 tutor_id__in=Block.objects.filter(owner=s.owner).values("target_id")
             )
@@ -260,8 +304,9 @@ def handle(r, p, id, s, d):
                 tutor_id__in=Block.objects.filter(target=s.owner).values("owner_id")
             )
         )
+        lessons = bookings.filter(state=DONE)
     else:
-        lessons = lessons.filter(tutor=s.owner)
+        lessons = bookings.filter(tutor=s.owner, state=DONE)
         lesson = one(
             lessons.select_for_update(of=("self",)) if write else lessons, pk=id
         )
@@ -344,11 +389,15 @@ def handle(r, p, id, s, d):
         audit(s.owner, "Export PDF des résultats scolaires", child)
         return grade_summary(first, last, rows, stats)
     audit(s.owner, "Consultation des résultats scolaires", child if parent else lesson)
-    return dict(
+    stamp = now()
+    result = dict(
         start=first.isoformat(),
         end=last.isoformat(),
-        updated=now().isoformat(),
+        updated=stamp.isoformat(),
         stats=stats,
         grades=rows,
         reports=reports,
     )
+    if parent:
+        result["attendance"] = attendance(bookings, first, last, stamp)
+    return result

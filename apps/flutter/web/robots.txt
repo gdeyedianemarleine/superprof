@@ -1,0 +1,18 @@
+User-agent: *
+Disallow: /
+Allow: /$
+Allow: /a-propos$
+Allow: /recherche-publique$
+Allow: /contact$
+Allow: /sitemap.xml$
+Allow: /seo/partage.png$
+Allow: /seo/intro.css$
+Allow: /main.dart.js$
+Allow: /flutter_bootstrap.js$
+Allow: /flutter.js$
+Allow: /assets/
+Allow: /canvaskit/
+Allow: /icons/
+Allow: /favicon.png$
+
+Sitemap: https://superprof-apps.vercel.app/sitemap.xml

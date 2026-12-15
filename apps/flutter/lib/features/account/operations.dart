@@ -6,6 +6,31 @@ import 'payment_review.dart';
 import 'billing_desk.dart';
 import 'finance_monitor.dart';
 import 'payout_desk.dart';
+import 'incident_desk.dart';
+
+import 'cost_ledger.dart';
+import 'curriculum_desk.dart';
+
+import 'verification_monitor.dart';
+import 'tutor_invites.dart';
+import 'marketing_optouts.dart';
+
+import 'payment_options.dart';
+import 'advisor_desk.dart';
+import 'demand_report.dart';
+import 'quality_insights.dart';
+import 'report_templates.dart';
+
+import 'duplicate_monitor.dart';
+import 'finance_targets.dart';
+import 'coverage_map.dart';
+import 'account_records.dart';
+
+import 'withdrawal_desk.dart';
+import 'payout_history.dart';
+import 'learning_monitor.dart';
+import 'support_monitor.dart';
+
 import 'plan_refund_desk.dart';
 import 'subscription_monitor.dart';
 import 'campaign_desk.dart';
@@ -492,6 +517,28 @@ class _OperationsPanelState extends State<OperationsPanel> {
     }
     final screen = switch (name) {
       'financeMonitor' => FinanceMonitor(api: widget.api),
+      'withdrawals' => WithdrawalDesk(api: widget.api, admin: true),
+      'payoutHistory' => PayoutHistory(api: widget.api, admin: true),
+      'learning' => LearningMonitor(api: widget.api),
+      'supportMonitor' => SupportMonitor(api: widget.api),
+      'duplicates' => DuplicateMonitor(api: widget.api),
+      'targets' => FinanceTargets(api: widget.api),
+      'map' => CoverageMapDesk(api: widget.api, initialLayer: 'demand'),
+      'familyRecords' => AccountRecords(api: widget.api, role: 'parent'),
+      'tutorRecords' => AccountRecords(api: widget.api, role: 'teacher'),
+      'methods' => PaymentOptions(api: widget.api, admin: true),
+      'advisor' => AdvisorDesk(api: widget.api),
+      'advisorSettings' => AdvisorDesk(api: widget.api, manage: true),
+      'demand' => DemandReport(api: widget.api, section: 'activity'),
+      'quality' => QualityInsights(api: widget.api, initialTab: 'reviews'),
+      'templates' => ReportTemplates(api: widget.api),
+      'verification' => VerificationMonitor(api: widget.api, admin: true),
+      'newTutor' => TutorInvites(api: widget.api, admin: true),
+      'editTutor' => TutorInvites(api: widget.api, admin: true, edit: true),
+      'optouts' => MarketingOptouts(api: widget.api),
+      'costLedger' => CostLedger(api: widget.api),
+      'curriculum' => CurriculumDesk(api: widget.api, admin: true),
+      'incidents' => IncidentDesk(api: widget.api, admin: true),
       'payouts' => PayoutDesk(api: widget.api),
       'planRefunds' => PlanRefundDesk(api: widget.api),
       'billing' => BillingDesk(api: widget.api, admin: true),
@@ -644,7 +691,12 @@ class _OperationsPanelState extends State<OperationsPanel> {
                       checked: section == item,
                       child: Text(item.label),
                     ),
-                  for (final item in _desks.entries)
+                  for (final item in [
+                    for (final group in _toolGroups.values)
+                      for (final name in group)
+                        if (_desks.containsKey(name))
+                          MapEntry(name, _desks[name]!),
+                  ])
                     PopupMenuItem(
                       value: item.key,
                       child: Row(
@@ -844,24 +896,46 @@ const _toolGroups = {
     'overview',
     'insights',
     'finance',
+    'reservations',
+    'demand',
+    'supportMonitor',
+    'incidents',
+  ],
+  'Personnes et accès': [
+    'users',
+    'team',
+    'journal',
+    'verification',
+    'tutorRecords',
+    'familyRecords',
+    'newTutor',
+    'editTutor',
+    'jobs',
+  ],
+  'Suivi financier': [
     'financeMonitor',
+    'targets',
     'payouts',
+    'payoutHistory',
+    'withdrawals',
     'paymentReview',
+    'costLedger',
+    'methods',
+    'duplicates',
     'billing',
     'planRefunds',
-    'reservations',
   ],
-  'Personnes et accès': ['users', 'team', 'journal', 'jobs'],
-  'Offre et territoire': [
+  'Pédagogie': [
     'subjects',
     'education',
-    'coverage',
-    'zones',
-    'plans',
-    'subscriptions',
+    'curriculum',
+    'learning',
+    'templates',
+    'quality',
   ],
-  'Communication': ['cms', 'campaigns'],
-  'Administration technique': ['status'],
+  'Offre et territoire': ['coverage', 'map', 'zones', 'plans', 'subscriptions'],
+  'Communication': ['cms', 'campaigns', 'optouts'],
+  'Administration technique': ['status', 'advisor', 'advisorSettings'],
 };
 
 typedef _Tool = ({IconData icon, String label, String hint});
@@ -875,6 +949,116 @@ const Map<String, _Tool> _desks = {
     label: 'Supervision financière',
     icon: Icons.monitor_heart_outlined,
     hint: 'Soldes, remboursements et état des renouvellements',
+  ),
+  'withdrawals': (
+    label: 'Demandes de retrait',
+    icon: Icons.payments_outlined,
+    hint: 'Examiner les demandes des répétiteurs',
+  ),
+  'payoutHistory': (
+    label: 'Historique des reversements',
+    icon: Icons.history,
+    hint: 'Versements confirmés et pièces par période',
+  ),
+  'learning': (
+    label: 'Suivi pédagogique',
+    icon: Icons.school_outlined,
+    hint: 'Dossiers, diagnostics et progression par période',
+  ),
+  'supportMonitor': (
+    label: 'Suivi de l’assistance',
+    icon: Icons.support_agent,
+    hint: 'Tickets, délais et réaffectation',
+  ),
+  'duplicates': (
+    label: 'Paiements en double',
+    icon: Icons.difference_outlined,
+    hint: 'Contrôler les opérations à rapprocher',
+  ),
+  'targets': (
+    label: 'Budgets mensuels',
+    icon: Icons.savings_outlined,
+    hint: 'Objectifs de commission et écarts',
+  ),
+  'map': (
+    label: 'Carte de couverture',
+    icon: Icons.map_outlined,
+    hint: 'Offre, demande et rapport anonymisé',
+  ),
+  'familyRecords': (
+    label: 'Dossiers familles',
+    icon: Icons.family_restroom,
+    hint: 'Profil familial et activité',
+  ),
+  'tutorRecords': (
+    label: 'Dossiers répétiteurs',
+    icon: Icons.badge_outlined,
+    hint: 'Offres, prestations et modifications',
+  ),
+  'methods': (
+    label: 'Moyens de paiement',
+    icon: Icons.credit_card,
+    hint: 'Carte bancaire et disponibilité de Jèko',
+  ),
+  'advisor': (
+    label: 'Assistant IA',
+    icon: Icons.auto_awesome_outlined,
+    hint: 'Préparer des brouillons à vérifier',
+  ),
+  'advisorSettings': (
+    label: 'Configuration de l’assistant',
+    icon: Icons.settings_outlined,
+    hint: 'Activer le service par rôle et suivre les usages',
+  ),
+  'demand': (
+    label: 'Rapport des réservations',
+    icon: Icons.show_chart,
+    hint: 'Activité, demandes et prévisions',
+  ),
+  'quality': (
+    label: 'Qualité des séances',
+    icon: Icons.reviews_outlined,
+    hint: 'Indicateurs des avis et rapports',
+  ),
+  'templates': (
+    label: 'Modèles de rapports',
+    icon: Icons.article_outlined,
+    hint: 'Consignes pédagogiques et versions',
+  ),
+  'verification': (
+    label: 'Suivi des candidatures',
+    icon: Icons.verified_outlined,
+    hint: 'Vérifier les affectations des dossiers',
+  ),
+  'newTutor': (
+    label: 'Inviter un répétiteur',
+    icon: Icons.person_add_outlined,
+    hint: 'Demander une candidature à un compte vérifié',
+  ),
+  'editTutor': (
+    label: 'Proposer une modification',
+    icon: Icons.manage_accounts_outlined,
+    hint: 'Langue de cours avec accord du répétiteur',
+  ),
+  'optouts': (
+    label: 'Désabonnements',
+    icon: Icons.unsubscribe_outlined,
+    hint: 'Contrôler les demandes de retrait du consentement',
+  ),
+  'costLedger': (
+    label: 'Journal des charges',
+    icon: Icons.account_balance_outlined,
+    hint: 'Dépenses, fiscalité et résultat indicatif',
+  ),
+  'curriculum': (
+    label: 'Référentiel scolaire',
+    icon: Icons.menu_book_outlined,
+    hint: 'Programmes, établissements et examens',
+  ),
+  'incidents': (
+    label: 'Signalements confidentiels',
+    icon: Icons.health_and_safety_outlined,
+    hint: 'Protection des mineurs et suivi des incidents',
   ),
   'payouts': (
     label: 'Reversements et commissions',

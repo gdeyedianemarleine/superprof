@@ -5,7 +5,7 @@ from django.core.management import call_command
 from django.test import TestCase, override_settings
 
 from .tests import api, login
-from .models import Account, Session
+from .models import Account, Session, Event, InboxDelivery
 
 
 @override_settings(
@@ -51,4 +51,21 @@ class PlatformStatusTests(TestCase):
         self.assertEqual(db["pending"], 0)
         self.assertTrue(db["postgis"] and db["btreeGist"])
         self.assertGreaterEqual(db["latencyMs"], 0)
-        self.assertEqual(set(data["attention"]), {"tickets", "payments", "unassigned"})
+        self.assertEqual(set(data["attention"]), {"tickets", "payments", "unassigned", "inboxFailed"})
+
+    def test_retry_is_controlled_and_private(self):
+        user = Account.objects.filter(roles__contains=["parent"]).first()
+        route = self.path + "/retry-inbox"
+        event = Event.objects.create(recipient=user, action="Privé", resource=user.pk)
+        item = InboxDelivery.objects.create(event=event, attempts=5)
+        self.assertEqual(api(self.admin, self.path)["attention"]["inboxFailed"], 1)
+        api(self.parent, route, {"confirm": True}, 403)
+        api(self.admin, route, {"confirm": 1}, 422)
+        api(self.admin, route, {"confirm": True, "recipient": str(user.pk)}, 422)
+        self.assertEqual(api(self.admin, route, {"confirm": True}), {"queued": 1})
+        self.assertEqual(api(self.admin, route, {"confirm": True}), {"queued": 0})
+        item.refresh_from_db()
+        self.assertIsNotNone(item.due)
+        self.assertEqual(item.attempts, 0)
+        self.assertEqual(Event.objects.filter(recipient=user, action="Privé").count(), 1)
+        self.assertEqual(api(self.admin, self.path)["attention"]["inboxFailed"], 0)

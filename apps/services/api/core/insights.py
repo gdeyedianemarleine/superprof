@@ -2,7 +2,7 @@
 
 from base64 import b64encode
 from datetime import datetime, time, timedelta
-from django.db.models import Avg, Count, Q, Sum, F
+from django.db.models import Avg, Count, Max, Q, Sum, F
 from django.db.models.functions import TruncDate
 from django.utils import timezone
 from . import coverage, settlements
@@ -21,6 +21,53 @@ VISIBLE = Q(moderation__isnull=True) | Q(moderation__state="Rétabli")
 
 def ratio(n, total):
     return round(100 * n / total, 1) if total else None
+
+
+def parent_activity(stamp, fixture):
+    """A063 A067 A068. Photographie actuelle indépendante des dates du rapport."""
+    # Une seule ligne par famille même lorsque plusieurs enfants ont suivi des cours.
+    done = Q(
+        quote__booking__state="Terminée",
+        quote__booking__closed__lte=stamp,
+        quote__booking__tutor__fixture=fixture,
+        quote__offer__tutor__fixture=fixture,
+        quote__booking__child__owner_id=F("pk"),
+    )
+    parents = Account.objects.filter(
+        active=True,
+        fixture=fixture,
+        roles__contains=["parent"],
+        roles__contained_by=["parent", "teacher"],
+    ).annotate(
+        last_done=Max("quote__booking__closed", filter=done),
+        completed=Count("quote__booking", filter=done),
+    )
+    counts = parents.aggregate(
+        empty=Count("pk", filter=Q(completed=0)),
+        recent=Count("pk", filter=Q(last_done__gte=stamp - DAY * 30)),
+        occasional=Count(
+            "pk",
+            filter=Q(last_done__gte=stamp - DAY * 90, last_done__lt=stamp - DAY * 30),
+        ),
+        inactive=Count("pk", filter=Q(last_done__lt=stamp - DAY * 90)),
+        once=Count("pk", filter=Q(completed=1)),
+        returning=Count("pk", filter=Q(completed__range=(2, 4))),
+        regular=Count("pk", filter=Q(completed__gte=5)),
+    )
+
+    def partition(*keys):
+        # Le total des comptes actifs figure déjà en tête du tableau.
+        # Masquer toute la ventilation si une cellule non vide est trop petite.
+        if any(0 < counts[key] < coverage.THRESHOLD for key in keys):
+            return None
+        return {key: counts[key] for key in keys}
+
+    return dict(
+        threshold=coverage.THRESHOLD,
+        hasParents=any(counts.values()),
+        recency=partition("empty", "recent", "occasional", "inactive"),
+        frequency=partition("empty", "once", "returning", "regular"),
+    )
 
 
 def period_stats(start, stop, members, bookings, fixture):
@@ -213,6 +260,7 @@ def handle(r, p, id, s, d):
         threshold=coverage.THRESHOLD,
     )
     if not fmt:
+        result["parentActivity"] = parent_activity(stamp, fixture)
         return result
     payload = export(result, fmt)
     audit(s.owner, "Export pilotage " + fmt, s.owner)

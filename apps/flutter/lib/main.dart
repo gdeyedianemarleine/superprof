@@ -5,7 +5,9 @@ import 'features/guide.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'features/account/plan_desk.dart';
 import 'features/booking/checkout_choice.dart';
+import 'features/booking/quick_replies.dart';
 import 'features/account/professional_desk.dart';
+import 'features/account/public_tutor.dart';
 import 'features/account/guardian_desk.dart';
 import 'features/account/homework_desk.dart';
 import 'features/account/agenda_desk.dart';
@@ -30,8 +32,40 @@ import 'network.dart';
 import 'features/account/inbox.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'features/account/operations.dart';
+import 'features/account/travel_estimate.dart';
 import 'features/account/finance_monitor.dart';
 import 'features/account/payout_desk.dart';
+import 'features/account/incident_desk.dart';
+
+import 'features/account/cost_ledger.dart';
+import 'features/account/curriculum_desk.dart';
+import 'features/account/teacher_goals.dart';
+import 'features/account/study_goals.dart';
+import 'features/account/whiteboard.dart';
+import 'features/account/lesson_clock.dart';
+
+import 'features/account/verification_monitor.dart';
+import 'features/account/tutor_invites.dart';
+import 'features/account/marketing_optouts.dart';
+
+import 'features/account/payment_options.dart';
+import 'features/account/advisor_desk.dart';
+import 'features/account/demand_report.dart';
+import 'features/account/quality_insights.dart';
+import 'features/account/report_templates.dart';
+
+import 'features/account/duplicate_monitor.dart';
+import 'features/account/finance_targets.dart';
+import 'features/account/coverage_map.dart';
+import 'features/account/account_records.dart';
+import 'features/account/learner_progress.dart';
+
+import 'features/account/withdrawal_desk.dart';
+import 'features/account/payout_history.dart';
+import 'features/account/learning_monitor.dart';
+import 'features/account/support_monitor.dart';
+import 'features/account/review_desk.dart';
+
 import 'features/account/refund_requests.dart';
 import 'features/account/consent.dart';
 import 'features/account/email.dart';
@@ -56,9 +90,11 @@ part 'features/account/destinations.dart';
 part 'features/booking/family_budget.dart';
 part 'features/booking/school.dart';
 part 'features/account/welcome.dart';
+part 'features/account/public_pages.dart';
 part 'features/account/tool_finder.dart';
 part 'features/account/parent_home.dart';
 part 'features/account/learner_details.dart';
+part 'features/account/home_locations.dart';
 part 'features/account/teacher_home.dart';
 part 'features/account/language.dart';
 part 'features/account/verification.dart';
@@ -104,6 +140,7 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
   Data? me, child, home;
   List children = [], homes = [], bookings = [], admin = [], offers = [];
   String subject = 'Physique-chimie', language = '', problem = '';
+  LessonFocus? lessonFocus;
   int duration = 90, budget = 1000000, radius = 5000, tab = 0;
   bool showMap = false, busy = false, ready = false;
   DateTime? start;
@@ -120,6 +157,7 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
   bool get parent => role == 'parent';
   bool get teacher => role == 'teacher';
   bool get staff => !parent && !teacher;
+  final lessonClocks = LessonClocks();
   final scroll = ScrollController();
   @override
   void initState() {
@@ -229,6 +267,7 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
 
   Future<void> reset() async {
     generation++;
+    lessonClocks.clear();
     inbox.stop();
     refresh?.cancel();
     feed.stop();
@@ -237,6 +276,7 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
     adminSection = "overview";
     final stopping = stopGps();
     me = child = home = null;
+    lessonFocus = null;
     tab = 0;
     start = null;
     children = [];
@@ -339,7 +379,10 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
       if (gps != null && i != 1) await stopGps();
     }
     if (!mounted || generation != session) return;
-    change(() => tab = i);
+    change(() {
+      tab = i;
+      if (i != 1) lessonFocus = null;
+    });
     if (i == 0 && parent && child != null && home != null)
       search(replacement: replacement);
     if (!staff && (i == 1 || i == 2 || i == 4 || i == 5)) {

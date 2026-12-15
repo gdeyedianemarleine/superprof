@@ -12,9 +12,9 @@ Les liens de la rubrique [Parcours](parcours.csv) correspondent aux chemins prop
 
 ## Lire les tableaux de suivi
 
-- [715 exigences](exigences.csv) dont 234 rattachées aux travaux de cette branche. Les colonnes de tests indiquent les suites du module. Une référence à une suite ne garantit pas la couverture de chaque scénario du cahier.
-- [165 écrans proposés](parcours.csv) dont 81 chemins ouvrent un parcours Flutter. Plusieurs chemins aboutissent au même tableau, à un menu ou à un sélecteur. Les détails se choisissent après authentification. Les autres chemins restent à rapprocher des écrans existants.
-- [Contrat API](openapi.json) avec 81 opérations ajoutées. Certaines réponses sont encore décrites comme des objets génériques.
+- [715 exigences](exigences.csv) dont 587 rattachées aux travaux de cette branche. Les colonnes de tests indiquent les suites du module. Une référence à une suite ne garantit pas la couverture de chaque scénario du cahier.
+- [165 écrans proposés](parcours.csv) avec 165 chemins déclarés dans Flutter. Plusieurs chemins aboutissent au même tableau, à un menu ou à un sélecteur. Les détails se choisissent après authentification. Vérifier les accès et les limites dans le [guide de recette](recette-parcours.md).
+- [Contrat API](openapi.json) avec 260 opérations décrites, dont 70 ajoutées depuis le lot de supervision financière. Certaines réponses sont encore décrites comme des objets génériques.
 
 La mention « À examiner » indique qu’il faut comparer le comportement actuel aux critères du cahier. Aucune ligne ne vaut validation de production. Pour la recette, vérifier par ID le cas nominal, la saisie invalide, le refus d’accès, l’interruption réseau et les conflits éventuels.
 
@@ -71,11 +71,11 @@ Consulter le [guide de configuration et de recette](recette-finance-droits.md). 
 
 ## Environnement de recette
 
-1. Utiliser une base PostGIS isolée et Redis. Vérifier la cible avant toute migration. Les migrations additives `0023_school` à `0038_subscription_services` ne chargent aucun contenu de démonstration.
+1. Utiliser une base PostGIS isolée et Redis. Vérifier la cible avant toute migration. Les migrations additives `0023_school` à `0044_lesson_extensions` ne chargent aucun contenu de démonstration.
 2. Depuis `apps/services/api`, lancer `python manage.py makemigrations --check --dry-run`, puis `python manage.py test core --noinput --parallel 2`. Les tests créent des données temporaires isolées. Sur une base de recette dédiée, vérifier le plan avec `python manage.py migrate --plan` avant application.
 3. Depuis `apps/flutter`, lancer `flutter analyze` et `flutter test`. À la racine, lancer `python tests/requirements_catalog.py` pour vérifier les ID, les chemins déclarés et les références aux suites de tests, puis `node --test infra/vercel-test.mjs`. Vérifier les liens directs avec une session du bon rôle et du mauvais rôle. Les tests navigateur locaux simulent uniquement la réponse anonyme du serveur.
 4. Valider manuellement sur de vrais appareils, mesurer la latence et vérifier la restauration. Faire examiner les durées de conservation, les transferts de données de mineurs et le traitement des demandes de droits. Valider les conditions financières, les intégrations externes et les textes légaux avant toute mise en service.
 
 ## Travaux encore ouverts
 
-Le catalogue inclut notamment les droits étendus du second responsable, les cours collectifs et la gestion administrative des remplacements, la certification automatique auprès de la DGI, le paiement des répétiteurs pour les heures couvertes et les virements de remboursement, les campagnes externes, les fonctions IA, les médias et le SEO, le registre des écoles, les permissions supplémentaires pour les autres services et la reprise hors connexion. Les liens directs ne constituent pas une navigation Web complète avec historique et pages individuelles. Les essais locaux ne valident ni les engagements de disponibilité, ni la conformité juridique, ni les paiements réels, ni les publications sur les boutiques mobiles.
+Les 128 lignes à examiner incluent les cours collectifs, l’attribution de remplacements par l’administration, l’authentification multifacteur, les campagnes externes et les médias. D’autres parcours restent partiels, notamment la rémunération des heures couvertes, la certification DGI, la reprise hors connexion, les fonctions IA et le référencement des contenus dynamiques. Les liens directs ne constituent pas une navigation Web complète avec historique et pages individuelles. Les essais locaux ne valident ni les engagements de disponibilité, ni la conformité juridique, ni les paiements réels, ni la publication sur les boutiques mobiles.

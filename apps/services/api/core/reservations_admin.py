@@ -4,13 +4,14 @@ import re
 from collections import defaultdict
 from datetime import datetime, time, timedelta
 
-from django.db.models import Count, Exists, OuterRef, Q
+from django.db.models import Count, Exists, OuterRef, Q, Sum
 from django.utils import timezone
 
 from . import coverage
 from .common import limit, now, require
 from .models import Booking, Event, Subject, Ticket
 from .public_text import display_public, has_contact
+from .weekly import WEEKLY_CREATED
 
 PAGE = 20
 STATES = [
@@ -75,6 +76,12 @@ def reservations(params, actor):
     stop = datetime.combine(last + timedelta(days=1), time.min, tzinfo=tz)
     tickets = Ticket.objects.filter(booking_id=OuterRef("pk"))
     events = Event.objects.filter(resource=OuterRef("pk"))
+    weekly = Q(
+        Exists(
+            events.filter(action=WEEKLY_CREATED, actor_id=OuterRef("quote__parent_id"))
+        )
+    )
+    extended = Q(lessonextension__state="accepted")
     flags = {
         "absence": Exists(tickets.filter(kind="absence")),
         "dispute": Exists(tickets.exclude(state="Clôturé")),
@@ -84,6 +91,9 @@ def reservations(params, actor):
         "online": Q(online_request__in=["requested", "interested"]),
         "report": ~Q(report={}),
         "package": Q(packageuse__restored__isnull=True, packageuse__isnull=False),
+        "weekly": weekly,
+        "extension": Q(lessonextension__isnull=False),
+        "extended": extended,
     }
     qs = Booking.objects.filter(
         start__gte=start,
@@ -112,6 +122,14 @@ def reservations(params, actor):
         confirmed=Count("pk", filter=Q(state="Confirmée")),
         finished=Count("pk", filter=Q(state="Terminée")),
         cancelled=Count("pk", filter=Q(state="Annulée")),
+        weekly=Count("pk", filter=weekly),
+        weeklyConfirmed=Count("pk", filter=weekly & Q(state="Confirmée")),
+        weeklyFinished=Count("pk", filter=weekly & Q(state="Terminée")),
+        weeklyCancelled=Count("pk", filter=weekly & Q(state="Annulée")),
+        extensionLessons=Count("lessonextension"),
+        extensionPending=Count("pk", filter=Q(lessonextension__state="pending")),
+        extensionAccepted=Count("pk", filter=extended),
+        extensionMinutes=Sum("lessonextension__minutes", filter=extended, default=0),
     )
     pages = max(1, (stats["total"] + PAGE - 1) // PAGE)
     page = min(page, pages)

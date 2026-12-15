@@ -22,6 +22,32 @@ ROLES = {"admin": "Administration", "verifier": "Vérification", "support": "Ass
 # Ne jamais transmettre Event.action tel quel. Le journal contient aussi des
 # références internes, des commandes de réservation et des notifications.
 OPERATIONS = {
+    **{message: message for message in (
+        "Prise en charge d’un signalement", "Consultation confidentielle d’un incident",
+        "Transmission interne d’un incident prioritaire", "Avertissement de conduite",
+        "Clôture après examen du signalement", "Clôture sans suite du signalement",
+    )},
+    "Publication référentiel pédagogique": "Publication référentiel pédagogique",
+    "Brouillon référentiel pédagogique": "Brouillon référentiel pédagogique",
+    "Retrait référentiel pédagogique": "Retrait référentiel pédagogique",
+    "Invitation répétiteur disponible": "Invitation répétiteur créée",
+    "Invitation répétiteur retirée": "Invitation répétiteur retirée",
+    "Export agrégé des demandes": "Export agrégé des demandes",
+    **{
+        label: label
+        for label in (
+            "Consultation de la disponibilité de l’assistance",
+            "Affectation assistance · Répartition de la charge",
+            "Affectation assistance · Relève",
+            "Affectation assistance · Priorité",
+            "Affectation assistance · Conflit d’intérêts",
+        )
+    },
+    **{
+        f"Consultation dossier · {section} · {reason}": f"Dossier · {section} · {reason}"
+        for section in ("Synthèse", "Prestations", "Modifications")
+        for reason in ("Assistance", "Contrôle interne", "Litige")
+    },
     "Formule enregistrée": "Enregistrement d’une formule",
     **{x: x for x in ("Modèle campagne", "Programmation campagne", "Retrait campagne")},
     "Export pilotage pdf": "Export du pilotage en PDF",

@@ -22,6 +22,12 @@ def render(item):
     if credit:
         rows.append(("Reçu d’origine", item["original"]))
 
+    return document(
+        title, rows, "Montant remboursé" if credit else "Montant encaissé", amount
+    )
+
+
+def document(title, rows, label_amount, amount):
     ink = ".08 .18 .26"
     green = "0 .40 .34"
     ops = ["0 .40 .34 rg 0 720 595 122 re f", ".85 .95 .91 rg 40 286 515 96 re f"]
@@ -39,7 +45,7 @@ def render(item):
         text(42, y, label)
         text(221, y, value, 11, ink, True)
         ops.append(f".84 .89 .88 RG 42 {y-14} m 550 {y-14} l S")
-    text(60, 352, "Montant remboursé" if credit else "Montant encaissé", 13, green)
+    text(60, 352, label_amount, 13, green)
     text(60, 312, amount, 23, green, True)
     text(42, 224, "Ce document atteste un mouvement de fonds enregistré par MINPROF.")
     text(42, 200, "Il ne remplace pas une facture normalisée.")

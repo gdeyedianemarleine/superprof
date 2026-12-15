@@ -71,6 +71,17 @@ class Jeko(TestCase):
             ),
         )
 
+    def test_mobile_money_methods_match_the_confirmed_choice(self):
+        for method in ("wave", "orange", "mtn", "moov", "djamo", "jeko"):
+            with self.subTest(method=method):
+                self.respond(paymentMethod=method, redirectUrl=self.url)
+                jeko.create(self.args[0], 5000, method)
+                payload = json.loads(self.conn.request.call_args.args[2])
+                self.assertEqual(payload["paymentDetails"]["data"]["paymentMethod"], method)
+                self.assertEqual(payload["amountCents"], 500000)
+                self.respond(paymentMethod="wave" if method != "wave" else "mtn")
+                self.assertRaises(jeko.JekoError, jeko.retrieve, self.id, self.args[0], 5000, method)
+
     def test_disabled_or_unsafe_configuration(self):
         for key, value in (
             ("JEKO_ENABLED", ""),

@@ -152,6 +152,12 @@ def searched_profile(s, identifier, offer_id):
         "Offre indisponible.",
         404,
     )
+    if not s.owner.fixture:
+        from .profile_facts import activity_rates
+
+        rates = activity_rates(selected["tutor"], t)
+        if rates:
+            profile["activityRates"] = rates
     return dict(offer=offer_id, **profile)
 
 

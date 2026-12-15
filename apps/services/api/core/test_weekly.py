@@ -84,6 +84,29 @@ class WeeklyTests(TransactionTestCase):
             dict(action="accept", version=1, arrivalConfirmed=True),
         )
 
+    def test_admin_counts_created_weekly_dates_only(self):
+        admin = tests.login(7, "admin")
+        path = (
+            f"admin/reservations?start={self.source.start.date()}"
+            f"&end={self.times[-1].date()}&flag=weekly"
+        )
+        tests.api(self.p, self.path)
+        self.assertEqual(tests.api(admin, path)["stats"]["weekly"], 0)
+        result = tests.api(self.p, self.path, self.payload)
+        tests.api(
+            self.teacher,
+            "bookings/" + result["items"][0]["id"] + "/actions",
+            dict(action="accept", version=1, arrivalConfirmed=True),
+        )
+        response = tests.api(admin, path)
+        self.assertEqual(response["stats"]["weekly"], 2)
+        self.assertEqual(response["stats"]["weeklyConfirmed"], 1)
+        self.assertEqual(response["stats"]["total"], 2)
+        self.assertNotIn(result["items"][0]["id"], str(response))
+        self.assertEqual(
+            tests.api(admin, path + "&state=Confirm%C3%A9e")["stats"]["weekly"], 1
+        )
+
     def test_conflicts_are_distinct_and_do_not_block_other_dates(self):
         self.reserve(start=self.starts[0])
         cal = self.source.tutor.calendar

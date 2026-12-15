@@ -363,6 +363,60 @@ class _SchoolPanelState extends State<SchoolPanel> {
     );
   }
 
+  Widget attendance(Data summary) {
+    final rows = summary['rows'] as List;
+    return panel(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          bold('Assiduité des cours à domicile', 17, green),
+          gap,
+          txt(
+            'Réservations visibles dont l’heure prévue est passée sur la période.',
+            14,
+            muted,
+          ),
+          if (rows.isEmpty)
+            txt('Aucune séance à présenter pour cette période.')
+          else ...[
+            gap,
+            bold("Cours terminés · ${summary['completed']}", 16),
+            txt("Réservations annulées · ${summary['cancelled']}"),
+            txt("Autres états · ${summary['other']}"),
+            const Divider(),
+            txt("Séances avec litige signalé · ${summary['disputes']}"),
+            txt("Séances avec absence signalée · ${summary['absences']}"),
+            gap,
+            txt(
+              'Une séance peut avoir plusieurs signalements, même après clôture du dossier. Ces mentions ne prouvent ni la présence ni l’absence de l’élève.',
+              14,
+              muted,
+            ),
+            ExpansionTile(
+              key: ValueKey((target, period, 'attendance')),
+              tilePadding: EdgeInsets.zero,
+              title: Text('Détail des séances (${rows.length})'),
+              expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final item in rows.take(limits['attendance'] ?? 10)) ...[
+                  gap,
+                  bold("${dateStr(item['start'])} · ${item['subject']}", 15),
+                  txt(item['state'], 14, muted),
+                  if (item['dispute'] == true) txt('Litige signalé', 14),
+                  if (item['absence'] == true) txt('Absence signalée', 14),
+                  const Divider(),
+                ],
+                more('attendance', rows.length),
+              ],
+            ),
+          ],
+        ],
+      ),
+      padding: 14,
+      color: paper,
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -404,6 +458,11 @@ class _SchoolPanelState extends State<SchoolPanel> {
             label: const Text('Bilan PDF'),
           ),
         txt("Mis à jour le ${dateStr(data['updated'])}", 13, muted),
+        if (widget.parent && data['attendance'] is Data) ...[
+          space,
+          attendance(data['attendance']),
+          space,
+        ],
         txt(
           'Moyennes pondérées sur 20, calculées séparément pour chaque source.',
           14,

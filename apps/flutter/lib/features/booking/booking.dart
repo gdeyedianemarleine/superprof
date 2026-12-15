@@ -157,8 +157,41 @@ extension BookingView on AppState {
       );
       return;
     }
+    if ((x == 'chat' || x == 'message') &&
+        (staff || b['blocked'] == true || b['state'] == 'En revue')) {
+      return;
+    }
+    if (x == 'message') {
+      final current = generation;
+      final sent = await sheet<String>(
+        tr('Nouveau message', 'New message'),
+        (_) => QuickMessageForm(
+          parent: parent,
+          english: english,
+          state: b['state'],
+          send: (text) async {
+            if (!mounted || generation != current) throw SessionExpired();
+            await api.call('$base/actions', {
+              'action': 'message',
+              'version': b['version'],
+              'text': text,
+            });
+          },
+        ),
+      );
+      if (!mounted || current != generation) return;
+      if (sent == 'expired') throw SessionExpired();
+      if (sent == 'sent') {
+        say(tr('Message envoyé.', 'Message sent.'));
+        final fresh = await api.call('bookings');
+        if (mounted && current == generation) bookings = fresh;
+      }
+      return;
+    }
     if (x == 'chat') {
+      final current = generation;
       final messages = await api.call('$base/messages');
+      if (!mounted || current != generation) return;
       String? reportedId;
       final v = await sheet<String>(
         'Discussion entre adultes',
@@ -192,6 +225,7 @@ extension BookingView on AppState {
           ],
         ),
       );
+      if (!mounted || current != generation) return;
       if (v == 'expired') throw SessionExpired();
       if (v == 'success') {
         if (mounted)
@@ -209,7 +243,6 @@ extension BookingView on AppState {
       'review': {'rating': 'Note de 1 à 5', 'text': 'Votre avis'},
       'delay': {'minutes': 'Retard en minutes'},
       'counter': {'start': 'Heure à Abidjan (HH:MM)'},
-      'message': {'text': 'Message'},
       'start': {'code': 'Code à 6 chiffres'},
       'dispute': {'reason': 'Motif'},
     };
@@ -226,6 +259,7 @@ extension BookingView on AppState {
       final sent = await sheet<bool>(
         actionName(x),
         (ctx) => LessonForm(
+          api: api,
           booking: b,
           action: x,
           submit: (data) async {
@@ -307,11 +341,17 @@ extension BookingView on AppState {
         ),
       );
     bookings = await api.call('bookings');
-    if (x == 'message') say('Message envoyé.');
+  }
+
+  Future<void> focusLessons(LessonFocus focus) async {
+    if (staff || !focus.forRole(parent)) return;
+    change(() => lessonFocus = focus);
+    await visit(1);
   }
 
   Widget lessons(bool chat) => LessonHistory(
-    key: ValueKey('$generation-$chat'),
+    key: ValueKey('$generation-$chat-$lessonFocus'),
+    initialFocus: chat ? null : lessonFocus,
     bookings: bookings,
     chat: chat,
     english: english,
@@ -468,6 +508,38 @@ extension BookingView on AppState {
                     ? 'Paiement confirmé par Jèko'
                     : "${b['payment']} · Paiement direct, sans preuve bancaire",
               ),
+            if (teacher &&
+                !chat &&
+                !blocked &&
+                b['state'] == 'En cours' &&
+                b['id'] is String &&
+                b['price']?['duration'] is int) ...[
+              space,
+              LessonClock(
+                key: ValueKey(b['id']),
+                store: lessonClocks,
+                lesson: b['id'],
+                generation: generation,
+                minutes: b['price']['duration'],
+                english: english,
+              ),
+            ],
+            if ((parent || teacher) &&
+                !chat &&
+                !blocked &&
+                b['state'] == 'En cours' &&
+                b['id'] is String) ...[
+              space,
+              LessonExtension(
+                key: ValueKey('extension-${b["id"]}'),
+                api: api,
+                lesson: b['id'],
+                parent: parent,
+                store: lessonClocks,
+                generation: generation,
+                english: english,
+              ),
+            ],
             checkoutPanel(b),
             if (!blocked) ...refundControls(b),
             if (parent &&
@@ -659,6 +731,49 @@ const observationLabels = {
   'non_observe': 'Non observé',
 };
 
+enum LessonFocus {
+  quotes('Devis en attente', 'Pending quotes'),
+  reschedule('Cours à reporter', 'Reschedule'),
+  start('Code de début', 'Start code'),
+  reports('Rapports de cours', 'Lesson reports'),
+  payments('Paiements par séance', 'Lesson payments'),
+  unpaid('Paiement à vérifier', 'Check payment'),
+  help('Demander de l’aide', 'Get help'),
+  tickets('Suivre mes tickets', 'My tickets');
+
+  const LessonFocus(this.fr, this.en);
+  final String fr, en;
+  bool forRole(bool parent) => switch (this) {
+    start || unpaid => !parent,
+    payments => parent,
+    _ => true,
+  };
+  bool matches(Data b) {
+    final state = b['state'];
+    final blocked = b['blocked'] == true || state == 'En revue';
+    return switch (this) {
+      quotes =>
+        !blocked && (state == 'En attente' || state == 'Contre-proposition'),
+      reschedule =>
+        !blocked &&
+            state == 'Confirmée' &&
+            (DateTime.tryParse(b['start'] ?? '')?.isAfter(DateTime.now()) ??
+                false),
+      start => !blocked && state == 'Sur place',
+      reports =>
+        !blocked &&
+            (state == 'En cours' || (b['report'] as Map?)?.isNotEmpty == true),
+      payments => state == 'Terminée',
+      unpaid =>
+        !blocked &&
+            state == 'Terminée' &&
+            (b['payment'] == '' || b['payment'] == 'Déclaré payé'),
+      help => !blocked,
+      tickets => (b['tickets'] as List?)?.isNotEmpty == true,
+    };
+  }
+}
+
 class LessonHistory extends StatefulWidget {
   const LessonHistory({
     super.key,
@@ -667,18 +782,58 @@ class LessonHistory extends StatefulWidget {
     this.english = false,
     required this.parent,
     required this.open,
+    this.initialFocus,
     required this.buildCard,
   });
   final List bookings;
   final bool chat, parent, english;
   final VoidCallback open;
+  final LessonFocus? initialFocus;
   final Widget Function(Data b) buildCard;
   @override
   State<LessonHistory> createState() => _LessonHistoryState();
 }
 
 class _LessonHistoryState extends State<LessonHistory> {
+  late LessonFocus? focus = widget.initialFocus;
   final filters = <String, String>{};
+
+  Widget focusPicker() => ActionChip(
+    avatar: Icon(
+      focus == null ? Icons.tune : Icons.check,
+      size: 17,
+      color: green,
+    ),
+    backgroundColor: focus == null ? Colors.white : mint,
+    label: Text(widget.english ? focus?.en ?? 'Action' : focus?.fr ?? 'Action'),
+    onPressed: () async {
+      final choice = await showModalBottomSheet<LessonFocus>(
+        context: context,
+        useSafeArea: true,
+        showDragHandle: true,
+        builder: (ctx) => ListView(
+          shrinkWrap: true,
+          children: [
+            for (final option in LessonFocus.values.where(
+              (e) => e.forRole(widget.parent),
+            ))
+              ListTile(
+                selected: focus == option,
+                title: Text(widget.english ? option.en : option.fr),
+                trailing: Text(
+                  widget.bookings
+                      .where((b) => option.matches(b))
+                      .length
+                      .toString(),
+                ),
+                onTap: () => Navigator.pop(ctx, option),
+              ),
+          ],
+        ),
+      );
+      if (mounted && choice != null) setState(() => focus = choice);
+    },
+  );
   String value(Data b, String key) => key == 'month'
       ? DateTime.parse(b['start']).toUtc().toIso8601String().substring(0, 7)
       : b[key]?.toString() ?? '';
@@ -756,6 +911,12 @@ class _LessonHistoryState extends State<LessonHistory> {
   @override
   Widget build(BuildContext context) {
     final list = widget.bookings
+        .where(
+          (b) =>
+              widget.chat ||
+              focus == null ||
+              (focus!.forRole(widget.parent) && focus!.matches(b)),
+        )
         .where((b) => filters.entries.every((e) => value(b, e.key) == e.value))
         .toList();
     return Center(
@@ -805,13 +966,28 @@ class _LessonHistoryState extends State<LessonHistory> {
                         filter('child', widget.english ? 'Child' : 'Enfant'),
                       filter('month', widget.english ? 'Month' : 'Mois'),
                       filter('state', widget.english ? 'Status' : 'État'),
-                      if (filters.isNotEmpty)
+                      focusPicker(),
+                      if (filters.isNotEmpty || focus != null)
                         TextButton(
-                          onPressed: () => setState(filters.clear),
+                          onPressed: () => setState(() {
+                            filters.clear();
+                            focus = null;
+                          }),
                           child: const Text('Réinitialiser'),
                         ),
                     ],
                   ),
+                  if (focus == LessonFocus.help || focus == LessonFocus.unpaid)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: txt(
+                        widget.english
+                            ? 'Select Dispute on the lesson to contact support. Never share a payment code.'
+                            : 'Choisissez « Contester » sur la séance concernée. Expliquez la difficulté sans communiquer de code de paiement.',
+                        14,
+                        muted,
+                      ),
+                    ),
                   if (list.isEmpty) ...[
                     space,
                     txt('Aucune séance ne correspond aux filtres.'),
@@ -828,7 +1004,9 @@ class _LessonHistoryState extends State<LessonHistory> {
 
 /// Le bilan reste en mémoire dans le formulaire en cas d’échec du réseau.
 class LessonForm extends StatefulWidget {
+  final Api? api;
   const LessonForm({
+    this.api,
     super.key,
     required this.action,
     required this.booking,
@@ -842,6 +1020,7 @@ class LessonForm extends StatefulWidget {
 }
 
 class _LessonFormState extends State<LessonForm> {
+  Map<String, String> prompts = {};
   final formKey = GlobalKey<FormState>();
   final fields = <String, dynamic>{};
   bool exercise = false, reminder = false, sending = false;
@@ -875,7 +1054,8 @@ class _LessonFormState extends State<LessonForm> {
             maxLength: max,
             decoration: InputDecoration(
               counterText: '',
-              hintText: optional ? 'Facultatif' : null,
+              hintText: prompts[field] ?? (optional ? 'Facultatif' : null),
+              hintMaxLines: 3,
             ),
             onChanged: (v) => fields[field] = v,
             validator: (v) {
@@ -1000,6 +1180,11 @@ class _LessonFormState extends State<LessonForm> {
             if ((b['objective'] ?? '') != '') txt(b['objective']),
             space,
             if (report) ...[
+              if (widget.api != null)
+                TemplatePicker(
+                  api: widget.api!,
+                  onChanged: (v) => setState(() => prompts = v),
+                ),
               for (final entry in reportFields.entries)
                 input(
                   entry.key,

@@ -57,6 +57,75 @@
           "value": "no-cache, must-revalidate"
         }
       ]
+    },
+    {
+      "source": "/((?!a-propos$|recherche-publique$|contact$|seo/partage\\.png$|robots\\.txt$|sitemap\\.xml$).+)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, nosnippet"
+        }
+      ]
+    },
+    {
+      "source": "/(.*)",
+      "missing": [
+        {
+          "type": "host",
+          "value": "superprof-apps.vercel.app"
+        }
+      ],
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, nosnippet"
+        }
+      ]
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "query",
+          "key": "fiche"
+        }
+      ],
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, nosnippet"
+        }
+      ]
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "query",
+          "key": "key"
+        }
+      ],
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, nosnippet"
+        }
+      ]
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "query",
+          "key": "token"
+        }
+      ],
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, nosnippet"
+        }
+      ]
     }
   ],
   "rewrites": [
@@ -69,7 +138,23 @@
       "destination": "/api/index"
     },
     {
-      "source": "/([^.]*)",
+      "source": "/a-propos",
+      "destination": "/seo/a-propos.html"
+    },
+    {
+      "source": "/recherche-publique",
+      "destination": "/seo/recherche-publique.html"
+    },
+    {
+      "source": "/contact",
+      "destination": "/seo/contact.html"
+    },
+    {
+      "source": "/([^.]+)",
+      "destination": "/seo/prive.html"
+    },
+    {
+      "source": "/",
       "destination": "/index.html"
     }
   ]

@@ -28,6 +28,91 @@ class _Api extends Api {
 }
 
 void main() {
+  for (final entry in <String, String>{
+    'validation': 'careers?page=1&state=draft',
+    'candidates': 'career-applications?page=1&kind=job',
+    'applications': 'career-applications?page=1',
+    'jobs': 'careers?page=1&kind=job',
+    'progress': 'career-applications?page=1&kind=course',
+    'favorites': 'careers?page=1&favorites=1',
+    'subscription': 'careers?page=1',
+  }.entries) {
+    testWidgets('Arrivée directe · ${entry.key}', (t) async {
+      final api = _Api();
+      final teacher = [
+        'jobs',
+        'progress',
+        'favorites',
+        'subscription',
+      ].contains(entry.key);
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: RecruitmentDesk(
+              api: api,
+              teacher: teacher,
+              initial: entry.key,
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(api.calls.first.toString(), entry.value);
+      if (entry.key == 'candidates')
+        expect(find.text('Diplôme'), findsOneWidget);
+      if (entry.key == 'subscription') {
+        await t.tap(find.text('Alertes emploi et formation'));
+        await t.pumpAndSettle();
+        expect(api.writes, isEmpty);
+        await t.tap(find.text('Valider'));
+        await t.pumpAndSettle();
+        expect(api.writes.single, {'enabled': true});
+      }
+      expect(t.takeException(), isNull);
+    });
+  }
+  testWidgets('Étape réelle sélectionnée et contrôle de version', (t) async {
+    final api = _Api()
+      ..items = [
+        {
+          'id': 'enrollment',
+          'version': 3,
+          'progress': 1,
+          'state': 'enrolled',
+          'chapters': ['Intro', 'Exercices'],
+          'post': <String, dynamic>{
+            'id': 'training',
+            'kind': 'course',
+            'steps': 2,
+            'title': 'Atelier',
+            'school': 'École',
+            'area': 'Abidjan',
+            'subject': 'Langues',
+            'qualification': 'BTS',
+            'description': 'Texte',
+            'deadline': '2027-01-01',
+          },
+        },
+      ];
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: RecruitmentDesk(api: api, teacher: true, initial: 'progress'),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.text('À suivre · étape 2'), findsOneWidget);
+    final next = find.text('Valider l’étape 2');
+    await t.ensureVisible(next);
+    await t.pumpAndSettle();
+    await t.tap(next);
+    await t.pumpAndSettle();
+    expect(api.writes, isEmpty);
+    await t.tap(find.text('Valider'));
+    await t.pumpAndSettle();
+    expect(api.writes.single, {'action': 'advance', 'version': 3});
+  });
   testWidgets('Publication soumise à confirmation', (tester) async {
     final api = _Api()
       ..items = [

@@ -16,6 +16,7 @@ from .models import (
     Account,
     Booking,
     Checkout,
+    LessonExtension,
     ReviewModeration,
     SearchCoverage,
     Settlement,
@@ -130,6 +131,38 @@ class ReservationSupervision(TransactionTestCase):
     def read(self, query="", status=200):
         return tests.api(self.admin, "admin/reservations" + query, status=status)
 
+    def test_extension_summary_uses_only_accepted_free_minutes(self):
+        from .weekly import WEEKLY_CREATED
+
+        self.assertEqual(self.read("?flag=extension")["stats"]["total"], 0)
+        self.b.state = "En cours"
+        self.b.save(update_fields=["state"])
+        row = LessonExtension.objects.create(booking=self.b, minutes=15)
+        self.assertEqual(self.read()["stats"]["extensionPending"], 1)
+        for state in ("pending", "declined", "withdrawn"):
+            LessonExtension.objects.filter(pk=row.pk).update(state=state)
+            stats = self.read("?flag=extension")["stats"]
+            self.assertEqual(stats["extensionLessons"], 1)
+            self.assertEqual(stats["extensionMinutes"], 0)
+            self.assertEqual(self.read("?flag=extended")["stats"]["total"], 0)
+        LessonExtension.objects.filter(pk=row.pk).update(state="accepted")
+        audit(self.b.tutor, WEEKLY_CREATED, self.b)
+        self.assertEqual(self.read("?flag=weekly")["stats"]["total"], 0)
+        for _ in range(2):
+            audit(self.b.quote.parent, WEEKLY_CREATED, self.b)
+        response = self.read("?flag=extended")
+        self.assertEqual(response["stats"]["weekly"], 1)
+        self.assertEqual(response["stats"]["extensionAccepted"], 1)
+        self.assertEqual(response["stats"]["extensionMinutes"], 15)
+        self.assertEqual(response["items"][0]["duration"], 90)
+        self.assertNotIn(WEEKLY_CREATED, str(response))
+        self.assertNotIn(str(self.b.pk), str(response))
+        self.assertEqual(
+            self.read("?state=Termin%C3%A9e")["stats"]["extensionMinutes"], 0
+        )
+        Account.objects.filter(pk=self.b.tutor_id).update(fixture=False)
+        self.assertEqual(self.read()["stats"]["extensionMinutes"], 0)
+
     def test_read_only_and_private_history(self):
         tests.api(self.p, "admin/reservations", status=403)
         tests.api(self.teacher, "admin/reservations", status=403)
@@ -164,3 +197,69 @@ class ReservationSupervision(TransactionTestCase):
         self.assertEqual(self.read("?flag=online")["items"], [])
         Account.objects.filter(pk=self.b.tutor_id).update(fixture=False)
         self.assertEqual(self.read()["stats"]["total"], 0)
+
+
+class ParentActivityTests(TransactionTestCase):
+    reserve = tests.Pilot.reserve
+
+    def setUp(self):
+        tests.Pilot.setUp(self)
+        self.reserve()
+        self.booking = Booking.objects.get()
+        self.admin = tests.login(7, "admin")
+        self.stamp = now()
+
+    def test_no_parent_and_small_groups(self):
+        from .insights import parent_activity
+
+        empty = parent_activity(self.stamp, False)
+        self.assertFalse(empty["hasParents"])
+        Booking.objects.update(state="Terminée", closed=self.stamp)
+        report = tests.api(self.admin, "admin/insights")["parentActivity"]
+        self.assertTrue(report["hasParents"])
+        self.assertEqual(report["threshold"], 5)
+        self.assertIsNone(report["frequency"])
+        self.assertIsNone(report["recency"])
+        self.assertNotIn(self.booking.quote.parent.phone, str(report))
+        self.assertNotIn(str(self.booking.quote.parent_id), str(report))
+
+    def test_ages_and_recurrence(self):
+        from .insights import parent_activity
+        from unittest.mock import patch
+
+        # Vérifier les bornes sur de petits jeux uniquement dans ce test.
+        with patch("core.coverage.THRESHOLD", 1):
+            for days, key in [
+                (30, "recent"),
+                (31, "occasional"),
+                (90, "occasional"),
+                (91, "inactive"),
+            ]:
+                Booking.objects.update(
+                    state="Terminée", closed=self.stamp - timedelta(days=days)
+                )
+                data = parent_activity(self.stamp, True)
+                self.assertEqual(data["recency"][key], 1)
+                self.assertEqual(
+                    data["frequency"], dict(empty=1, once=1, returning=0, regular=0)
+                )
+            Booking.objects.update(state="Annulée")
+            self.assertEqual(parent_activity(self.stamp, True)["frequency"]["empty"], 2)
+            Booking.objects.update(
+                state="Terminée", closed=self.stamp + timedelta(days=1)
+            )
+            self.assertEqual(parent_activity(self.stamp, True)["frequency"]["empty"], 2)
+
+    def test_large_never_attended_group_and_complementary_suppression(self):
+        from .insights import parent_activity
+
+        for n in range(4):
+            Account.objects.create(
+                roles=["parent"], fixture=True, phone=f"occurrence-{n}"
+            )
+        data = parent_activity(self.stamp, True)
+        self.assertEqual(data["recency"]["empty"], 6)
+        Booking.objects.update(state="Terminée", closed=self.stamp)
+        data = parent_activity(self.stamp, True)
+        self.assertIsNone(data["recency"])
+        self.assertIsNone(data["frequency"])

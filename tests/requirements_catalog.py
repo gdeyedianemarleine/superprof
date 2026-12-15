@@ -43,15 +43,17 @@ class Catalog(unittest.TestCase):
             [row[0] for row in rows], [f"E{i:03}" for i in range(1, 166)]
         )
         self.assertEqual(len({row[3] for row in rows}), len(rows))
-        source = (
-            ROOT / "apps/flutter/lib/features/account/destinations.dart"
-        ).read_text()
+        directory = ROOT / "apps/flutter/lib/features/account"
+        source = "\n".join(
+            (directory / name).read_text(encoding="utf-8")
+            for name in ("destinations.dart", "public_pages.dart")
+        )
         paths = set(re.findall(r"'(/[^']+)'", source))
         for key, role, title, path, status in rows:
             with self.subTest(id=key):
                 self.assertTrue(role and title and path.startswith("/"))
-                if status.startswith("Lien vers"):
-                    self.assertIn(path, paths)
+                self.assertTrue(status.startswith("Lien vers"))
+                self.assertIn(path, paths)
 
     def test_private_routes(self):
         contract = json.loads((ROOT / "docs/openapi.json").read_text())

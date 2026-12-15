@@ -184,6 +184,20 @@ extension WelcomeScreen on AppState {
                                 onPressed: busy ? null : contactUs,
                                 child: const Text('Contact'),
                               ),
+                              TextButton(
+                                onPressed: busy
+                                    ? null
+                                    : () => visitorInfo('/a-propos'),
+                                child: Text(tr('À propos', 'About')),
+                              ),
+                              TextButton(
+                                onPressed: busy
+                                    ? null
+                                    : () => visitorInfo('/mot-de-passe-oublie'),
+                                child: Text(
+                                  tr('Aide à la connexion', 'Sign-in help'),
+                                ),
+                              ),
                               for (final link in [
                                 ('faq', 'FAQ'),
                                 ('article', 'Blog'),

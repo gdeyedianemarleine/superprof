@@ -77,7 +77,7 @@ extension _ReservationAgenda on _OperationsPanelState {
       selector(
         'Suivi',
         reservationFlag,
-        const {
+        {
           'absence': 'Absence signalée',
           'dispute': 'Dossier ouvert',
           'delay': 'Retard annoncé',
@@ -86,6 +86,11 @@ extension _ReservationAgenda on _OperationsPanelState {
           'online': 'Demande en ligne',
           'report': 'Bilan transmis',
           'package': 'Forfait débité',
+          if (data['stats']['weekly'] is int) 'weekly': 'Demande hebdomadaire',
+          if (data['stats']['extensionLessons'] is int) ...{
+            'extension': 'Prolongation proposée',
+            'extended': 'Prolongation acceptée',
+          },
         },
         (v) {
           page = 1;
@@ -142,6 +147,40 @@ extension _ReservationAgenda on _OperationsPanelState {
         'cancelled': 'Annulées',
       }),
       space,
+      if (data['stats']['weekly'] is int) ...[
+        bold('Réservations hebdomadaires', 18),
+        gap,
+        txt(
+          'Chaque date demandée via le calendrier hebdomadaire compte une fois. La séance initiale et les anciennes demandes sans origine enregistrée sont exclues.',
+          14,
+          muted,
+        ),
+        gap,
+        metrics(data['stats'], const {
+          'weekly': 'Dates demandées',
+          'weeklyConfirmed': 'À l’état confirmé',
+          'weeklyFinished': 'Terminées',
+          'weeklyCancelled': 'Annulées',
+        }),
+        space,
+      ],
+      if (data['stats']['extensionLessons'] is int) ...[
+        bold('Prolongations gratuites', 18),
+        gap,
+        txt(
+          'Une séance compte une seule fois selon sa dernière proposition. Les minutes offertes correspondent aux accords des deux parties. La durée effective reste inconnue et le devis reste inchangé.',
+          14,
+          muted,
+        ),
+        gap,
+        metrics(data['stats'], const {
+          'extensionLessons': 'Séances avec proposition',
+          'extensionPending': 'Sans réponse',
+          'extensionAccepted': 'Acceptées',
+          'extensionMinutes': 'Minutes offertes',
+        }),
+        space,
+      ],
       if (items.isEmpty) txt('Aucun cours pour ces dates et filtres.'),
       for (final (index, row) in items.indexed) ...[
         if (index == 0 ||

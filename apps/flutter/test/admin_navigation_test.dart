@@ -117,6 +117,8 @@ void main() {
     }.entries) {
       await t.tap(find.byTooltip('Autres outils'));
       await t.pumpAndSettle();
+      await t.ensureVisible(find.text(entry.key));
+      await t.pumpAndSettle();
       await t.tap(find.text(entry.key));
       await t.pumpAndSettle();
       expect(api.requests.last, startsWith(entry.value));

@@ -8,10 +8,20 @@ from django.db.migrations.loader import MigrationLoader
 from django.db.models import Count, Q
 
 from . import email_verification, jeko, sms
-from .common import now, require
-from .models import Checkout, Ticket
+from .common import audit, limit, now, require
+from .models import Checkout, InboxDelivery, Ticket
 
-ROUTES = {"admin/platform-status": "GET"}
+RETRY = "admin/platform-status/retry-inbox"
+ROUTES = {"admin/platform-status": "GET", RETRY: "POST"}
+
+
+def failed_signals():
+    return InboxDelivery.objects.filter(
+        due=None,
+        event__delivered=None,
+        event__recipient__fixture=False,
+        event__recipient__active=True,
+    )
 
 
 def database_status():
@@ -44,7 +54,24 @@ def handle(r, p, id, s, d):
         "Administration Web requise.",
         403,
     )
-    require(not r.query_params and not d)
+    require(not r.query_params)
+    if p == RETRY:
+        require(set(d) == {"confirm"} and d["confirm"] is True)
+        limit(f"retry-inbox:{s.owner_id}", 3, 60)
+        # L'API exécute le traitement sous transaction. Les notifications ne
+        # sont pas recréées. Le worker ne reçoit que leurs identifiants.
+        keys = list(
+            failed_signals()
+            .select_for_update(of=("self",), skip_locked=True)
+            .order_by("event__created", "event_id")
+            .values_list("event_id", flat=True)[:100]
+        )
+        count = failed_signals().filter(event_id__in=keys).update(
+            attempts=0, due=now()
+        )
+        audit(s.owner, f"Reprise des alertes internes · {count}", s.owner)
+        return dict(queued=count)
+    require(not d)
     cache = settings.CACHES["default"]
     # Les validateurs lisent la configuration locale sans solliciter les services.
     configured = dict(
@@ -60,6 +87,7 @@ def handle(r, p, id, s, d):
         .exclude(state="Clôturé")
         .aggregate(tickets=Count("pk"), unassigned=Count("pk", filter=Q(agent=None)))
     )
+    attention["inboxFailed"] = failed_signals().count()
     attention["payments"] = Checkout.objects.filter(
         **real, state__in=["review", "uncertain"]
     ).count()

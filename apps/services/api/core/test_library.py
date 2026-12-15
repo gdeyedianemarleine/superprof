@@ -84,3 +84,34 @@ class LibraryTests(TestCase):
             dict(body=" "),
         ]:
             api(self.teacher, ROOT, self.payload | change, 422)
+
+    def test_offline_statement_only(self):
+        from .models import Event
+
+        row = api(self.teacher, ROOT, self.payload)
+        url = ROOT + "/" + row["id"] + "?offline=1"
+        api(self.parent, url, status=403)
+        api(self.other, url, status=404)
+        api(self.teacher, url + "&answers=1", status=422)
+        api(self.teacher, url + "&offline=1", status=422)
+        data = api(self.teacher, url)
+        self.assertNotIn("answers", data)
+        self.assertNotIn("correction", data)
+        self.assertNotIn("answer", data["questions"][0])
+        self.assertTrue(
+            Event.objects.filter(
+                action="Préparation d’un support hors connexion"
+            ).exists()
+        )
+        for patch, code in (
+            (dict(body="contact@exemple.ci"), 422),
+            (dict(kind="Corrigé", questions=[]), 403),
+            (
+                dict(
+                    questions=[self.question | dict(choices=["Une", "+2250700000000"])]
+                ),
+                422,
+            ),
+        ):
+            doc = api(self.teacher, ROOT, self.payload | patch)
+            api(self.teacher, ROOT + "/" + doc["id"] + "?offline=1", status=code)

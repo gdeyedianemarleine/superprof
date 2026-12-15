@@ -387,6 +387,24 @@ def _post(proof, fingerprint, payout_check, dry_run):
     advance(c)
     if proof.refund_id:
         audit(None, "Remboursement confirmé", item, b.quote.parent)
+        # Même un remboursement partiel invalide le net de la demande d'origine.
+        # Ne modifier la demande qu'après inscription d'une preuve définitive.
+        withdrawal = (
+            c.withdrawals.select_for_update()
+            .filter(state__in=("pending", "approved"))
+            .first()
+        )
+        if withdrawal:
+            withdrawal.state = "cancelled"
+            withdrawal.decided_at = now()
+            withdrawal.decision = seal(
+                "Solde modifié après un remboursement confirmé. Rapprochement manuel nécessaire."
+            )
+            withdrawal.version += 1
+            withdrawal.save(
+                update_fields=["state", "decided_at", "decision", "version"]
+            )
+            audit(None, "Retrait clôturé après remboursement", withdrawal, b.tutor)
         if c.refunded + proof.amount == c.amount:
             from . import packages
 

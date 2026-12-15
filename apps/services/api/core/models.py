@@ -357,3 +357,25 @@ from .renewal_models import RenewalPolicy
 from .refund_models import PlanRefund
 from .allowance_models import AllowanceUse
 from .fne_models import FiscalLink
+from .withdrawal_models import Withdrawal
+from .reply_models import ReviewReply
+from .tutor_link_models import TutorLink
+from .home_location_models import HomeFavorite
+from .budget_target_models import BudgetTarget
+from .template_models import ReportTemplate, TemplateRevision
+from .advisor_models import AdvisorPolicy, AdvisorUsage
+from .invite_models import TutorInvite
+from .goal_models import TeacherGoal
+from .study_models import StudyGoal
+from .cost_models import CostEntry, CostProjection
+from .curriculum_models import CurriculumEntry, CurriculumRevision
+from .incident_models import SafetyIncident
+from .extension_models import LessonExtension
+
+
+class InboxDelivery(m.Model):
+    """File transactionnelle pour le signal de rafraîchissement privé."""
+
+    event = m.OneToOneField(Event, primary_key=True, on_delete=m.CASCADE)
+    due = m.DateTimeField(null=True, db_index=True)
+    attempts = m.PositiveSmallIntegerField(default=0)

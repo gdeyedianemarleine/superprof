@@ -140,6 +140,8 @@ extension _Dashboard on _OperationsPanelState {
       'cache': 'Suivi des services indisponible. Vérifiez le cache.',
       'bookings': 'Des demandes arrivées à échéance restent ouvertes.',
       'reminders': 'Des rappels ont plus de deux minutes de retard.',
+      'inbox':
+          'Des alertes internes sont en retard ou en échec. Vérifiez le service de notifications dans État de la plateforme.',
       'expiry':
           'Des présences ou recherches expirées attendent leur suppression.',
     };

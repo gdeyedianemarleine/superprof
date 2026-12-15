@@ -9,7 +9,7 @@ class ExtensionContractTests(SimpleTestCase):
         for route, method in NEW_OPERATIONS:
             with self.subTest(route=route, method=method):
                 operation = paths["/api/v1/" + route][method]
-                if route in {"public/cms", "public/contact", "public/subjects"}:
+                if route in {"public/cms", "public/contact", "public/subjects", "public/tutor"}:
                     self.assertEqual(operation["security"], [])
                 else:
                     self.assertNotIn("security", operation)

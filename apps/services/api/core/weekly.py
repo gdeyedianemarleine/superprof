@@ -7,9 +7,10 @@ from django.db import transaction
 from .common import banned, date, limit, mins, now, require
 from .geo import candidates, cost
 from .lessons import OK, book
-from .models import Account, Allocation, Child, Home, Offer, Quote, Subject
+from .models import Account, Allocation, Child, Event, Home, Offer, Quote, Subject
 
 WEEKS = 4
+WEEKLY_CREATED = "Demande hebdomadaire créée"
 CONFLICT = "Créneau modifié. Actualisez les dates avant de confirmer."
 
 
@@ -160,5 +161,8 @@ def handle(r, s, b, d):
         )
         # book revalide prix et créneau, crée l'allocation et avertit l'enseignant.
         result = book(parent, dict(quote=quote.pk, child=child.pk))
+        # Trace interne de chaque date réellement créée. La séance source et les
+        # autres dates proposées ne font pas partie du décompte.
+        Event.objects.create(actor=parent, resource=result["id"], action=WEEKLY_CREATED)
         items.append(dict(start=item["start"], **result))
     return dict(items=items, total=total)

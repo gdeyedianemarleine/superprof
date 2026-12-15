@@ -35,12 +35,19 @@ extension AccountView on AppState {
     api.clearIdentity();
   }
 
-  Future<void> signIn(String role) async {
+  Future<void> signIn(String role, {bool resume = false}) async {
     final d = await form(
       tr('Accès par téléphone', 'Phone sign-in'),
       {'phone': 'Téléphone (+225)'},
-      action: tr('Demander un code', 'Request a code'),
-      note: !['teacher', 'parent'].contains(role)
+      action: resume
+          ? tr('Saisir mon code', 'Enter my code')
+          : tr('Demander un code', 'Request a code'),
+      note: resume
+          ? tr(
+              'Indiquez le numéro qui a reçu le code. Aucun nouveau SMS ne sera envoyé.',
+              'Enter the number that received your code. No new SMS will be sent.',
+            )
+          : !['teacher', 'parent'].contains(role)
           ? 'Cet accès est réservé aux membres du personnel habilités. Saisissez votre numéro professionnel.'
           : tr(
               'Saisissez votre numéro ivoirien. Un code à usage unique sera envoyé par SMS. Lors de votre première connexion, votre compte sera créé après vérification.',
@@ -53,7 +60,7 @@ extension AccountView on AppState {
     if (!RegExp(r'^\+2250[157]\d{8}$').hasMatch(phone))
       throw 'Entrez 10 chiffres commençant par 01, 05 ou 07.';
     d['phone'] = phone;
-    requireSms(await api.call('auth/challenges', d));
+    if (!resume) requireSms(await api.call('auth/challenges', d));
     if (!mounted) return;
     final pin = await form(
       tr('Code de vérification', 'Verification code'),
@@ -256,6 +263,21 @@ extension AccountView on AppState {
       panel(
         Column(
           children: [
+            if (teacher || parent)
+              ListTile(
+                leading: const Icon(
+                  Icons.mark_email_unread_outlined,
+                  color: green,
+                ),
+                title: const Text('Mes invitations'),
+                onTap: tutorInvitations,
+              ),
+            if (teacher)
+              ListTile(
+                leading: const Icon(Icons.verified_outlined, color: green),
+                title: const Text('Suivi de candidature'),
+                onTap: verificationStatus,
+              ),
             if (parent || role == 'admin')
               ListTile(
                 leading: const Icon(Icons.card_membership, color: green),
@@ -281,6 +303,18 @@ extension AccountView on AppState {
           ],
         ),
         padding: 6,
+      ),
+    if (parent || teacher)
+      button(
+        tr('Signaler un incident', 'Report an incident'),
+        incidents,
+        secondary: true,
+      ),
+    if (parent || teacher || role == 'support')
+      button(
+        tr('Avis et réponses', 'Reviews and replies'),
+        reviewDesk,
+        secondary: true,
       ),
     if (parent || teacher || role == 'support')
       button(

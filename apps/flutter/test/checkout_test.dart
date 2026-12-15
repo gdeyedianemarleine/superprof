@@ -54,9 +54,11 @@ void main() {
               onPressed: () async {
                 chosen = await showModalBottomSheet<String>(
                   context: context,
-                  builder: (_) => const CheckoutChoice(
-                    methods: ['wave', 'orange'],
-                    amount: 5000,
+                  builder: (_) => const SingleChildScrollView(
+                    child: CheckoutChoice(
+                      methods: ['wave', 'orange', 'mtn', 'moov', 'card'],
+                      amount: 5000,
+                    ),
                   ),
                 );
               },
@@ -67,6 +69,7 @@ void main() {
       ),
     );
     Future<void> tap(String value) async {
+      await tester.ensureVisible(find.text(value));
       await tester.tap(find.text(value));
       await tester.pumpAndSettle();
     }
@@ -78,5 +81,13 @@ void main() {
     await tap('Orange Money');
     await tap('Créer la demande');
     expect(chosen, 'orange');
+    for (final pair in [('MTN MoMo', 'mtn'), ('Moov Money', 'moov')]) {
+      await tap('Choisir');
+      expect(find.text('Carte bancaire'), findsNothing);
+      await tap(pair.$1);
+      expect(chosen, isNot(pair.$2));
+      await tap('Créer la demande');
+      expect(chosen, pair.$2);
+    }
   });
 }
