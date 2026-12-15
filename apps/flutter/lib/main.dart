@@ -30,6 +30,8 @@ import 'network.dart';
 import 'features/account/inbox.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'features/account/operations.dart';
+import 'features/account/finance_monitor.dart';
+import 'features/account/payout_desk.dart';
 import 'features/account/refund_requests.dart';
 import 'features/account/consent.dart';
 import 'features/account/email.dart';

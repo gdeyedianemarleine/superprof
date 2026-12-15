@@ -61,3 +61,18 @@ Depuis le service Django configuré pour la ville concernée, après migration 0
 Chaque cycle parcourt les échéances par lots de 100. Une transaction échouée est annulée pour la famille concernée, les autres continuent. Les compteurs indiquent les dossiers parcourus (`processed`), les reconductions gratuites (`renewed`), les devis (`quoted`), les suspensions (`suspended`), les dossiers ignorés dont ceux déjà verrouillés (`skipped`) et les échecs (`failed`). Les dossiers encore éligibles seront repris au cycle suivant.
 
 Après diagnostic et correction, la commande `python manage.py check_renewals --apply` traite effectivement les échéances. Elle peut modifier les abonnements et notifier les familles. Elle ne déclenche aucun débit et ne rafraîchit pas le bilan du worker. Refaire le contrôle en lecture seule après le prochain cycle automatique.
+
+## Supervision et versements des répétiteurs
+
+1. Avec un compte administrateur Web vérifié par SMS, ouvrir **Pilotage → Supervision financière** ou `/admin/finances/supervision`. Le tableau actualise les montants en XOF chaque minute lorsqu’il est visible. Vérifier la date affichée. Les montants sont cumulés sur toutes les périodes. Le brut à rapprocher exclut les litiges et les remboursements en attente. Il peut inclure des dossiers qui nécessitent un contrôle manuel.
+2. Ouvrir **Reversements et commissions** ou `/admin/finances/validation-reversement`. Comparer chaque solde au devis et au paiement. L’ouverture des références relit le dossier. Si le dossier a changé, vérifier de nouveau les montants. La consultation du registre des références est journalisée.
+3. Suivre la [procédure de rapprochement des versements](reversements.md). Après enregistrement de la preuve, vérifier le net et la commission dans le tableau et dans les revenus du répétiteur. Un versement intégral sort de la liste des soldes à traiter.
+4. Tester aussi avec un compte parent, un répétiteur et une session mobile. Les deux API administratives doivent refuser l’accès. Vérifier les notifications uniquement dans les espaces individuels concernés.
+
+## Notifications des abonnements
+
+Le service `jobs` de `compose.production.yaml` exécute `core.tasks.notify_subscriptions` toutes les quinze minutes via Celery Beat. Déployer le worker avec le même code, la même base et le même Redis que Django. Conserver un seul ordonnanceur par environnement. Un hébergement Django sur Vercel seul ne lance pas cette tâche.
+
+Un parent actif reçoit au maximum un rappel entre 72 et 24 heures avant la fin de sa formule, puis un dans les 24 dernières heures. La date est exprimée à l’heure d’Abidjan. Un redémarrage rattrape seulement la fenêtre en cours. Le rappel apparaît dans la boîte privée et ouvre les formules sans valider de commande. Les essais valides sont inclus. Les devis, annulations et abonnements en cours de remboursement sont exclus. Aucun SMS ou e-mail n’est envoyé par cette tâche.
+
+Vérifier les deux fenêtres avec `python manage.py test core.test_expiry_alerts` en environnement isolé. Le signal du tableau concerne la tâche de renouvellement. Pour les rappels, surveiller séparément les résultats et erreurs de `core.tasks.notify_subscriptions` dans les journaux Celery.

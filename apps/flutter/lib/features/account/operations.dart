@@ -4,6 +4,8 @@ import 'cms_desk.dart';
 import 'platform_status.dart';
 import 'payment_review.dart';
 import 'billing_desk.dart';
+import 'finance_monitor.dart';
+import 'payout_desk.dart';
 import 'plan_refund_desk.dart';
 import 'subscription_monitor.dart';
 import 'campaign_desk.dart';
@@ -489,6 +491,8 @@ class _OperationsPanelState extends State<OperationsPanel> {
       return;
     }
     final screen = switch (name) {
+      'financeMonitor' => FinanceMonitor(api: widget.api),
+      'payouts' => PayoutDesk(api: widget.api),
       'planRefunds' => PlanRefundDesk(api: widget.api),
       'billing' => BillingDesk(api: widget.api, admin: true),
       'subscriptions' => SubscriptionMonitor(api: widget.api),
@@ -840,6 +844,8 @@ const _toolGroups = {
     'overview',
     'insights',
     'finance',
+    'financeMonitor',
+    'payouts',
     'paymentReview',
     'billing',
     'planRefunds',
@@ -865,6 +871,16 @@ final Map<String, _Tool> _tools = {
   ..._desks,
 };
 const Map<String, _Tool> _desks = {
+  'financeMonitor': (
+    label: 'Supervision financière',
+    icon: Icons.monitor_heart_outlined,
+    hint: 'Soldes, remboursements et état des renouvellements',
+  ),
+  'payouts': (
+    label: 'Reversements et commissions',
+    icon: Icons.account_balance_wallet_outlined,
+    hint: 'Contrôler les montants à verser aux répétiteurs',
+  ),
   'planRefunds': (
     label: 'Remboursements des abonnements',
     icon: Icons.currency_exchange_outlined,

@@ -25,6 +25,36 @@ class _Api extends Api {
 }
 
 void main() {
+  testWidgets('Rappels et versements ouvrent uniquement les outils du rôle', (
+    tester,
+  ) async {
+    final api = _Api();
+    api.events[0]['action'] = 'Abonnement • Échéance dans 24 h';
+    api.events[1]['action'] = 'Versement confirmé';
+    final inbox = Inbox(api);
+    addTearDown(inbox.dispose);
+    await inbox.sync();
+    var plans = 0, revenue = 0;
+    Future<void> show(bool parent) => tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AlertCenter(
+            inbox: inbox,
+            actionLabel: (s) => s,
+            onPlans: parent ? () => plans++ : null,
+            onRevenue: parent ? null : () => revenue++,
+          ),
+        ),
+      ),
+    );
+    await show(true);
+    expect(find.text('Voir mes reversements'), findsNothing);
+    await tester.tap(find.text('Voir mes formules'));
+    await show(false);
+    expect(find.text('Voir mes formules'), findsNothing);
+    await tester.tap(find.text('Voir mes reversements'));
+    expect([plans, revenue], [1, 1]);
+  });
   testWidgets('Centre privé, recherche, lecture de session et actualisation', (
     tester,
   ) async {

@@ -717,8 +717,10 @@ def schemas():
                     **amounts,
                     rule=VERSION,
                     offer_version=VERSION,
-                    duration={"type": "integer", "enum": [60, 90, 120]}
-                )
+                    duration={"type": "integer", "enum": [60, 90, 120]},
+                    commissionBps=dict(NUMBER, maximum=9999),
+                ),
+                optional=("commissionBps",),
             ),
             description="Montants en francs CFA (XOF), durée en minutes.",
         ),
@@ -2378,6 +2380,58 @@ NEW_OPERATIONS["me/plan-payments", "get"] = (
             more=BOOL,
             items=many(
                 obj(dict(enrollment=UUID, name=TEXT, paid=STAMP, amount=NUMBER))
+            ),
+        )
+    ),
+)
+FINANCE_AMOUNT = obj(dict(count=NUMBER, amount=NUMBER))
+NEW_OPERATIONS["admin/finance-monitor", "get"] = (
+    "Supervision financière Web en XOF et état des renouvellements",
+    None,
+    obj(
+        dict(
+            asOf=STAMP,
+            worker=dict(TEXT, enum=["ok", "missing", "failed", "cache"]),
+            failed=NUMBER,
+            due=NUMBER,
+            activePaid=NUMBER,
+            planPending=FINANCE_AMOUNT,
+            planApproved=FINANCE_AMOUNT,
+            lessonPending=FINANCE_AMOUNT,
+            payouts=FINANCE_AMOUNT,
+            commission=NUMBER,
+            paid=NUMBER,
+        )
+    ),
+)
+READ_FILTERS["admin/payouts"] = dict(page=VERSION)
+NEW_OPERATIONS["admin/payouts", "get"] = (
+    "Contrôler les soldes et commissions des séances sans ordre de transfert",
+    None,
+    obj(
+        dict(
+            page=VERSION,
+            pages=VERSION,
+            total=NUMBER,
+            items=many(
+                obj(
+                    dict(
+                        booking=UUID,
+                        request=TEXT,
+                        beneficiary=TEXT,
+                        at=STAMP,
+                        gross=NUMBER,
+                        refunded=NUMBER,
+                        paid=NUMBER,
+                        pending=NUMBER,
+                        commissionPaid=NUMBER,
+                        remaining={"type": "integer"},
+                        commission=dict(NUMBER, nullable=True),
+                        net=dict(NUMBER, nullable=True),
+                        rateBps=dict(NUMBER, maximum=9999, nullable=True),
+                        status=TEXT,
+                    )
+                )
             ),
         )
     ),

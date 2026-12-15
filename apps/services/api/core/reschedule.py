@@ -3,7 +3,7 @@
 from django.db import transaction
 
 from .common import audit, banned, date, mins, now, require
-from .geo import candidates
+from .geo import candidates, matches_booking
 from .models import Account, Allocation, Child, Offer, Reminder
 
 EVENTS = {
@@ -55,7 +55,7 @@ def check_slot(b, target, instant):
         not quote.home.archived
         and rows
         and rows[0]["tutor"] == str(b.tutor_id)
-        and rows[0]["price"] == quote.price,
+        and matches_booking(rows[0]["price"], quote.price),
         "Créneau ou tarif indisponible. L’ancien rendez-vous est conservé.",
         409,
     )

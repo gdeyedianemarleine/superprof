@@ -183,6 +183,16 @@ extension Destinations on AppState {
       if (path == '/admin/finances/factures' ||
           path == '/admin/parents/paiements')
         _afterLoad(openBilling, guarded: false);
+      if (path == '/admin/finances/supervision')
+        _afterLoad(
+          () => _page('Supervision financière', FinanceMonitor(api: api)),
+          guarded: false,
+        );
+      if (path == '/admin/finances/validation-reversement')
+        _afterLoad(
+          () => _page('Reversements et commissions', PayoutDesk(api: api)),
+          guarded: false,
+        );
       if (path == '/admin/finances/controle')
         _afterLoad(
           () => _page('Contrôle des paiements', PaymentReview(api: api)),

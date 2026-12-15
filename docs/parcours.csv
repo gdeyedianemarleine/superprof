@@ -35,7 +35,7 @@ E033,Administration,Géolocalisation — rapports anonymisés,/admin/geolocalisa
 E034,Administration,Finances,/admin/finances,"Lien vers un parcours, recette requise"
 E035,Administration,Finances — carte bancaire,/admin/finances/carte-bancaire,À rapprocher des parcours existants
 E036,Administration,Finances — demandes retrait,/admin/finances/demandes-retrait,À rapprocher des parcours existants
-E037,Administration,Finances — validation reversement,/admin/finances/validation-reversement,À rapprocher des parcours existants
+E037,Administration,Finances — validation reversement,/admin/finances/validation-reversement,"Lien vers un parcours, recette requise"
 E038,Administration,Finances — historique reversements,/admin/finances/historique-reversements,À rapprocher des parcours existants
 E039,Administration,Finances — remboursements,/admin/finances/remboursements,"Lien vers un parcours, recette requise"
 E040,Administration,Finances — doubles paiements,/admin/finances/doubles-paiements,À rapprocher des parcours existants

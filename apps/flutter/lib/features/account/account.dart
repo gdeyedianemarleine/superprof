@@ -90,7 +90,13 @@ extension AccountView on AppState {
     if (!mounted || generation != current) return;
     await _page(
       'Notifications',
-      AlertCenter(inbox: inbox, actionLabel: actionName, english: english),
+      AlertCenter(
+        inbox: inbox,
+        actionLabel: actionName,
+        english: english,
+        onPlans: parent ? openPlans : null,
+        onRevenue: teacher ? () => run(showRevenue) : null,
+      ),
     );
   }
 

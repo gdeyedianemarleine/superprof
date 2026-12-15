@@ -12,11 +12,13 @@ Les liens de la rubrique [Parcours](parcours.csv) correspondent aux chemins prop
 
 ## Lire les tableaux de suivi
 
-- [715 exigences](exigences.csv) dont 229 rattachées aux travaux de cette branche. Les colonnes de tests indiquent les suites du module. Une référence à une suite ne garantit pas la couverture de chaque scénario du cahier.
-- [165 écrans proposés](parcours.csv) dont 80 chemins ouvrent un parcours Flutter. Plusieurs chemins aboutissent au même tableau, à un menu ou à un sélecteur. Les détails se choisissent après authentification. Les autres chemins restent à rapprocher des écrans existants.
-- [Contrat API](openapi.json) avec 79 opérations ajoutées. Certaines réponses sont encore décrites comme des objets génériques.
+- [715 exigences](exigences.csv) dont 234 rattachées aux travaux de cette branche. Les colonnes de tests indiquent les suites du module. Une référence à une suite ne garantit pas la couverture de chaque scénario du cahier.
+- [165 écrans proposés](parcours.csv) dont 81 chemins ouvrent un parcours Flutter. Plusieurs chemins aboutissent au même tableau, à un menu ou à un sélecteur. Les détails se choisissent après authentification. Les autres chemins restent à rapprocher des écrans existants.
+- [Contrat API](openapi.json) avec 81 opérations ajoutées. Certaines réponses sont encore décrites comme des objets génériques.
 
 La mention « À examiner » indique qu’il faut comparer le comportement actuel aux critères du cahier. Aucune ligne ne vaut validation de production. Pour la recette, vérifier par ID le cas nominal, la saisie invalide, le refus d’accès, l’interruption réseau et les conflits éventuels.
+
+Voir les [contrôles financiers et rappels](recette-finance-droits.md) et les [conditions de reversement](reversements.md).
 
 ## Parcours à vérifier
 

@@ -122,3 +122,19 @@ app.conf.beat_schedule["waitlist"] = {
     "task": "core.tasks.check_availability",
     "schedule": 30.0,
 }
+
+
+@app.task
+def notify_subscriptions():
+    from .expiry_alerts import process_alerts
+
+    summary = process_alerts()
+    if summary["failed"]:
+        raise RuntimeError("Rappels incomplets, reprise au prochain passage.")
+    return summary
+
+
+app.conf.beat_schedule["subscription-alerts"] = {
+    "task": "core.tasks.notify_subscriptions",
+    "schedule": 900.0,
+}

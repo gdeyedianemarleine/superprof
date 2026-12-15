@@ -118,6 +118,8 @@ void main() {
     );
     await t.pumpAndSettle();
     expect(api.reads, 0);
+    await t.ensureVisible(find.text('Éducation'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Éducation'));
     await t.pumpAndSettle();
     return api;

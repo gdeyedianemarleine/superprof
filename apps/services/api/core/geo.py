@@ -86,9 +86,20 @@ def update(p, d, t):
     return {"expires": p.expires}
 
 
+def commission_terms():
+    import os
+    import re
+
+    raw = os.environ.get("MINPROF_COMMISSION_BPS", "")
+    return (
+        {"commissionBps": int(raw)} if re.fullmatch(r"0|[1-9][0-9]{0,3}", raw) else {}
+    )
+
+
 def cost(o, duration):
     course = (o.hourly * duration + 30) // 60
     return dict(
+        **commission_terms(),
         hourly=o.hourly,
         course=course,
         travel=o.travel,
@@ -418,12 +429,27 @@ def snapshot(s, *, renew=True):
     )
 
 
+def matches_booking(current, frozen):
+    # Une réservation existante conserve le taux du devis, même après un report.
+    return {k: v for k, v in current.items() if k != "commissionBps"} == {
+        k: v for k, v in frozen.items() if k != "commissionBps"
+    }
+
+
 def recheck(q, start, skip=None):
     rows = candidates(
         q.parent, q.home, q.filters, start, now(), skip, offer_id=q.offer_id
     )
     require(
-        any(r["id"] == str(q.offer_id) and r["price"] == q.price for r in rows),
+        any(
+            r["id"] == str(q.offer_id)
+            and (
+                matches_booking(r["price"], q.price)
+                if skip is not None
+                else r["price"] == q.price
+            )
+            for r in rows
+        ),
         "Créneau ou tarif modifié. Relancez la recherche.",
         409,
     )

@@ -42,6 +42,24 @@ void main() {
     return api;
   }
 
+  for (final item in const {
+    'Supervision financière': 'admin/finance-monitor',
+    'Reversements et commissions': 'admin/payouts?page=1',
+  }.entries) {
+    testWidgets('Pilotage · ${item.key}', (t) async {
+      final api = await open(t, 1440);
+      final button = find.text(item.key);
+      await t.ensureVisible(button);
+      await t.pumpAndSettle();
+      await t.tap(button);
+      await t.pumpAndSettle();
+      expect(api.requests.last, item.value);
+      await t.pageBack();
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+    });
+  }
+
   for (final width in [360.0, 768.0, 1440.0]) {
     testWidgets('Recherche, raccourcis et navigation à $width px', (t) async {
       final api = await open(t, width);

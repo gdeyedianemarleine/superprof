@@ -270,14 +270,19 @@ class VerifiedProof:
     refund_id: UUID | None = None
 
 
-def record_confirmation(evidence, *, verify):
+def record_confirmation(evidence, *, verify, payout_check=None, dry_run=False):
     """Point interne réservé au futur adaptateur authentifié. Aucun appelant HTTP.
 
     verify doit authentifier les octets auprès du partenaire et retourner une
     VerifiedProof. Seules les empreintes sont conservées. Aucun connecteur actif.
     """
     require(type(evidence) is bytes and 0 < len(evidence) <= 65536 and callable(verify))
+    require(not dry_run or payout_check is not None)
     proof = verify(evidence)
+    require(
+        not payout_check
+        or (isinstance(proof, VerifiedProof) and proof.refund_id is None)
+    )
     require(
         isinstance(proof, VerifiedProof)
         and proof.status == "success"
@@ -298,7 +303,7 @@ def record_confirmation(evidence, *, verify):
         409,
     )
     try:
-        return _post(proof, sha256(evidence).hexdigest())
+        return _post(proof, sha256(evidence).hexdigest(), payout_check, dry_run)
     except IntegrityError:
         raise Failure("Preuve déjà affectée.", 409) from None
 
@@ -321,7 +326,7 @@ def reserve_proof(external_hash, evidence_hash, other):
 
 
 @transaction.atomic
-def _post(proof, fingerprint):
+def _post(proof, fingerprint, payout_check, dry_run):
     checkout = one(verified(False), request_id=proof.request_id)
     b, c = lock_checkout(checkout.booking_id, False)
     require(
@@ -369,6 +374,15 @@ def _post(proof, fingerprint):
             "Versement incompatible avec le solde ou le dossier.",
             409,
         )
+    if payout_check is not None:
+        require(
+            not Settlement.objects.filter(evidence_hash=fingerprint).exists(),
+            "Preuve déjà affectée.",
+            409,
+        )
+        payout_check(b, c, proof)
+        if dry_run:
+            return None
     entry = Settlement.objects.create(**fields)
     advance(c)
     if proof.refund_id:

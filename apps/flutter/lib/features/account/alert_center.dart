@@ -9,10 +9,13 @@ class AlertCenter extends StatefulWidget {
     required this.inbox,
     required this.actionLabel,
     this.english = false,
+    this.onPlans,
+    this.onRevenue,
   });
   final Inbox inbox;
   final String Function(String action) actionLabel;
   final bool english;
+  final VoidCallback? onPlans, onRevenue;
   @override
   State<AlertCenter> createState() => _AlertCenterState();
 }
@@ -51,7 +54,8 @@ class _AlertCenterState extends State<AlertCenter> {
         for (final row in inbox.rows) {
           final unread = inbox.isUnread(row);
           if (unreadOnly && !unread) continue;
-          final label = widget.actionLabel(row['action'] as String? ?? '');
+          final action = row['action'] as String? ?? '';
+          final label = widget.actionLabel(action);
           if (!fold(label).contains(q)) continue;
           final date = DateTime.tryParse(
             row['created']?.toString() ?? '',
@@ -100,6 +104,22 @@ class _AlertCenterState extends State<AlertCenter> {
                               '${two(date.hour)}:${two(date.minute)} GMT',
                               13,
                               muted,
+                            ),
+                          if (widget.onPlans != null &&
+                              action.startsWith('Abonnement •'))
+                            TextButton(
+                              onPressed: widget.onPlans,
+                              child: Text(
+                                tr('Voir mes formules', 'View my plans'),
+                              ),
+                            ),
+                          if (widget.onRevenue != null &&
+                              action == 'Versement confirmé')
+                            TextButton(
+                              onPressed: widget.onRevenue,
+                              child: Text(
+                                tr('Voir mes reversements', 'View payouts'),
+                              ),
                             ),
                         ],
                       ),

@@ -134,7 +134,7 @@ A132,Géolocalisation — consentements GPS,À examiner,,,
 A133,Géolocalisation — durée partage,À examiner,,,
 A134,Géolocalisation — positions incohérentes,À examiner,,,
 A135,Géolocalisation — rapports anonymisés,À examiner,,,
-A136,Finances — dashboard,Travaux à valider,"Contrôle des demandes Jèko sur 7, 30 ou 90 jours, références internes et commissions vérifiées. Lecture journalisée, sans interrogation du prestataire.",apps/services/api/core/test_payment_review.py,apps/flutter/test/payment_review_test.dart
+A136,Finances — dashboard,Travaux à valider,"Supervision financière, soldes bruts, renouvellements et paiements vérifiés.",apps/services/api/core/test_finance_monitor.py,apps/flutter/test/finance_monitor_test.dart
 A137,Finances — transactions,Travaux à valider,"Contrôle des demandes Jèko sur 7, 30 ou 90 jours, références internes et commissions vérifiées. Lecture journalisée, sans interrogation du prestataire.",apps/services/api/core/test_payment_review.py,apps/flutter/test/payment_review_test.dart
 A138,Finances — Wave,À examiner,,,
 A139,Finances — Orange Money,À examiner,,,
@@ -142,13 +142,13 @@ A140,Finances — MTN Money,À examiner,,,
 A141,Finances — Moov Money,À examiner,,,
 A142,Finances — carte bancaire,À examiner,,,
 A143,Finances — espèces autorisées,À examiner,,,
-A144,Finances — commissions,Travaux à valider,"Contrôle des demandes Jèko sur 7, 30 ou 90 jours, références internes et commissions vérifiées. Lecture journalisée, sans interrogation du prestataire.",apps/services/api/core/test_payment_review.py,apps/flutter/test/payment_review_test.dart
+A144,Finances — commissions,Travaux à valider,"Taux du devis, net et validation par preuve signée après transfert externe.",apps/services/api/core/test_payouts.py,apps/flutter/test/payout_desk_test.dart
 A145,Finances — commission catégorie,À examiner,,,
 A146,Finances — commission prestation,À examiner,,,
 A147,Finances — revenus nets,À examiner,,,
-A148,Finances — sommes à reverser,À examiner,,,
+A148,Finances — sommes à reverser,Travaux à valider,"Supervision financière, soldes bruts, renouvellements et paiements vérifiés.",apps/services/api/core/test_finance_monitor.py,apps/flutter/test/finance_monitor_test.dart
 A149,Finances — demandes retrait,À examiner,,,
-A150,Finances — validation reversement,À examiner,,,
+A150,Finances — validation reversement,Travaux à valider,"Taux du devis, net et validation par preuve signée après transfert externe.",apps/services/api/core/test_payouts.py,apps/flutter/test/payout_desk_test.dart
 A151,Finances — historique reversements,À examiner,,,
 A152,Finances — remboursements,Travaux à valider,"Demande, décision et preuve signée de versement externe pour abonnement. Avoir et solde après confirmation.",apps/services/api/core/test_plan_refunds.py,apps/flutter/test/renewal_refund_test.dart
 A153,Finances — échecs,Travaux à valider,"Contrôle des demandes Jèko sur 7, 30 ou 90 jours, références internes et commissions vérifiées. Lecture journalisée, sans interrogation du prestataire.",apps/services/api/core/test_payment_review.py,apps/flutter/test/payment_review_test.dart
@@ -428,9 +428,9 @@ R151,Revenus — jour,À examiner,,,
 R152,Revenus — semaine,À examiner,,,
 R153,Revenus — mois,À examiner,,,
 R154,Revenus — année,À examiner,,,
-R155,Revenus — brut,À examiner,,,
-R156,Revenus — commission,À examiner,,,
-R157,Revenus — net,À examiner,,,
+R155,Revenus — brut,Travaux à valider,"Relevé cumulé des séances individuelles rapprochées et commission confirmée.",apps/services/api/core/test_payouts.py,apps/flutter/test/refund_test.dart
+R156,Revenus — commission,Travaux à valider,"Relevé cumulé des séances individuelles rapprochées et commission confirmée.",apps/services/api/core/test_payouts.py,apps/flutter/test/refund_test.dart
+R157,Revenus — net,Travaux à valider,"Relevé cumulé des séances individuelles rapprochées et commission confirmée.",apps/services/api/core/test_payouts.py,apps/flutter/test/refund_test.dart
 R158,Revenus — attente,À examiner,,,
 R159,Revenus — disponible,À examiner,,,
 R160,Revenus — compte reversement,À examiner,,,
@@ -500,7 +500,7 @@ P008,Compte — photo,À examiner,,,
 P009,Compte — coordonnées,À examiner,,,
 P010,Compte — adresses,À examiner,,,
 P011,Compte — langue,À examiner,,,
-P012,Compte — notifications,Travaux à valider,"Centre privé de notifications, recherche et état de lecture limité à la session.",,apps/flutter/test/alert_center_test.dart
+P012,Compte — notifications,Travaux à valider,"Boîte privée et rappels à 72 et 24 heures avec accès aux formules.",apps/services/api/core/test_expiry_alerts.py,apps/flutter/test/alert_center_test.dart
 P013,Compte — appareils,À examiner,,,
 P014,Compte — export données,À examiner,,,
 P015,Compte — suppression,À examiner,,,
