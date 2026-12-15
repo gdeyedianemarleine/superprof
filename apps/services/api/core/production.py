@@ -115,7 +115,11 @@ def redis_url(env):
         env.get("MINPROF_REDIS_SINGLE_DB", "false") in {"true", "false"},
         "MINPROF_REDIS_SINGLE_DB",
     )
-    redis = env.get("REDIS_URL", "")
+    # Upstash peut copier une ligne .env complète dans le champ Vercel.
+    redis = env.get("REDIS_URL", "").strip().removeprefix("REDIS_URL=").strip()
+    if len(redis) >= 2 and redis[0] in ("'", '"') and redis[-1] == redis[0]:
+        redis = redis[1:-1]
+    ensure(not any(c.isspace() for c in redis), "REDIS_URL")
     url = endpoint(redis, "REDIS_URL")
     ensure(
         url.scheme == "rediss" or (url.scheme == "redis" and internal(url.hostname)),

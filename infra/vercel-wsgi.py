@@ -86,8 +86,13 @@ if not configured:
     with patch("core.service_health.Redis.from_url") as connect:
         assert (
             check(dict(gateway, REDIS_URL=url + "?ssl_cert_reqs=none"))["redis"]
-            == "configuration_required"
+            == "invalid_url"
         )
+        assert (
+            check(dict(REDIS_URL=url, MINPROF_REDIS_SINGLE_DB="wrong"))["redis"]
+            == "invalid_mode"
+        )
+        assert check(dict(REDIS_URL=url + "\nOTHER=value"))["redis"] == "invalid_url"
         connect.assert_not_called()
         assert check(dict(gateway, REDIS_URL=url)) == {
             "sms": "configured",
@@ -96,7 +101,9 @@ if not configured:
         assert [c.args[0] for c in connect.call_args_list] == [url + "/0", url + "/1"]
         connect.reset_mock()
         assert (
-            check(dict(REDIS_URL=url, MINPROF_REDIS_SINGLE_DB="true"))["redis"]
+            check(
+                dict(REDIS_URL=f'REDIS_URL="{url}"\n', MINPROF_REDIS_SINGLE_DB="true")
+            )["redis"]
             == "reachable"
         )
         assert connect.call_count == 1

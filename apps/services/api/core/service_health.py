@@ -27,6 +27,12 @@ def check(env):
     try:
         url = redis_url(env)
     except ImproperlyConfigured:
+        if env.get("REDIS_URL", "").strip():
+            result["redis"] = (
+                "invalid_mode"
+                if env.get("MINPROF_REDIS_SINGLE_DB", "false") not in {"true", "false"}
+                else "invalid_url"
+            )
         return result
     result["redis"] = "unavailable"
     try:
