@@ -7,29 +7,21 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { config, prepare } from '../build-web.mjs';
 
-const env = { MINPROF_API_URL: 'https://api.example.org', MINPROF_VALIDATED_HOST: 'api.example.org' };
-test('origine contrôlée au moment du build', () => {
-  for (const url of [undefined, 'http://api.example.org', 'https://127.0.0.1', 'https://api.example.org/',
-    'https://api.example.org?q=1', 'https://admin@api.example.org', 'https://other.example.org']) {
-    assert.throws(() => config({...env, MINPROF_API_URL:url}));
-  }
-  assert.throws(() => config({...env, VERCEL_URL:env.MINPROF_VALIDATED_HOST}));
-});
+const env = Object.fromEntries(['DJANGO_SECRET','MINPROF_ALLOWED_HOSTS','DB_HOST','DB_NAME',
+  'DB_USER','DB_PASSWORD','REDIS_URL','SMS_GATEWAY_URL','SMS_GATEWAY_USER','SMS_GATEWAY_PASSWORD']
+  .map(k => [k,'only-for-build-test']));
+Object.assign(env,{MINPROF_ENV:'production',MINPROF_TRUST_PROXY:'true',SMS_MODE:'gateway',MINPROF_OPEN:'true'});
 
-test('confidentialité du proxy et accès refusés', () => {
-  function route(url) {
-    return config(env).routes.find(r => r.src && !r.continue && new RegExp('^' + r.src).test(url));
-  }
-  assert.equal(route('/api/v1/auth/demo').status, 403);
-  assert.equal(route('/api/v1/../../private').status, 404);
-  assert.equal(route('/events').status, 404);
-  const api = route('/api/v1/bookings/123-456/messages');
-  assert.equal(api.headers['Cache-Control'], 'private, no-store');
-  assert.equal('/api/v1/locations'.replace(new RegExp(api.src),api.dest), env.MINPROF_API_URL+'/api/v1/locations');
+test('activation uniquement après configuration et ouverture explicite', () => {
+  assert.equal(config({}),false);
+  assert.equal(config({...env,MINPROF_OPEN:''}),false);
+  assert.equal(config(env),true);
+  assert.throws(()=>config({...env,DB_PASSWORD:''}));
+  assert.throws(()=>config({...env,MINPROF_API_URL:'https://example.org'}));
 });
 
 test('export Web dans un dossier isolé', () => {
-  const out = mkdtempSync(join(tmpdir(),'minprof-export-'));
+  const out = join(mkdtempSync(join(tmpdir(),'minprof-export-')),'public');
   const web = mkdtempSync(join(tmpdir(),'minprof-static-'));
   try {
     assert.throws(() => prepare(env, web, out));
@@ -37,8 +29,8 @@ test('export Web dans un dossier isolé', () => {
       writeFileSync(join(web,file), 'test');
     }
     prepare(env, web, out);
-    assert.ok(statSync(join(out,'static/main.dart.js')).size > 0);
-    assert.deepEqual(JSON.parse(readFileSync(join(out,'config.json'))), config(env));
+    assert.ok(statSync(join(out,'main.dart.js')).size > 0);
+    assert.equal(readFileSync(join(out,'main.dart.js'),'utf8'),'test');
     assert.throws(() => prepare(env, web, out));
   } finally {
     rmSync(web, {recursive:true});
@@ -67,19 +59,16 @@ for (const nested of [true, false]) {
       assert.equal(options.buildCommand, 'node build-web.mjs');
       const settings = {PATH: process.env.PATH, FLUTTER_ROOT: join(root,'no-sdk'), ...(nested ? {} : env)};
       execFileSync(process.execPath, ['build-web.mjs'], { cwd: root, env: settings });
-      const output = join(root, '.vercel', 'output');
-      const routes = JSON.parse(readFileSync(join(output, 'config.json'))).routes;
-      assert.equal(routes.some(r => r.status === 503), nested);
-      assert.ok(statSync(join(output, 'static', 'main.dart.js')).size > 0);
+      assert.equal(options.outputDirectory,'public');
+      assert.equal(options.installCommand,undefined);
+      assert.ok(options.functions['api/index.py']);
+      assert.equal(options.rewrites[0].destination,'/api/index');
+      assert.equal(options.rewrites.at(-1).destination,'/index.html');
+      const js = readFileSync(join(root, 'public', 'main.dart.js'));
+      assert.ok(js.length > 100000);
+      assert.equal(js.includes('only-for-build-test'),false);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
   });
 }
-
-test('sans API, aucun relais et aucune collecte de compte', () => {
-  const rules = config({}).routes;
-  assert.equal(rules.some(r => r.dest?.startsWith('https://')), false);
-  assert.equal(rules.find(r => r.src && !r.continue && new RegExp('^'+r.src).test('/api/v1/auth/verify')).status, 503);
-  assert.throws(() => config({MINPROF_API_URL: env.MINPROF_API_URL}));
-});

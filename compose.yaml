@@ -1,7 +1,7 @@
 x-common: &common
   build:
     context: .
-    dockerfile: services/api/Dockerfile
+    dockerfile: apps/services/api/Dockerfile
   environment: &base
     DB_HOST: db
     DB_NAME: ${MINPROF_DATABASE:-minprof_live}

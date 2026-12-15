@@ -2,7 +2,7 @@ name: minprof-production
 x-backend: &backend
   build:
     context: .
-    dockerfile: services/api/Dockerfile
+    dockerfile: apps/services/api/Dockerfile
   restart: unless-stopped
   env_file: [.env.production]
   environment:

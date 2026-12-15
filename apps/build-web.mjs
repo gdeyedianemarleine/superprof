@@ -1,62 +1,38 @@
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync, cpSync, mkdirSync, lstatSync, writeFileSync, mkdtempSync, existsSync, rmSync } from 'node:fs';
+import { readFileSync, readdirSync, cpSync, mkdirSync, lstatSync, mkdtempSync, existsSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export function config(env) {
-  const api = env.MINPROF_API_URL;
-  const offline = !api && !env.MINPROF_VALIDATED_HOST;
-  // Public hostname only. Credentials, ports, query strings and IPs are forbidden.
-  if (!offline && (!/^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(api)
-      || /\.(localhost|local|internal|invalid|test|example)$/.test(api)
-      || new URL(api).hostname === env.VERCEL_URL)) {
-    throw Error('MINPROF_API_URL doit désigner une origine HTTPS dédiée sans chemin.');
+  if (env.MINPROF_API_URL || env.MINPROF_VALIDATED_HOST) {
+    throw Error('Retirer les anciennes variables du proxy externe sur Vercel.');
   }
-  if (!offline && env.MINPROF_VALIDATED_HOST !== new URL(api).hostname) {
-    throw Error('Le nom de domaine doit correspondre à MINPROF_VALIDATED_HOST.');
+  if (!env.MINPROF_ENV) return false;
+  const required = ['DJANGO_SECRET','MINPROF_ALLOWED_HOSTS','DB_HOST','DB_NAME',
+    'DB_USER','DB_PASSWORD','REDIS_URL','SMS_GATEWAY_URL','SMS_GATEWAY_USER','SMS_GATEWAY_PASSWORD'];
+  if (env.MINPROF_ENV !== 'production' || env.SMS_MODE !== 'gateway'
+      || env.MINPROF_TRUST_PROXY !== 'true' || required.some(key => !env[key]?.trim())) {
+    throw Error('Configuration Django incomplète sur Vercel.');
   }
-  const privateHeaders = { 'Cache-Control': 'private, no-store', 'CDN-Cache-Control': 'no-store' };
-  return {
-    version: 3,
-    routes: [
-      { src: '/(.*)', headers: {
-        'X-Content-Type-Options': 'nosniff',
-        'Referrer-Policy': 'no-referrer',
-        'X-Frame-Options': 'DENY',
-        'Permissions-Policy': 'geolocation=(self), camera=(), microphone=()',
-        'Content-Security-Policy': "frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
-      }, continue: true },
-      { src: '/api/v1/auth/demo/?$', status: 403, headers: privateHeaders },
-      offline
-        ? { src: '/api/v1/.*', status: 503, headers: privateHeaders }
-        : { src: '/api/v1/([A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*)$', dest: api + '/api/v1/$1', headers: privateHeaders },
-      { src: '/(?:api|events)(?:/.*)?$', status: 404, headers: privateHeaders },
-      { src: '/(?:|index.html|main.dart.js|flutter_bootstrap.js|flutter_service_worker.js)$',
-        headers: { 'Cache-Control': 'no-cache, must-revalidate' }, continue: true },
-      { handle: 'filesystem' },
-      { src: '/[^.]*$', dest: '/index.html' }
-    ]
-  };
+  return env.MINPROF_OPEN === 'true';
 }
 
 export function prepare(env, web, out) {
-  const routes = config(env);
+  config(env);
   for (const file of ['index.html', 'main.dart.js', 'flutter_bootstrap.js']) {
     const info = lstatSync(join(web, file));
     if (!info.isFile() || !info.size) throw Error('Build Flutter incomplet.');
   }
-  mkdirSync(out, { recursive: true });
-  mkdirSync(join(out, 'static'));
-  cpSync(web, join(out, 'static'), { recursive: true, filter(path) {
+  mkdirSync(out);
+  cpSync(web, out, { recursive: true, filter(path) {
     if (path.endsWith("/.last_build_id") || path.endsWith(".map")) return false;
     if (lstatSync(path).isSymbolicLink() || /(?:^|\/)\.|\.(?:map|key|pem|env|p12|jks)$/i.test(path)) {
       throw Error('Fichier inattendu dans le build Flutter.');
     }
     return true;
   }});
-  writeFileSync(join(out, 'config.json'), JSON.stringify(routes, null, 2));
 }
 
 const apps = dirname(fileURLToPath(import.meta.url));
@@ -86,7 +62,7 @@ function restore(root, temp, online) {
   if (readFileSync(join(temp, 'source.sha256'), 'utf8').trim() !== fingerprint(app)) return false;
   const web = join(temp, 'static');
   if (!online) cpSync(join(temp, 'offline.js'), join(web, 'main.dart.js'));
-  prepare(process.env, web, join(root, '.vercel', 'output'));
+  prepare(process.env, web, join(root, 'public'));
   console.log('Export Flutter vérifié et installé.');
   return true;
 }
@@ -95,10 +71,8 @@ function build(root) {
   if (!existsSync(join(app, 'pubspec.lock'))) {
     throw Error('apps/flutter/pubspec.lock introuvable. Choisir apps ou la racine du dépôt comme Root Directory.');
   }
-  // Vérifier la destination avant de télécharger le SDK ou de publier des fichiers.
-  config(process.env);
-  const online = Boolean(process.env.MINPROF_API_URL);
-  if (!online) console.warn('API non configurée. Connexion fermée. Définir MINPROF_API_URL et MINPROF_VALIDATED_HOST puis redéployer.');
+  const online = config(process.env);
+  if (!online) console.warn('Préouverture Flutter. Connexions fermées.');
   const temp = mkdtempSync(join(tmpdir(), 'minprof-web-'));
   try {
     if (restore(root, temp, online)) return;
@@ -116,7 +90,7 @@ function build(root) {
     run('pub', 'get', '--enforce-lockfile');
     run('build', 'web', '--release', '--no-pub', '--no-web-resources-cdn',
       '--no-wasm-dry-run', '--pwa-strategy=none', '--dart-define=MINPROF_API_READY=' + online);
-    prepare(process.env, join(app, 'build', 'web'), join(root, '.vercel', 'output'));
+    prepare(process.env, join(app, 'build', 'web'), join(root, 'public'));
   } finally {
     rmSync(temp, { recursive: true, force: true });
   }

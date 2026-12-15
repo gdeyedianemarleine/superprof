@@ -1,7 +1,8 @@
 **
-!services/
-!services/api/
-!services/api/**
+!apps/
+!apps/services/
+!apps/services/api/
+!apps/services/api/**
 **/__pycache__
 **/celerybeat*
 **/.env*

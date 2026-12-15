@@ -2,9 +2,9 @@ name: API et hébergement Web
 on:
   push:
     branches: [main]
-    paths: ['services/api/**', 'vercel.json', 'build-web.mjs', 'apps/build-web.mjs', 'apps/vercel.json', 'apps/minprof-web.tgz', 'infra/vercel-*', '.github/workflows/api.yml']
+    paths: ['apps/services/api/**', 'apps/api/**', 'api/**', 'apps/requirements.txt', 'requirements.txt', '**/.python-version', 'vercel.json', 'build-web.mjs', 'apps/build-web.mjs', 'apps/vercel.json', 'apps/minprof-web.tgz', 'infra/vercel-*', '.github/workflows/api.yml']
   pull_request:
-    paths: ['services/api/**', 'vercel.json', 'build-web.mjs', 'apps/build-web.mjs', 'apps/vercel.json', 'apps/minprof-web.tgz', 'infra/vercel-*', '.github/workflows/api.yml']
+    paths: ['apps/services/api/**', 'apps/api/**', 'api/**', 'apps/requirements.txt', 'requirements.txt', '**/.python-version', 'vercel.json', 'build-web.mjs', 'apps/build-web.mjs', 'apps/vercel.json', 'apps/minprof-web.tgz', 'infra/vercel-*', '.github/workflows/api.yml']
   workflow_dispatch:
 
 permissions:
@@ -39,12 +39,21 @@ jobs:
         with:
           persist-credentials: false
       - run: node --test infra/vercel-test.mjs
+      - name: Vérifier Django dans le runtime Vercel
+        run: |
+          python3 -m venv /tmp/vercel-api
+          /tmp/vercel-api/bin/pip install -r requirements.txt
+          for root in . apps; do
+            for mode in "" production; do
+              (cd "$root" && MINPROF_ENV="$mode" /tmp/vercel-api/bin/python "$GITHUB_WORKSPACE/infra/vercel-wsgi.py")
+            done
+          done
       - name: Construire l’image Django avec GDAL de Debian Trixie
-        run: docker build -t minprof-ci -f services/api/Dockerfile .
+        run: docker build -t minprof-ci -f apps/services/api/Dockerfile .
       - name: Vérifier l’image de livraison sans données de test
         run: docker run --rm --user 10001:10001 --network none minprof-ci python manage.py check
       - name: Vérifier les migrations et exécuter les tests dans la même image
         run: |
           docker run --rm --network host -e MINPROF_ENV=test \
-            -v "$PWD/services/api:/app/services/api:ro" minprof-ci \
+            -v "$PWD/apps/services/api:/app/services/api:ro" minprof-ci \
             sh -ec 'python manage.py makemigrations --dry-run --check && python manage.py test core --parallel 2 --noinput'

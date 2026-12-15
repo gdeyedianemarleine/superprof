@@ -1,0 +1,65 @@
+"""Entrée HTTP uniquement. Aucun réglage de développement sur Vercel."""
+
+import os
+from pathlib import Path
+
+import fiona  # Charge les dépendances natives de GDAL dans l'ordre du wheel.
+from django.conf import settings
+from django.core.wsgi import get_wsgi_application
+from django.http import JsonResponse
+from django.urls import path, re_path
+from django.views.decorators.http import require_safe
+
+native = Path(fiona.__file__).resolve().parent.parent / "fiona.libs"
+GDAL_LIBRARY_PATH = str(next(native.glob("libgdal-*.so*")))
+GEOS_LIBRARY_PATH = str(next(native.glob("libgeos_c-*.so*")))
+configured = os.getenv("MINPROF_ENV") == "production"
+if configured:
+    from core.settings import *
+
+    if os.getenv("MINPROF_TRUST_PROXY") != "true":
+        raise RuntimeError("Activer MINPROF_TRUST_PROXY sur Vercel.")
+    WHITENOISE_ROOT = None
+else:
+    # Cette configuration ne charge ni modèles, ni identifiants, ni base locale.
+    from secrets import token_urlsafe
+
+    SECRET_KEY = token_urlsafe(64)
+    INSTALLED_APPS = []
+    MIDDLEWARE = ["django.middleware.security.SecurityMiddleware"]
+
+ROOT_URLCONF = __name__
+os.environ["DJANGO_SETTINGS_MODULE"] = __name__
+app = get_wsgi_application()
+
+from django.contrib.gis.geos import Point
+from django.contrib.gis.gdal import SpatialReference
+from core.gazetteer import catalog
+
+# Échec visible du déploiement si le moteur SIG ou le catalogue manque.
+if Point(0, 0).empty or SpatialReference(4326).srid != 4326 or not catalog()[0]:
+    raise RuntimeError("Initialisation géographique impossible.")
+
+
+@require_safe
+def health(request):
+    return JsonResponse(
+        {
+            "service": "MINPROF",
+            "runtime": "django",
+            "status": "configured" if configured else "configuration_required",
+        }
+    )
+
+
+def unavailable(request):
+    return JsonResponse({"detail": "Service en préparation."}, status=503)
+
+
+urlpatterns = [path("api/health", health)]
+if configured:
+    from core.urls import urlpatterns as api_patterns
+
+    urlpatterns.extend(api_patterns)
+else:
+    urlpatterns.append(re_path(r"^api/v1/(?!auth/demo/?$)", unavailable))

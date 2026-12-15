@@ -22,3 +22,5 @@ celerybeat*
 *.p8
 *.mobileprovision
 .vercel/
+/public/
+/apps/public/

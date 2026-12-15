@@ -2,9 +2,9 @@ name: Flutter
 on:
   push:
     branches: [main]
-    paths: ['apps/flutter/**', 'services/api/core/education_civ.json', 'infra/android-debug.sh', 'infra/flutter-sdk.sh', '.github/workflows/flutter.yml']
+    paths: ['apps/flutter/**', 'apps/services/api/core/education_civ.json', 'infra/android-debug.sh', 'infra/flutter-sdk.sh', '.github/workflows/flutter.yml']
   pull_request:
-    paths: ['apps/flutter/**', 'services/api/core/education_civ.json', 'infra/android-debug.sh', 'infra/flutter-sdk.sh', '.github/workflows/flutter.yml']
+    paths: ['apps/flutter/**', 'apps/services/api/core/education_civ.json', 'infra/android-debug.sh', 'infra/flutter-sdk.sh', '.github/workflows/flutter.yml']
   workflow_dispatch:
 
 permissions:
