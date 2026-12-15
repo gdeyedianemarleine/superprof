@@ -6,7 +6,7 @@ on:
         description: "Audit en lecture seule ou initialisation de neondb vide"
         required: true
         type: choice
-        options: [audit, init]
+        options: [audit, init, audit-isolated, init-isolated]
         default: audit
 permissions:
   contents: read

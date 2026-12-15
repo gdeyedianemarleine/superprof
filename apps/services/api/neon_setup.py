@@ -1,12 +1,11 @@
 """Initialisation explicite d'une base Neon vide, sans exposer le DSN."""
 
 import os
-import re
 import secrets
 import sys
 
 import psycopg
-from core.production import neon_database
+from core.production import neon_database, direct_database, isolated_database
 
 
 class SetupError(ValueError):
@@ -17,18 +16,10 @@ def target(value):
     db = neon_database(value.strip())
     if db["NAME"] != "neondb":
         raise SetupError("La base sélectionnée doit être neondb.")
-    if db["DISABLE_SERVER_SIDE_CURSORS"]:
-        label, domain = db["HOST"].split(".", 1)
-        if not re.fullmatch(r"ep-[a-z0-9-]+-pooler", label):
-            raise SetupError("Adresse directe Neon requise.")
-        # Même endpoint Neon et même branche, sans PgBouncer pour les DDL.
-        db["HOST"] = label.removesuffix("-pooler") + "." + domain
-        db["DISABLE_SERVER_SIDE_CURSORS"] = False
-        print("Diagnostic Neon - connexion directe dérivée du pooler.")
-    return db
+    return direct_database(db)
 
 
-def prepare(db, initialize):
+def prepare(db, initialize, isolated=False):
     with psycopg.connect(
         host=db["HOST"],
         port=db["PORT"],
@@ -60,34 +51,40 @@ def prepare(db, initialize):
             installed = {r[0] for r in cur.fetchall()}
             for ext in ("postgis", "btree_gist"):
                 print(ext, "installée" if ext in installed else "absente")
+            cur.execute("""SELECT EXISTS (
+                SELECT FROM pg_class WHERE relnamespace='public'::regnamespace
+                AND (left(relname, 5)='core_' OR left(relname, 7)='django_')
+            ), to_regnamespace('minprof') IS NOT NULL""")
+            conflict, exists = cur.fetchone()
+            if isolated:
+                if conflict or installed != {"postgis", "btree_gist"}:
+                    raise SetupError("Isolation impossible ou extensions manquantes.")
+                if initialize:
+                    if exists:
+                        raise SetupError("Initialisation refusée, schéma déjà présent.")
+                    cur.execute("CREATE SCHEMA minprof")
+                elif not exists:
+                    print("Contrôle MINPROF - nouveau schéma possible.")
+                    return
             if not initialize:
+                schema = "minprof" if isolated else "public"
                 cur.execute(
-                    "SELECT to_regclass('public.django_migrations') IS NOT NULL"
+                    "SELECT to_regclass(%s) IS NOT NULL",
+                    (schema + ".django_migrations",),
                 )
                 if cur.fetchone()[0]:
-                    cur.execute(
-                        "SELECT EXISTS (SELECT 1 FROM public.django_migrations WHERE app='core' AND name='0022_service_zones')"
-                    )
-                    if cur.fetchone()[0]:
-                        cur.execute(
-                            """SELECT
-                          (SELECT count(*) FROM public.core_subject WHERE active),
-                          EXISTS(SELECT FROM public.core_account WHERE fixture)
-                          OR EXISTS(SELECT FROM public.core_servicezone WHERE fixture)
-                          OR EXISTS(SELECT FROM public.core_searchcoverage WHERE fixture)"""
-                        )
-                        subjects, fixtures = cur.fetchone()
-                        print(
-                            f"Contrôle MINPROF - migration 0022, matières actives {subjects}, données de test {fixtures}"
-                        )
-                        if fixtures:
-                            raise SetupError("Données de test détectées.")
+                    verify(cur, schema)
+                elif isolated:
+                    raise SetupError("Installation incomplète.")
                 return
-            if count:
-                raise SetupError("Schéma public déjà utilisé.")
-            cur.execute("CREATE EXTENSION IF NOT EXISTS postgis")
-            cur.execute("CREATE EXTENSION IF NOT EXISTS btree_gist")
+            if not isolated:
+                if count or exists:
+                    raise SetupError("Base déjà utilisée.")
+                cur.execute("CREATE EXTENSION IF NOT EXISTS postgis")
+                cur.execute("CREATE EXTENSION IF NOT EXISTS btree_gist")
 
+    if isolated:
+        isolated_database(db)
     import django
     from django.conf import settings
     from django.core.management import call_command
@@ -106,19 +103,57 @@ def prepare(db, initialize):
         DEFAULT_AUTO_FIELD="django.db.models.BigAutoField",
     )
     django.setup()
+    if isolated:
+        from django.db import connection
+
+        with connection.cursor() as cur:
+            cur.execute("SELECT current_schema()")
+            if cur.fetchone()[0] != "minprof":
+                raise SetupError("Schéma isolé inaccessible.")
     call_command("migrate", interactive=False, verbosity=0)
     call_command("check_launch", database_only=True)
     call_command("import_subjects")
     print("Initialisation terminée.")
 
 
+def verify(cur, schema):
+    from psycopg import sql
+
+    cur.execute(
+        sql.SQL(
+            "SELECT EXISTS (SELECT FROM {}.django_migrations WHERE app='core' AND name='0022_service_zones')"
+        ).format(sql.Identifier(schema))
+    )
+    if not cur.fetchone()[0]:
+        raise SetupError("Migration 0022 manquante.")
+    cur.execute(
+        sql.SQL("""SELECT
+      (SELECT count(*) FROM {0}.core_subject WHERE active),
+      EXISTS(SELECT FROM {0}.core_account WHERE fixture)
+      OR EXISTS(SELECT FROM {0}.core_servicezone WHERE fixture)
+      OR EXISTS(SELECT FROM {0}.core_searchcoverage WHERE fixture)""").format(
+            sql.Identifier(schema)
+        )
+    )
+    subjects, fixtures = cur.fetchone()
+    if fixtures:
+        raise SetupError("Données de test détectées.")
+    print(
+        f"Contrôle MINPROF - migration 0022, matières actives {subjects}, aucune donnée marquée fictive."
+    )
+
+
 if __name__ == "__main__":
-    if sys.argv[1:] not in (["audit"], ["init"]):
+    if sys.argv[1:] not in (["audit"], ["init"], ["audit-isolated"], ["init-isolated"]):
         sys.exit("Choisir audit ou init.")
     if not os.environ.get("NEON_DIRECT_URL"):
         sys.exit("Secret NEON_DIRECT_URL absent.")
     try:
-        prepare(target(os.environ.pop("NEON_DIRECT_URL")), sys.argv[1] == "init")
+        prepare(
+            target(os.environ.pop("NEON_DIRECT_URL")),
+            sys.argv[1].startswith("init"),
+            sys.argv[1].endswith("-isolated"),
+        )
     except SetupError as error:
         sys.exit(f"Diagnostic Neon - {error}")
     except psycopg.OperationalError as error:

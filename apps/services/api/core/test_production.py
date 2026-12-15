@@ -91,6 +91,16 @@ assert client.post("/api/v1/auth/demo", secure=True).status_code == 404
         self.assertEqual(db["NAME"], "neondb")
         self.assertEqual(db["PASSWORD"], secret + "@")
         self.assertTrue(db["DISABLE_SERVER_SIDE_CURSORS"])
+        _, isolated, _ = configure(
+            env | {"DATABASE_URL": url, "MINPROF_DB_SCHEMA": "minprof"}
+        )
+        self.assertFalse(isolated["DISABLE_SERVER_SIDE_CURSORS"])
+        self.assertEqual(isolated["HOST"], "ep-test.eu.neon.tech")
+        self.assertEqual(
+            isolated["OPTIONS"]["options"], "-c search_path=minprof,public"
+        )
+        with self.assertRaises(ImproperlyConfigured):
+            configure(env | {"DATABASE_URL": url, "MINPROF_DB_SCHEMA": "unknown"})
         self.assertEqual(db["OPTIONS"]["sslmode"], "verify-full")
         self.assertEqual(
             db["OPTIONS"]["sslrootcert"], os.environ.get("SSL_CERT_FILE") or "system"

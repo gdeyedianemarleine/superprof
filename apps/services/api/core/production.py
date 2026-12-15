@@ -94,6 +94,22 @@ def neon_database(value):
     )
 
 
+def direct_database(db):
+    """Le pooler ne garantit pas les paramètres de session PostgreSQL."""
+    if db["DISABLE_SERVER_SIDE_CURSORS"]:
+        label, domain = db["HOST"].split(".", 1)
+        ensure(re.fullmatch(r"ep-[a-z0-9-]+-pooler", label), "DATABASE_URL")
+        db["HOST"] = label.removesuffix("-pooler") + "." + domain
+        db["DISABLE_SERVER_SIDE_CURSORS"] = False
+    return db
+
+
+def isolated_database(db):
+    direct_database(db)
+    db["OPTIONS"]["options"] = "-c search_path=minprof,public"
+    return db
+
+
 def configure(env):
     """Retourne les paramètres vérifiés sans jamais journaliser les valeurs."""
 
@@ -141,6 +157,12 @@ def configure(env):
             PORT=port,
             OPTIONS=options,
         )
+    if env.get("MINPROF_DB_SCHEMA"):
+        ensure(
+            env["MINPROF_DB_SCHEMA"] == "minprof" and env.get("DATABASE_URL"),
+            "MINPROF_DB_SCHEMA",
+        )
+        isolated_database(db)
     redis = required("REDIS_URL")
     url = endpoint(redis, "REDIS_URL")
     ensure(
