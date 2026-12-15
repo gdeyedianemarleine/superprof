@@ -6,7 +6,7 @@ Le dépôt prépare une application Flutter Web pour [Vercel Build Output API v3
 
 Le frontal reçoit les requêtes sur son propre domaine. Les requêtes HTTP sous `/api/v1/` sont transmises à Django via HTTPS. La configuration exclut l’accès direct à la connexion de démonstration, demande aux caches de ne pas conserver les réponses de l’API et réserve la géolocalisation au site lui-même. La même protection doit être appliquée sur Django, notamment en cas d’accès direct depuis un téléphone.
 
-Le serveur Django complet reste à héberger séparément. Il utilise les bibliothèques natives GeoDjango, PostgreSQL avec PostGIS, Redis, un processus ASGI persistant et des tâches Celery. Le profil actuel de Django refuse la production. Vercel ne sert pas le canal WebSocket `/events` de ce projet. Le navigateur doit alors actualiser les données par HTTP, avec un délai possible. Pour un flux continu, utiliser un frontal disposant d’un proxy WebSocket et d’un serveur ASGI permanent.
+Le serveur Django complet reste à héberger séparément. Il utilise les bibliothèques natives GeoDjango, PostgreSQL avec PostGIS, Redis, un processus ASGI persistant et des tâches Celery. Le [profil de production](production.md) refuse de démarrer avec des accès incomplets. Vercel ne sert pas le canal WebSocket `/events` de ce projet. Le navigateur doit alors actualiser les données par HTTP, avec un délai possible. Pour un flux continu, utiliser un frontal disposant d’un proxy WebSocket et d’un serveur ASGI permanent.
 
 ## Recette locale
 
@@ -26,7 +26,7 @@ Les trois tests locaux vérifient les origines rejetées, les routes et en-tête
 
 ## Avant une mise en ligne
 
-1. Préparer une instance Django de recette isolée. Conserver le verrou de production jusqu’à validation des secrets, des droits, des prestataires, des migrations, des sauvegardes et des procédures de suppression. Supprimer les connexions fictives et l’affichage des codes de démonstration sur toute origine publique. Ne jamais publier l’environnement local.
+1. Préparer une instance Django de recette isolée. Valider les secrets, les droits, les prestataires, les migrations, les sauvegardes et les procédures de suppression avant toute ouverture. Supprimer les connexions fictives et l’affichage des codes de démonstration sur toute origine publique. Ne jamais publier l’environnement local.
 2. Définir des domaines autorisés explicites. Vérifier que Django reconnaît HTTPS uniquement derrière un proxy approuvé qui remplace les en-têtes transférés. Contrôler les cookies Secure, HttpOnly et SameSite, l’absence de cache sur les routes authentifiées et la suppression des coordonnées et jetons dans les journaux du proxy.
 3. Dans Vercel, importer le dépôt depuis sa racine avec le profil Other et la protection des déploiements activée. Conserver les commandes de vercel.json et laisser le répertoire de sortie sans surcharge. Utiliser deux origines distinctes pour les environnements Preview et Production.
 4. Dans chaque environnement, définir `MINPROF_API_URL` avec l’origine HTTPS de Django sans chemin ni barre finale. Définir `MINPROF_VALIDATED_HOST` avec le nom d’hôte correspondant, sans protocole. Cette seconde valeur vérifie la cohérence de configuration sans authentifier le propriétaire du domaine. Vérifier son contrôle et son certificat avant utilisation. Aucun secret Django, Jèko ou SMS n’est requis pour compiler le frontal.

@@ -1,6 +1,6 @@
 # Codes MINPROF par SMS
 
-Le pilote démarre en simulation. Les réponses de démonstration contiennent les codes pour permettre des essais locaux. Utiliser uniquement des identités fictives dans ce mode. La production reste verrouillée. Ne jamais exposer une instance de simulation sur Internet ni la connecter à une base d’utilisateurs réels.
+La connexion nécessite un SMS par la passerelle configurée. Sans passerelle, la demande de code est refusée. Les codes des tests automatisés restent isolés dans le processus de test Django.
 
 ## Passerelle privée
 
@@ -13,7 +13,7 @@ L’adaptateur Django cible [SMS Gateway for Android](https://github.com/capcom6
 
 | Variable | Valeur |
 | --- | --- |
-| `SMS_MODE` | `simulation` par défaut, `gateway` pour la passerelle |
+| `SMS_MODE` | `gateway` pour le service, désactivé sans configuration |
 | `SMS_GATEWAY_URL` | URL HTTPS privée complète, par exemple `https://sms.example.invalid/3rdparty/v1/messages` |
 | `SMS_GATEWAY_USER` | Identifiant technique Basic |
 | `SMS_GATEWAY_PASSWORD` | Secret Basic |

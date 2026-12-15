@@ -2,7 +2,7 @@
 
 Le workflow [Flutter](../.github/workflows/flutter.yml) démarre sur les demandes d’intégration et les envois vers `main` qui modifient le client, le fichier de données éducatives testé, le workflow ou l’un des scripts associés. Une exécution manuelle est possible depuis **Actions → Flutter → Run workflow** lorsque le fichier est présent sur la branche par défaut. Une nouvelle exécution sur la même référence annule celle en cours.
 
-Le job `check` examine les permissions natives, résout les dépendances avec `pubspec.lock`, puis lance l’analyse Dart et les tests unitaires et de widgets. Après leur réussite, les trois compilations démarrent en parallèle. Un échec sur une cible laisse les autres continuer. Chaque sortie validée est téléchargeable pendant sept jours depuis la page de l’exécution, sous le nom `minprof-<cible>-<commit>-<tentative>`.
+Le job `check` examine les permissions natives, résout les dépendances avec `pubspec.lock`, puis lance l’analyse Dart et les tests unitaires et de widgets. Après leur réussite, la compilation Web démarre. Les compilations Android et iOS démarrent en parallèle si MINPROF_API_URL est définie. Un échec sur une cible laisse les autres continuer. Chaque sortie validée est téléchargeable pendant sept jours depuis la page de l’exécution, sous le nom `minprof-<cible>-<commit>-<tentative>`.
 
 | Cible | Configuration | Contenu et vérifications |
 | --- | --- | --- |
@@ -10,7 +10,7 @@ Le job `check` examine les permissions natives, résout les dépendances avec `p
 | Android | Ubuntu 24.04, JDK 17, API 36, Build Tools 35.0.0, NDK 27.0.12077973 | `app-debug.apk` signé par la clé de développement temporaire. Le script vérifie la signature et les permissions fusionnées et affiche le SHA-256. |
 | iOS | macOS 15, Xcode 16.4, CocoaPods | `Runner-unsigned.zip` contient `Runner.app` pour appareil iOS. Le job vérifie le binaire et l’intégrité de l’archive. Une signature et un profil de provisionnement sont requis avant installation. |
 
-**Par défaut, les applications mobiles ciblent `https://minprof.invalid`.** Ce domaine réservé empêche la connexion à un service réel. Pour une recette fonctionnelle, définir la variable de dépôt GitHub `MINPROF_API_URL` dans **Settings → Secrets and variables → Actions → Variables** puis relancer le workflow. Utiliser une origine HTTPS de test dont le nom DNS est en minuscules, éventuellement suivie d’un port de 1 à 65535, sans chemin ni barre finale. Exemple fictif avec `https://api.minprof.example:8443`. Une valeur absente ou vide conserve la cible désactivée. Une valeur mal formée bloque les contrôles. Toute valeur de `--dart-define` est accessible dans le binaire. Ne jamais y inclure d’identifiant confidentiel.
+Configurer [MINPROF_API_URL dans les variables du dépôt](https://github.com/gdeyedianemarleine/superprof/settings/variables/actions). Choisir une origine HTTPS publique sans chemin ni barre finale. Ne pas y placer de jeton. Si la variable est absente, le workflow omet les cibles mobiles. Les domaines réservés et les adresses numériques sont refusés. La validation de syntaxe ne vérifie pas que le domaine appartient à l’opérateur ni que son API fonctionne.
 
 ## Reproduire les contrôles
 
@@ -26,12 +26,12 @@ flutter test --no-pub --reporter expanded
 flutter build web --release --no-pub --no-web-resources-cdn --no-wasm-dry-run --pwa-strategy=none
 ```
 
-Pour Android, suivre les [prérequis du SDK](android.md) puis exécuter depuis la racine `bash infra/android-debug.sh https://minprof.invalid`. Le job utilise les licences existantes de l’image GitHub. La commande sdkmanager ne répond à aucune invite. Un composant manquant à l’issue de cette étape bloque la compilation.
+Pour Android, suivre les [prérequis du SDK](android.md) puis exécuter depuis la racine `bash infra/android-debug.sh "$MINPROF_API_URL"`. Le job utilise les licences existantes de l’image GitHub. La commande sdkmanager ne répond à aucune invite. Un composant manquant à l’issue de cette étape bloque la compilation.
 
 Pour iOS, sur Mac avec Xcode et CocoaPods, exécuter depuis `apps/flutter` après la résolution des dépendances.
 
 ```bash
-flutter build ios --release --no-codesign --no-pub --dart-define=API=https://minprof.invalid
+flutter build ios --release --no-codesign --no-pub --dart-define=API="$MINPROF_API_URL"
 ditto -c -k --keepParent build/ios/iphoneos/Runner.app build/ios/Runner-unsigned.zip
 unzip -tq build/ios/Runner-unsigned.zip
 ```

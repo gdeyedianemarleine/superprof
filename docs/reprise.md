@@ -1,5 +1,9 @@
 # Reprise du projet
 
+## Passage à la V15
+
+Utiliser exclusivement la [procédure de production](production.md). Les versions ci-dessous décrivent des recettes historiques. Ne pas réutiliser les anciens volumes, identités ou secrets locaux.
+
 ## Passage à la V14
 
 Appliquer la migration 0022, inclure les trois fichiers civ_*.json et redémarrer les processus ASGI et Celery. [Vérifier les parcours puis la séparation des secteurs](supervision14.md). Les [conditions de déploiement](vercel.md) restent à remplir.
