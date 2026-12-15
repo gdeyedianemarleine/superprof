@@ -111,7 +111,7 @@ def handle(r, p, id, s, d):
     )
     item = one(Enrollment.objects.select_for_update(), owner=owner, pk=id)
     if start:
-        require(d["method"] in jeko.METHODS and type(d["amount"]) is int)
+        require(d["method"] in jeko.payment_methods() and type(d["amount"]) is int)
         require(d["amount"] == item.quote > 0, "Montant modifié.", 409)
     payment = PlanPayment.objects.select_for_update().filter(enrollment=item).first()
     if payment:

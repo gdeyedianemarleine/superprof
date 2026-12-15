@@ -12,7 +12,7 @@ Les liens de la rubrique [Parcours](parcours.csv) correspondent aux chemins prop
 
 ## Lire les tableaux de suivi
 
-- [715 exigences](exigences.csv) dont 587 rattachées aux travaux de cette branche. Les colonnes de tests indiquent les suites du module. Une référence à une suite ne garantit pas la couverture de chaque scénario du cahier.
+- [715 exigences](exigences.csv) dont 589 rattachées aux travaux de cette branche. Les colonnes de tests indiquent les suites du module. Une référence à une suite ne garantit pas la couverture de chaque scénario du cahier.
 - [165 écrans proposés](parcours.csv) avec 165 chemins déclarés dans Flutter. Plusieurs chemins aboutissent au même tableau, à un menu ou à un sélecteur. Les détails se choisissent après authentification. Vérifier les accès et les limites dans le [guide de recette](recette-parcours.md).
 - [Contrat API](openapi.json) avec 260 opérations décrites, dont 70 ajoutées depuis le lot de supervision financière. Certaines réponses sont encore décrites comme des objets génériques.
 
@@ -78,4 +78,4 @@ Consulter le [guide de configuration et de recette](recette-finance-droits.md). 
 
 ## Travaux encore ouverts
 
-Les 128 lignes à examiner incluent les cours collectifs, l’attribution de remplacements par l’administration, l’authentification multifacteur, les campagnes externes et les médias. D’autres parcours restent partiels, notamment la rémunération des heures couvertes, la certification DGI, la reprise hors connexion, les fonctions IA et le référencement des contenus dynamiques. Les liens directs ne constituent pas une navigation Web complète avec historique et pages individuelles. Les essais locaux ne valident ni les engagements de disponibilité, ni la conformité juridique, ni les paiements réels, ni la publication sur les boutiques mobiles.
+Les 126 lignes à examiner incluent les cours collectifs, l’attribution de remplacements par l’administration, l’authentification multifacteur, les campagnes externes et les médias. D’autres parcours restent partiels, notamment la rémunération des heures couvertes, la certification DGI, la reprise hors connexion, les fonctions IA et le référencement des contenus dynamiques. Les liens directs ne constituent pas une navigation Web complète avec historique et pages individuelles. Les essais locaux ne valident ni les engagements de disponibilité, ni la conformité juridique, ni les paiements réels, ni la publication sur les boutiques mobiles.

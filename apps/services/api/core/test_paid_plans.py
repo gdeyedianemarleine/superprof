@@ -29,6 +29,7 @@ class PaidPlans(TransactionTestCase):
             patch.dict(
                 os.environ,
                 JEKO_ENABLED="1",
+                JEKO_PAYMENT_METHODS="wave",
                 JEKO_API_KEY="fake",
                 JEKO_API_KEY_ID="fake",
                 JEKO_STORE_ID=self.store,
@@ -102,6 +103,30 @@ class PaidPlans(TransactionTestCase):
         Session.objects.update(sms_verified=False)
         api(self.parent, self.path, self.start, 403)
         self.conn.request.assert_not_called()
+
+    def test_same_payment_policy_for_both_catalogs_and_subscription_start(self):
+        for value, expected in (
+            ("mtn, orange", ["mtn", "orange"]),
+            ("", []),
+            ("wave,", []),
+        ):
+            with self.subTest(value=value), patch.dict(
+                os.environ, JEKO_PAYMENT_METHODS=value
+            ):
+                self.assertEqual(api(self.parent, "me")["jeko_methods"], expected)
+                self.assertEqual(api(self.parent, "me/plans")["methods"], expected)
+                api(self.parent, self.path, self.start, 422)
+                self.assertFalse(PlanPayment.objects.exists())
+        self.conn.request.assert_not_called()
+        self.assertEqual(api(self.parent, self.path, self.start)["status"], "pending")
+        with patch.dict(os.environ, JEKO_PAYMENT_METHODS=""):
+            self.assertEqual(self.check_now()["status"], "paid")
+            listing = api(self.parent, "me/plans")
+            self.assertEqual(listing["methods"], [])
+            self.assertEqual(listing["history"][0]["payment"], "paid")
+        self.assertEqual(
+            [call.args[0] for call in self.conn.request.call_args_list], ["POST", "GET"]
+        )
 
     def test_merchant_verification(self):
         result = api(self.parent, self.path, self.start)

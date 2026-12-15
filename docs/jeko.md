@@ -1,6 +1,6 @@
 # Paiement hébergé Jèko
 
-**L’intégration est désactivée par défaut.** Jèko utilise un environnement unique de production. Un magasin réservé aux essais sépare les opérations comptables, mais un règlement sur ce magasin engage de l’argent réel. Le guide ne documente aucune clé de simulation. Les six tests de `core.test_jeko` remplacent la connexion HTTPS par un double local. Aucun appel marchand n’a été effectué pour cette livraison.
+**L’intégration est désactivée par défaut.** Jèko utilise un environnement unique de production. Un magasin réservé aux essais sépare les opérations comptables, mais un règlement sur ce magasin engage de l’argent réel. Le guide ne documente aucune clé de simulation. Les tests de `core.test_jeko` remplacent la connexion HTTPS par un double local. Aucun appel marchand n’a été effectué pour cette livraison.
 
 ## Configuration serveur
 
@@ -9,6 +9,7 @@ Conserver les valeurs dans le gestionnaire de secrets du serveur et des processu
 | Variable | Valeur attendue |
 | --- | --- |
 | `JEKO_ENABLED` | Seule la valeur `1` active l’adaptateur. Laisser absente dans les environnements de développement et de test. |
+| `JEKO_PAYMENT_METHODS` | Liste facultative des moyens autorisés pour de nouvelles demandes de paiement de cours et d’abonnements. |
 | `JEKO_API_KEY` | Clé privée de l’entreprise, transmise par l’en-tête `X-API-KEY`. |
 | `JEKO_API_KEY_ID` | Identifiant de la clé, transmis par `X-API-KEY-ID`. |
 | `JEKO_STORE_ID` | UUID canonique du magasin qui doit recevoir les paiements. |
@@ -16,6 +17,16 @@ Conserver les valeurs dans le gestionnaire de secrets du serveur et des processu
 | `JEKO_ERROR_URL` | Page HTTPS de retour après échec, contrôlée par MINPROF. |
 
 Les pages de retour sont fixées côté serveur et ne doivent contenir aucune donnée personnelle. Elles doivent inviter à vérifier le statut dans MINPROF. Leur ouverture ne prouve jamais que la transaction a abouti. La fonction `configured()` vérifie la configuration locale sans tester la validité des clés auprès de Jèko.
+
+### Sélection des moyens de paiement
+
+1. Vérifier auprès de Jèko les moyens actifs sur le magasin concerné. MINPROF ne consulte pas ce catalogue à distance. Les identifiants pris en charge sont `wave`, `orange`, `mtn`, `moov`, `djamo` et `jeko`.
+2. Définir la même liste sur le serveur Django et les workers. Par exemple, `JEKO_PAYMENT_METHODS=wave,orange` autorise uniquement ces deux moyens. Utiliser les identifiants en minuscules, séparés par des virgules. Les espaces autour de chaque valeur sont ignorés. L’API conserve l’ordre renseigné.
+3. Exécuter `python manage.py check_integrations` avec la configuration cible. Le diagnostic local affiche la sélection quand les passerelles Jèko et SMS sont configurées. Redéployer le serveur et les workers. Depuis une session parent vérifiée par SMS, comparer `GET /api/v1/me` (champ `jeko_methods`) et `GET /api/v1/me/plans` (champ `methods`). Ces lectures ne créent aucune demande marchande.
+
+**Si la variable est absente**, les six moyens restent disponibles sous réserve des contrôles habituels. Une valeur explicitement vide suspend les nouvelles demandes. Un identifiant inconnu, un doublon ou un élément vide tel qu’une virgule finale bloque aussi toute nouvelle demande. Le diagnostic signale les listes invalides sans en afficher le contenu.
+
+Le serveur refuse un moyen exclu à la création, même si une ancienne page le propose encore. Le worker annule avant envoi une demande de séance encore en file si son moyen a été retiré. Le retrait ne révoque aucun lien déjà émis par Jèko. Laisser l’adaptateur et ses identifiants actifs pour poursuivre le rapprochement des transactions existantes. Les reçus et l’historique restent accessibles selon les droits habituels.
 
 ## Création et vérification
 
@@ -29,7 +40,7 @@ L’adaptateur couvre la demande de paiement et la lecture de son statut. Les re
 
 ## Recette hors ligne
 
-Depuis `apps/services/api`, exécuter `python -m unittest core.test_jeko`. Les tests couvrent la configuration, les montants, les en-têtes, les URL, la correspondance des réponses et les échecs réseau.
+Depuis `apps/services/api`, exécuter `python -m unittest core.test_jeko`. Les tests couvrent la configuration, les montants, les en-têtes, les URL, la correspondance des réponses et les échecs réseau. Avec les services de test isolés, `python manage.py test core.test_integrations core.test_checkout core.test_paid_plans` vérifie aussi les catalogues, les restrictions à la création et le rapprochement après suspension.
 
 ## Documentation officielle consultée
 

@@ -44,7 +44,14 @@ class Command(BaseCommand):
         if os.getenv("JEKO_ENABLED", "0") == "0":
             payment = "désactivé"
         elif jeko.configured() and gateway:
-            payment = "configuration marchande présente, opérations réelles"
+            methods = jeko.payment_methods()
+            if methods:
+                payment = "opérations réelles, moyens · " + ", ".join(methods)
+            elif os.getenv("JEKO_PAYMENT_METHODS", "").strip():
+                payment = "JEKO_PAYMENT_METHODS invalide, nouvelles demandes bloquées"
+                problems.append("Jèko")
+            else:
+                payment = "nouvelles demandes suspendues, rapprochement maintenu"
         else:
             payment = "configuration incomplète ou passerelle SMS indisponible"
             problems.append("Jèko")

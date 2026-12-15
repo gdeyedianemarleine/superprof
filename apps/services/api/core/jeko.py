@@ -63,6 +63,17 @@ def configured():
     return True
 
 
+def payment_methods():
+    """Moyens autorisés pour les nouvelles demandes, dans l'ordre du magasin."""
+    value = os.getenv("JEKO_PAYMENT_METHODS")
+    if value is None:
+        return METHODS
+    methods = tuple(token.strip() for token in value.split(","))
+    if len(set(methods)) != len(methods) or any(m not in METHODS for m in methods):
+        return ()
+    return methods
+
+
 def _request(cfg, path, body):
     headers = {
         "X-API-KEY": cfg["API_KEY"],
@@ -142,6 +153,8 @@ def _payment(reference, amount_xof, method, request_id=None):
 
 
 def create(reference, amount_xof, method):
+    # Une restriction de collecte ne doit jamais bloquer un rapprochement.
+    _require(method in payment_methods())
     return _payment(reference, amount_xof, method)
 
 

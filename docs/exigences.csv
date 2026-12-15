@@ -268,8 +268,8 @@ A266,Sécurité et support — audit,Travaux à valider,"Consultation des 50 der
 A267,Sécurité et support — erreurs,Travaux à valider,Diagnostic ponctuel en lecture seule. État local des configurations sans contrôle distant.,apps/services/api/core/test_platform_status.py,apps/flutter/test/platform_status_test.dart
 A268,Sécurité et support — surveillance API,Travaux à valider,Diagnostic ponctuel en lecture seule. État local des configurations sans contrôle distant.,apps/services/api/core/test_platform_status.py,apps/flutter/test/platform_status_test.dart
 A269,Sécurité et support — serveurs,Travaux à valider,Diagnostic ponctuel en lecture seule. État local des configurations sans contrôle distant.,apps/services/api/core/test_platform_status.py,apps/flutter/test/platform_status_test.dart
-A270,Sécurité et support — sauvegardes,À examiner,,,
-A271,Sécurité et support — restauration,À examiner,,,
+A270,Sécurité et support — sauvegardes,Travaux à valider,"Exercice local sur les schémas public et minprof avec export chiffré, reprise isolée et rejet d’une archive altérée. Sauvegarde quotidienne distante et reprise sur Neon restant à valider.",tests/recovery_local.sh,
+A271,Sécurité et support — restauration,Travaux à valider,"Exercice local sur les schémas public et minprof avec export chiffré, reprise isolée et rejet d’une archive altérée. Sauvegarde quotidienne distante et reprise sur Neon restant à valider.",tests/recovery_local.sh,
 A272,Sécurité et support — intégrations,Travaux à valider,Diagnostic ponctuel en lecture seule. État local des configurations sans contrôle distant.,apps/services/api/core/test_platform_status.py,apps/flutter/test/platform_status_test.dart
 A273,Sécurité et support — clés API,À examiner,,,
 A274,Sécurité et support — maintenance,Travaux à valider,Diagnostic des services et relance des alertes internes en échec par lots de 100. La mise en maintenance générale reste à traiter.,apps/services/api/core/test_platform_status.py,apps/flutter/test/platform_status_test.dart

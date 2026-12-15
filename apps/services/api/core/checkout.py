@@ -100,7 +100,7 @@ def handle(r, p, id, s, d):
         require(allowed(s), "Passerelle indisponible.", 503)
         require(
             set(d) == {"method", "version", "confirm"}
-            and d["method"] in jeko.METHODS
+            and d["method"] in jeko.payment_methods()
             and type(d["version"]) is int
             and d["confirm"] is True
         )
@@ -154,6 +154,7 @@ def advance(pk):
         if create:
             if (
                 row.created + mins(15) < now()
+                or row.method not in jeko.payment_methods()
                 or not eligible(row.booking)
                 or row.amount != row.booking.quote.price["total"]
             ):

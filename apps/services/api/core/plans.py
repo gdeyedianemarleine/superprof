@@ -207,7 +207,9 @@ def listing(admin, actor, q):
         )
     else:
         result["methods"] = (
-            list(jeko.METHODS) if jeko.configured() and sms.gateway_configured() else []
+            list(jeko.payment_methods())
+            if jeko.configured() and sms.gateway_configured()
+            else []
         )
         result["history"] = [
             dict(

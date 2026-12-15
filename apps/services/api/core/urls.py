@@ -377,7 +377,9 @@ def dispatch(r, p, id, s, d):
             session_id=str(s.pk),
             city=settings.CITY.name,
             areas=list(operations.zones.centers(a.fixture)),
-            jeko_methods=list(checkout.jeko.METHODS) if checkout.allowed(s) else [],
+            jeko_methods=(
+                list(checkout.jeko.payment_methods()) if checkout.allowed(s) else []
+            ),
             public_places=(
                 public_places.options()
                 if s.role == "parent" and settings.CITY_CODE == "abidjan"

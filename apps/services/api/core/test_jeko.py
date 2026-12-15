@@ -23,6 +23,7 @@ class Jeko(TestCase):
             JEKO_ERROR_URL="https://example.org/error",
         )
         self.enterContext(patch.dict(os.environ, self.env))
+        os.environ.pop("JEKO_PAYMENT_METHODS", None)
         self.tls = self.enterContext(patch("core.jeko.HTTPSConnection"))
         self.conn = self.tls.return_value
         self.response = self.conn.getresponse.return_value
@@ -43,6 +44,24 @@ class Jeko(TestCase):
 
     def read(self):
         return jeko.retrieve(self.id, *self.args)
+
+    def test_allowed_methods_are_explicit_and_checked_before_creation_only(self):
+        self.assertEqual(jeko.payment_methods(), jeko.METHODS)
+        os.environ["JEKO_PAYMENT_METHODS"] = " mtn, orange "
+        self.assertEqual(jeko.payment_methods(), ("mtn", "orange"))
+        self.assertRaises(jeko.JekoError, jeko.create, *self.args)
+        for invalid in (
+            "", "  ", "wave,", "wave,card", "wave,wave", "Wave", "wave,,mtn"
+        ):
+            with self.subTest(value=invalid):
+                os.environ["JEKO_PAYMENT_METHODS"] = invalid
+                self.assertEqual(jeko.payment_methods(), ())
+                self.assertRaises(jeko.JekoError, jeko.create, *self.args)
+        self.tls.assert_not_called()
+        self.assertTrue(jeko.configured())
+        self.respond()
+        self.assertEqual(self.read()["status"], "pending")
+        self.assertEqual(self.conn.request.call_args.args[0], "GET")
 
     def test_create(self):
         self.respond(redirectUrl=self.url)

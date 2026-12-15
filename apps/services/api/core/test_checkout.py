@@ -1,3 +1,4 @@
+import os
 from unittest.mock import patch
 from uuid import uuid4
 from django.test import TransactionTestCase, override_settings
@@ -10,6 +11,7 @@ class Payments(TransactionTestCase):
     reserve = tests.Pilot.reserve
 
     def setUp(self):
+        self.enterContext(patch.dict(os.environ, JEKO_PAYMENT_METHODS="wave"))
         tests.Pilot.setUp(self)
         self.base = self.reserve()
         self.b = Booking.objects.get()
@@ -62,6 +64,37 @@ class Payments(TransactionTestCase):
             checkout.reconcile()
             create.assert_called_once()
         self.assertEqual(Checkout.objects.get().state, "uncertain")
+
+    def test_method_policy_blocks_new_and_queued_checkouts(self):
+        self.enable()
+        for value, expected in (
+            ("orange, mtn", ["orange", "mtn"]),
+            ("", []),
+            ("wave,?", []),
+        ):
+            with self.subTest(value=value), patch.dict(
+                os.environ, JEKO_PAYMENT_METHODS=value
+            ):
+                self.assertEqual(tests.api(self.p, "me")["jeko_methods"], expected)
+                tests.api(self.p, self.path, self.data, 422)
+                self.assertFalse(Checkout.objects.exists())
+        tests.api(self.p, self.path, self.data)
+        with patch.dict(os.environ, JEKO_PAYMENT_METHODS="orange"), patch(
+            "core.jeko.create"
+        ) as create:
+            checkout.reconcile()
+            create.assert_not_called()
+        self.assertEqual(Checkout.objects.get().state, "cancelled")
+
+    def test_suspended_collection_preserves_reconciliation_and_receipt(self):
+        result = self.pending()
+        with patch.dict(os.environ, JEKO_PAYMENT_METHODS=""), patch(
+            "core.jeko.retrieve", return_value=result
+        ):
+            checkout.reconcile()
+            self.assertEqual(tests.api(self.p, self.path)["state"], "success")
+            receipt = tests.api(self.p, f"payments/{self.b.pk}/receipt")
+            self.assertEqual(receipt["method"], "wave")
 
     def pending(self):
         self.start()

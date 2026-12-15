@@ -29,3 +29,8 @@ node_modules/
 
 /.agents/skills/upstash-*/
 /.agents/skills/redis-best-practices/
+
+# Archives chiffrées et clés de restauration
+*.dump.age
+*.agekey
+.minprof-*.part
