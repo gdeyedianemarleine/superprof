@@ -6,6 +6,8 @@ Dans les paramètres **Build and Deployment** du projet, sélectionner le dépô
 
 Vérifier les variables de l’environnement ciblé avant de lancer le dernier commit de main. Le journal doit afficher la nouvelle commande. Un redéploiement de l’ancien commit peut reprendre l’ancienne configuration. La compilation vérifie les deux variables avant de télécharger Flutter. Seul un environnement disposant déjà du SDK exact doit définir FLUTTER_ROOT.
 
+Si les deux variables sont absentes, le site compile un accueil de préouverture sans formulaire ni envoi de données. Les requêtes API sont fermées. Une configuration partielle ou invalide bloque la compilation. Pour activer les connexions, renseigner les deux variables dans Vercel et redéployer.
+
 ## État
 
 Le dépôt prépare une application Flutter Web pour [Vercel Build Output API v3](https://vercel.com/docs/build-output-api). Il reste à associer un compte Vercel et une origine Django de production. Aucun site n’a été publié pendant cette recette.

@@ -6,13 +6,14 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export function config(env) {
   const api = env.MINPROF_API_URL;
+  const offline = !api && !env.MINPROF_VALIDATED_HOST;
   // Public hostname only. Credentials, ports, query strings and IPs are forbidden.
-  if (!/^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(api)
+  if (!offline && (!/^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(api)
       || /\.(localhost|local|internal|invalid|test|example)$/.test(api)
-      || new URL(api).hostname === env.VERCEL_URL) {
+      || new URL(api).hostname === env.VERCEL_URL)) {
     throw Error('MINPROF_API_URL doit désigner une origine HTTPS dédiée sans chemin.');
   }
-  if (env.MINPROF_VALIDATED_HOST !== new URL(api).hostname) {
+  if (!offline && env.MINPROF_VALIDATED_HOST !== new URL(api).hostname) {
     throw Error('Le nom de domaine doit correspondre à MINPROF_VALIDATED_HOST.');
   }
   const privateHeaders = { 'Cache-Control': 'private, no-store', 'CDN-Cache-Control': 'no-store' };
@@ -27,7 +28,9 @@ export function config(env) {
         'Content-Security-Policy': "frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
       }, continue: true },
       { src: '/api/v1/auth/demo/?$', status: 403, headers: privateHeaders },
-      { src: '/api/v1/([A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*)$', dest: api + '/api/v1/$1', headers: privateHeaders },
+      offline
+        ? { src: '/api/v1/.*', status: 503, headers: privateHeaders }
+        : { src: '/api/v1/([A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*)$', dest: api + '/api/v1/$1', headers: privateHeaders },
       { src: '/(?:api|events)(?:/.*)?$', status: 404, headers: privateHeaders },
       { src: '/(?:|index.html|main.dart.js|flutter_bootstrap.js|flutter_service_worker.js)$',
         headers: { 'Cache-Control': 'no-cache, must-revalidate' }, continue: true },
@@ -66,6 +69,8 @@ function build() {
   }
   // Vérifier la destination avant de télécharger le SDK ou de publier des fichiers.
   config(process.env);
+  const online = Boolean(process.env.MINPROF_API_URL);
+  if (!online) console.warn('API non configurée. Connexion fermée. Définir MINPROF_API_URL et MINPROF_VALIDATED_HOST puis redéployer.');
   const temp = mkdtempSync(join(tmpdir(), 'minprof-web-'));
   try {
     const sdk = process.env.FLUTTER_ROOT || join(temp, 'flutter');
@@ -81,7 +86,7 @@ function build() {
     });
     run('pub', 'get', '--enforce-lockfile');
     run('build', 'web', '--release', '--no-pub', '--no-web-resources-cdn',
-      '--no-wasm-dry-run', '--pwa-strategy=none');
+      '--no-wasm-dry-run', '--pwa-strategy=none', '--dart-define=MINPROF_API_READY=' + online);
     prepare(process.env, join(app, 'build', 'web'), join(root, '.vercel', 'output'));
   } finally {
     rmSync(temp, { recursive: true, force: true });

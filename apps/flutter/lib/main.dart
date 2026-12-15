@@ -151,7 +151,16 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
     }
   }
 
+  static const apiReady = bool.fromEnvironment(
+    'MINPROF_API_READY',
+    defaultValue: true,
+  );
+
   Future<void> boot() async {
+    if (!apiReady) {
+      ready = true;
+      return;
+    }
     try {
       await load();
     } on SessionExpired {
@@ -581,37 +590,46 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
                   space,
                   languageChoice(),
                   space,
-                  if (problem.isNotEmpty) txt(problem),
-                  button(
-                    tr('Trouver un répétiteur', 'Find a tutor'),
-                    () => run(() => signIn('parent')),
-                  ),
-                  gap,
-                  button(
-                    tr('Donner des cours', 'Become a tutor'),
-                    () => run(() => signIn('teacher')),
-                    secondary: true,
-                  ),
-                  gap,
-                  if (kIsWeb)
-                    TextButton(
-                      onPressed: () => run(() async {
-                        final label = await choose('Accès du personnel', [
-                          'Administration',
-                          'Assistance',
-                          'Vérification',
-                        ]);
-                        if (label != null)
-                          await signIn(
-                            {
-                              'Administration': 'admin',
-                              'Assistance': 'support',
-                              'Vérification': 'verifier',
-                            }[label]!,
-                          );
-                      }),
-                      child: Text(tr('Espace du personnel', 'Staff access')),
+                  if (!apiReady)
+                    txt(
+                      tr(
+                        'Les inscriptions et la connexion seront disponibles après la mise en service.',
+                        'Registration and sign-in will be available when the service opens.',
+                      ),
+                    )
+                  else ...[
+                    if (problem.isNotEmpty) txt(problem),
+                    button(
+                      tr('Trouver un répétiteur', 'Find a tutor'),
+                      () => run(() => signIn('parent')),
                     ),
+                    gap,
+                    button(
+                      tr('Donner des cours', 'Become a tutor'),
+                      () => run(() => signIn('teacher')),
+                      secondary: true,
+                    ),
+                    gap,
+                    if (kIsWeb)
+                      TextButton(
+                        onPressed: () => run(() async {
+                          final label = await choose('Accès du personnel', [
+                            'Administration',
+                            'Assistance',
+                            'Vérification',
+                          ]);
+                          if (label != null)
+                            await signIn(
+                              {
+                                'Administration': 'admin',
+                                'Assistance': 'support',
+                                'Vérification': 'verifier',
+                              }[label]!,
+                            );
+                        }),
+                        child: Text(tr('Espace du personnel', 'Staff access')),
+                      ),
+                  ],
                 ],
               ),
             ),

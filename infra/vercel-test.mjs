@@ -60,3 +60,10 @@ test('entrée Vercel exécutable depuis un export sans infra', () => {
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('sans API, aucun relais et aucune collecte de compte', () => {
+  const rules = config({}).routes;
+  assert.equal(rules.some(r => r.dest?.startsWith('https://')), false);
+  assert.equal(rules.find(r => r.src && !r.continue && new RegExp('^'+r.src).test('/api/v1/auth/verify')).status, 503);
+  assert.throws(() => config({MINPROF_API_URL: env.MINPROF_API_URL}));
+});
