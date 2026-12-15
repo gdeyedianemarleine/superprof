@@ -608,6 +608,10 @@ def schemas():
         "ZoneCreation": obj(
             dict(place={"type": "integer"}, district=TEXT, sector=TEXT)
         ),
+        "SubjectCreate": dict(
+            obj(dict(title=dict(TEXT, minLength=2, maxLength=80))),
+            additionalProperties=False,
+        ),
         "SubjectChange": obj(dict(active=BOOL, version=VERSION)),
         "PrivacyCase": obj(
             dict(
@@ -724,9 +728,7 @@ def schemas():
     }
 
 
-SMS_RESPONSE = {
-    "oneOf": [obj(dict(localCode=CODE)), obj(dict(delivery=dict(TEXT, enum=["sms"])))]
-}
+SMS_RESPONSE = obj(dict(delivery=dict(TEXT, enum=["sms"])))
 OPERATIONS = {
     ("locations", "get"): (
         "Chercher un nom par préfixe dans GeoNames Côte d’Ivoire",
@@ -1295,6 +1297,11 @@ OPERATIONS = {
         "Suspendre ou réactiver un secteur",
         "SubjectChange",
         ref("Zone"),
+    ),
+    ("admin/subjects", "post"): (
+        "Ajouter une matière active",
+        "SubjectCreate",
+        ref("Subject"),
     ),
     ("admin/subjects", "get"): (
         "Consulter le catalogue administratif",

@@ -178,7 +178,7 @@ class Pilot(TransactionTestCase):
         doc = Document.objects.create(
             owner=Account.objects.get(name="Awa K."),
             kind="Diplôme",
-            data=cipher.encrypt(b"test"),
+            data=cipher.encrypt(b"%PDF-1.7\n%%EOF"),
         )
         api(self.p, "documents/" + str(doc.id), status=403)
         api(login(2, "verifier"), "documents/" + str(doc.id))

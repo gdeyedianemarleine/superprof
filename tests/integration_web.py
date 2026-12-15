@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 from urllib.parse import urlparse
 
 base = os.getenv("MINPROF_TEST_ORIGIN", "http://127.0.0.1:3000")
-root = Path("/tmp/integration")
+root = Path(os.getenv("MINPROF_INTEGRATION_DIR", "/tmp/integration"))
 
 
 def route(r):
@@ -26,8 +26,6 @@ with sync_playwright() as engine:
 
     def console(event):
         print(event.text[:300], flush=True)
-        if event.text == "MINPROF_INPUT_READY":
-            page.keyboard.type("Distinguer masse et poids", delay=35)
 
     page.on("console", console)
     page.on("pageerror", lambda e: print(str(e)[:300]))

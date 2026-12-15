@@ -11,34 +11,28 @@ extension AccountView on AppState {
       }[role] ??
       '';
   Future<void> switcher() async {
-    final options = [
-      'Mariam K. · Parent',
-      'Awa K. · Répétitrice',
-      'Yao D. · Vérificateur',
-      'Inès B. · Assistance',
-      'Fatou T. · Autre foyer',
-      'Jean M. · Répétiteur',
-      'Idriss D. · Répétiteur',
-      'Aminata N. · Administration',
-    ];
-    final v = await choose('Démo locale · Changer de compte', [
-      if (me != null) tr('Mon compte', 'My account'),
-      for (final (index, label) in options.indexed)
-        if (kIsWeb || !const {2, 3, 7}.contains(index)) label,
-      if (me != null) tr('Se déconnecter', 'Sign out'),
-    ]);
-    if (v == null) return;
-    await run(() async {
-      if (v == tr('Mon compte', 'My account')) {
-        await visit(staff ? 1 : 3);
-        return;
-      }
-      if (me != null) {
-        await reset();
-        await api.call('auth/logout', {});
-      }
-      if (v != tr('Se déconnecter', 'Sign out')) await demo(options.indexOf(v));
-    });
+    final view = tr('Mon compte', 'My account');
+    final exit = tr('Se déconnecter', 'Sign out');
+    final v = await choose(tr('Compte', 'Account'), [view, exit]);
+    if (!mounted || v == null) return;
+    if (v == view) {
+      await run(() => visit(staff ? 1 : 3));
+    } else if (v == exit) {
+      await run(signOut);
+    }
+  }
+
+  Future<void> signOut() async {
+    await stopGps();
+    try {
+      await api.call('auth/logout', {});
+    } on SessionExpired {
+      // La session a déjà été révoquée.
+    } catch (_) {
+      throw 'Déconnexion serveur non confirmée. Vérifiez votre connexion et réessayez avant de quitter cet appareil.';
+    }
+    await reset();
+    api.clearIdentity();
   }
 
   Future<void> signIn(String role) async {
@@ -46,32 +40,39 @@ extension AccountView on AppState {
       tr('Accès par téléphone', 'Phone sign-in'),
       {'phone': 'Téléphone (+225)'},
       action: tr('Demander un code', 'Request a code'),
-      note:
-          'Utilisez un numéro auquel vous avez accès. En simulation locale, utilisez un numéro fictif.',
+      note: !['teacher', 'parent'].contains(role)
+          ? 'Cet accès est réservé aux membres du personnel habilités. Saisissez votre numéro professionnel.'
+          : tr(
+              'Saisissez votre numéro ivoirien. Un code à usage unique sera envoyé par SMS. Lors de votre première connexion, votre compte sera créé après vérification.',
+              'Enter your Ivorian phone number. We will send a one-time SMS code. New accounts are created after verification.',
+            ),
     );
     if (d == null) return;
-    final code = await api.call('auth/challenges', d);
+    var phone = (d['phone'] as String).replaceAll(RegExp(r'[ .-]'), '');
+    if (phone.length == 10) phone = '+225$phone';
+    if (!RegExp(r'^\+2250[157]\d{8}$').hasMatch(phone))
+      throw 'Entrez 10 chiffres commençant par 01, 05 ou 07.';
+    d['phone'] = phone;
+    requireSms(await api.call('auth/challenges', d));
+    if (!mounted) return;
     final pin = await form(
       tr('Code de vérification', 'Verification code'),
       {'code': tr('Code à 6 chiffres', '6-digit code')},
-      note: phoneCodeHint(code['localCode']),
+      note: tr(
+        'Saisissez le code reçu par SMS.',
+        'Enter the code received by SMS.',
+      ),
       action: tr('Continuer', 'Continue'),
     );
     if (pin == null) return;
+    pin['code'] = pin['code'].trim();
+    if (!RegExp(r'^\d{6}$').hasMatch(pin['code']))
+      throw 'Entrez les 6 chiffres reçus par SMS.';
     await api.call('auth/verify', {...d, ...pin, 'role': role});
     await load();
   }
 
   Future<void> emailPanel() async {
-    if (me?['fixture'] == true) {
-      await sheet<void>(
-        tr('Adresse e-mail', 'Email address'),
-        (_) => txt(
-          'Les comptes de démonstration sont partagés. Utilisez un compte personnel pour tester la vérification de votre adresse.',
-        ),
-      );
-      return;
-    }
     final current = generation;
     final info = await api.call('me/email');
     if (!mounted || generation != current) return;
@@ -143,6 +144,7 @@ extension AccountView on AppState {
   }
 
   Future<void> newAddress({String? preferred}) async {
+    if (serviceAreas.isEmpty) throw 'Aucun secteur disponible pour le moment.';
     final data = await pickHome(
       context,
       places: me?['public_places'] ?? const [],
@@ -191,6 +193,7 @@ extension AccountView on AppState {
   }
 
   Future<void> offer([Data? old]) async {
+    if (serviceAreas.isEmpty) throw 'Aucun secteur disponible pour le moment.';
     final title =
         old?['subject__title'] ?? await choose('Matière', me!['subjects']);
     if (title == null) return;
@@ -269,13 +272,9 @@ extension AccountView on AppState {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           bold(me!['name'], 20),
-          txt(
-            me!['fixture'] == true
-                ? '${roleName()} · Démonstration'
-                : roleName(),
-          ),
+          txt(roleName()),
           space,
-          button(tr('Changer de compte', 'Switch account'), switcher),
+          button(tr('Se déconnecter', 'Sign out'), () => run(signOut)),
           gap,
           languageChoice(),
         ],
@@ -393,14 +392,6 @@ extension AccountView on AppState {
       }),
       secondary: true,
     ),
-    button(
-      tr('Se déconnecter', 'Sign out'),
-      () => run(() async {
-        await reset();
-        await api.call('auth/logout', {});
-      }),
-      secondary: true,
-    ),
   ]);
   Future<void> stopGps() async {
     gps?.cancel();
@@ -415,15 +406,12 @@ extension AccountView on AppState {
     }
   }
 
-  Future<void> activate(bool simulated) async {
-    if (!simulated) {
-      var p = await Geolocator.checkPermission();
-      if (p == LocationPermission.denied)
-        p = await Geolocator.requestPermission();
-      if (p == LocationPermission.denied ||
-          p == LocationPermission.deniedForever)
-        throw 'GPS refusé. Les séances planifiées restent disponibles.';
-    }
+  Future<void> activate() async {
+    var p = await Geolocator.checkPermission();
+    if (p == LocationPermission.denied)
+      p = await Geolocator.requestPermission();
+    if (p == LocationPermission.denied || p == LocationPermission.deniedForever)
+      throw 'GPS refusé. Les séances planifiées restent disponibles.';
     await api.call('consents', {'purpose': 'gps', 'granted': true});
     final data = await api.call('me/presence', {});
     live = data['id'];
@@ -440,17 +428,14 @@ extension AccountView on AppState {
       }
       sending = true;
       try {
-        final p = simulated
-            ? null
-            : await Geolocator.getCurrentPosition(
-                locationSettings: const LocationSettings(
-                  accuracy: LocationAccuracy.high,
-                  timeLimit: Duration(seconds: 12),
-                ),
-              );
+        final p = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.high,
+            timeLimit: Duration(seconds: 12),
+          ),
+        );
         if (live != session) return;
-        if (p != null &&
-            lastPosition != null &&
+        if (lastPosition != null &&
             p.timestamp.difference(lastPosition!.timestamp).inSeconds < 30 &&
             Geolocator.distanceBetween(
                   p.latitude,
@@ -462,16 +447,10 @@ extension AccountView on AppState {
           return;
         await api.call('me/presence/$session', {
           'seq': ++seq,
-          'lat':
-              p?.latitude ??
-              (city == 'Bouaké'
-                  ? 7.697687
-                  : (me!['name'] == 'Jean M.' ? 5.36447 : 5.357687)),
-          'lon': p?.longitude ?? (city == 'Bouaké' ? -5.03 : -3.99),
-          'accuracy': p?.accuracy ?? 12,
-          'measured': (p?.timestamp ?? DateTime.now())
-              .toUtc()
-              .toIso8601String(),
+          'lat': p.latitude,
+          'lon': p.longitude,
+          'accuracy': p.accuracy,
+          'measured': p.timestamp.toUtc().toIso8601String(),
         }, 'PUT');
         lastPosition = p;
       } finally {
@@ -486,7 +465,7 @@ extension AccountView on AppState {
       rethrow;
     }
     if (live == session)
-      gps = Timer.periodic(Duration(seconds: simulated ? 30 : 11), (_) async {
+      gps = Timer.periodic(const Duration(seconds: 11), (_) async {
         try {
           await sample();
         } catch (e) {
@@ -517,16 +496,8 @@ extension AccountView on AppState {
           else ...[
             button(
               tr('Accepter et activer le GPS', 'Allow and enable GPS'),
-              () => run(() => activate(false)),
+              () => run(activate),
             ),
-            if (me!['fixture']) ...[
-              gap,
-              button(
-                'Simuler à ${serviceAreas.first}',
-                () => run(() => activate(true)),
-                secondary: true,
-              ),
-            ],
           ],
         ],
       ),

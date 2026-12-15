@@ -9,6 +9,13 @@ from celery import Celery
 from .lessons import *
 
 app = Celery("minprof", broker=settings.REDIS)
+if settings.REDIS.startswith("rediss://"):
+    import ssl
+
+    app.conf.broker_use_ssl = {
+        "ssl_cert_reqs": ssl.CERT_REQUIRED,
+        "ssl_check_hostname": True,
+    }
 if settings.CITY_CODE != "abidjan":
     app.conf.task_default_queue = "minprof-" + settings.CITY_CODE
     app.conf.broker_transport_options = {

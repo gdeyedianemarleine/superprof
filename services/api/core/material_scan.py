@@ -101,6 +101,13 @@ def process(kind, encoded):
     except (binascii.Error, ValueError):
         raise Failure(REJECTED, 422) from None
     require(len(blob) <= MAX_BINARY_BYTES and blob.startswith(FORMATS[kind]), REJECTED)
+    output, safe = inspect_binary(blob, kind)
+    require(not has_contact(output["text"]), WARNING)
+    return dict(format=kind, base64=output["base64"]), len(safe)
+
+
+def inspect_binary(blob, kind):
+    """Analyse commune aux documents privés et fiches pédagogiques."""
     scan(blob)
     # Limiter les effets d'un fichier très compressé et ne jamais interpréter
     # ses structures dans le processus HTTP. Le lecteur ne reçoit aucun secret.
@@ -124,11 +131,10 @@ def process(kind, encoded):
     require(parsed.returncode != 3, "Contrôle du format indisponible.", 503)
     require(parsed.returncode == 0, REJECTED)
     output = json.loads(parsed.stdout)
-    require(not has_contact(output["text"]), WARNING)
     safe = base64.b64decode(output["base64"], validate=True)
-    require(
-        0 < len(safe) <= MAX_BINARY_BYTES and safe.startswith(FORMATS[kind]), REJECTED
-    )
+    limit = 2_000_000 if kind == "identity" else MAX_BINARY_BYTES
+    signature = FORMATS["pdf" if kind == "identity" else kind]
+    require(0 < len(safe) <= limit and safe.startswith(signature), REJECTED)
     if safe != blob:
         scan(safe)
-    return dict(format=kind, base64=output["base64"]), len(safe)
+    return output, safe

@@ -171,7 +171,8 @@ class _ReconciliationPanelState extends State<ReconciliationPanel> {
             as Data;
     if (result['start'] != widget.start ||
         result['end'] != widget.end ||
-        result['fixture'] != widget.fixture ||
+        widget.fixture ||
+        result['fixture'] != false ||
         result['currency'] != 'XOF')
       throw const FormatException();
     differencesCsv(result['items']);
@@ -225,14 +226,6 @@ class _ReconciliationPanelState extends State<ReconciliationPanel> {
               ],
             ),
             gap,
-            if (widget.fixture) ...[
-              badge(
-                'Démonstration · fichiers fictifs uniquement',
-                bg: warm,
-                fg: ink,
-              ),
-              gap,
-            ],
             bold('Du ${date(widget.start)} au ${date(widget.end)}', 16, green),
             txt(
               'Confirmations serveur à Abidjan · XOF. Les filtres du détail des séances ne sont pas appliqués.',

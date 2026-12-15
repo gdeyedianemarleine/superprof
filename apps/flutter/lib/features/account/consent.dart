@@ -167,7 +167,7 @@ class _ConsentPanelState extends State<ConsentPanel> {
         purpose(
           'marketing',
           'Communications commerciales',
-          'Recevoir des offres et des nouveautés de MINPROF. Le refus ne change rien aux alertes de séance. Aucun envoi commercial en démonstration.',
+          'Recevoir des offres et des nouveautés de MINPROF. Le refus ne change rien aux alertes de séance.',
         ),
       ],
     ],

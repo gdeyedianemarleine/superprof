@@ -6,7 +6,7 @@ from django.db import transaction
 class Command(BaseCommand):
     @transaction.atomic
     def handle(self, **kwargs):
-        require(settings.ENV in ["local", "test"])
+        require(settings.TESTING)
         users = []
         for i, (name, role) in enumerate(
             zip(
@@ -77,3 +77,22 @@ class Command(BaseCommand):
         Account.objects.filter(fixture=True, roles=["teacher"]).update(
             reviewer=users[2]
         )
+
+
+def test_landmark(confirmed, landmark, area, instructions):
+    require(settings.TESTING)
+    # Exemple autonome. Ne jamais présenter ces repères comme des lieux géocodés.
+    refs = {
+        "cocody-marche": ("Cocody", -3.99, 5.35, "Marché du quartier"),
+        "cocody-place": ("Cocody", -3.994, 5.353, "Place du quartier"),
+        "angre-marche": ("Angré", -3.98, 5.401, "Marché du quartier"),
+        "angre-place": ("Angré", -3.984, 5.404, "Place du quartier"),
+    }
+    require(
+        confirmed and landmark in refs and refs[landmark][0] == area,
+        "Confirmez le repère de votre quartier.",
+    )
+    _, lon, lat, label = refs[landmark]
+    origin = Point(lon, lat, srid=4326)
+    instructions = f"{label} (fictif) · {clean(instructions)}"
+    return origin, instructions

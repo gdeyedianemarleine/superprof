@@ -88,6 +88,17 @@ Future<_Ledger> _open(
 }
 
 void main() {
+  testWidgets('Un relevé de simulation ne diffuse aucun montant', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: RevenueView(fixture: true, data: {'paid': 4800})),
+      ),
+    );
+    expect(find.textContaining('Relevé non disponible'), findsOneWidget);
+    expect(find.textContaining('4 800'), findsNothing);
+  });
   test('Réserver la demande au parent sur paiement vérifié', () {
     final state = AppState()..me = {'role': 'parent', 'fixture': false};
     final b = {
@@ -176,7 +187,7 @@ void main() {
           home: Scaffold(
             body: SingleChildScrollView(
               child: RevenueView(
-                fixture: true,
+                fixture: false,
                 data: const {
                   'gross': 10000,
                   'confirmed': 2,

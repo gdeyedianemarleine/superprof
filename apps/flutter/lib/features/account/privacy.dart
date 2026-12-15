@@ -112,11 +112,12 @@ extension PrivacyPanel on AppState {
     final verification = await api.call('me/privacy/challenge', {
       'kind': action,
     });
+    requireSms(verification);
     final data = await form(
       'Confirmer la demande',
       {'code': 'Code à six chiffres'},
       note:
-          'Demande de type $action. ${phoneCodeHint(verification['localCode'])} Valable 5 minutes.',
+          'Demande de type $action. Entrez le code reçu par SMS. Valable 5 minutes.',
       action: 'Transmettre à l’assistance',
     );
     if (data == null) return;

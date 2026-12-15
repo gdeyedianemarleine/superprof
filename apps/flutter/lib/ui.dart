@@ -74,14 +74,11 @@ Widget badge(
 Widget avatar(String name, [double size = 56]) => CircleAvatar(
   radius: size / 2,
   backgroundColor: mint,
-  backgroundImage: name == 'Awa K.'
-      ? const AssetImage('assets/1531123897727-8f129e1688ce.jpg')
-      : name == 'Jean M.'
-      ? const AssetImage('assets/1531384441138-2736e62e0919.jpg')
-      : null,
-  child: ['Awa K.', 'Jean M.'].contains(name)
-      ? null
-      : bold(name.isEmpty ? '?' : name[0], 18, green),
+  child: bold(
+    name.trim().isEmpty ? '?' : name.trim().characters.first,
+    18,
+    green,
+  ),
 );
 Widget button(
   String label,

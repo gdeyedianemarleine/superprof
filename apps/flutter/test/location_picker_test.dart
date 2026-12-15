@@ -20,7 +20,11 @@ void main() {
           builder: (ctx) => Scaffold(
             body: TextButton(
               onPressed: () async {
-                result = await pickHome(ctx, places: places);
+                result = await pickHome(
+                  ctx,
+                  places: places,
+                  areas: const ['Cocody', 'Angré'],
+                );
               },
               child: const Text('Lieu'),
             ),
@@ -41,18 +45,32 @@ void main() {
       'instructions': '',
     });
   });
-  testWidgets('Changement de quartier oublie le repère précédent', (t) async {
-    await open(t);
-    await tap(t, 'Repère fictif');
-    await tap(t, 'Marché du quartier');
+  testWidgets('Changement de quartier oublie le repère public précédent', (
+    t,
+  ) async {
+    await open(
+      t,
+      places: const [
+        {
+          'id': 'chu-cocody',
+          'label': 'CHU de Cocody',
+          'source':
+              'https://fr.wikipedia.org/wiki/Centre_hospitalier_universitaire_de_Cocody',
+        },
+      ],
+    );
+    expect(find.text('Repère fictif'), findsNothing);
+    await tap(t, 'Repère public');
+    await tap(t, 'CHU de Cocody');
     await tap(t, 'Angré');
-    expect(find.text('Enregistrer le quartier'), findsOneWidget);
-    await tap(t, 'Repère fictif');
-    await tap(t, 'Place du quartier');
-    await tap(t, 'Confirmer ce point à Angré');
-    expect(result?['landmark'], 'angre-place');
-    expect(result?['confirmed'], true);
-    expect(result!.containsKey('lat'), false);
+    expect(find.text('Repère public'), findsNothing);
+    await tap(t, 'Enregistrer le quartier');
+    expect(result, {
+      'area': 'Angré',
+      'label': 'Maison',
+      'confirmed': false,
+      'instructions': '',
+    });
   });
   testWidgets('Un repère public reste une zone approximative', (t) async {
     await open(

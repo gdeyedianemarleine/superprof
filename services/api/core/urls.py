@@ -46,7 +46,7 @@ routes = {
     "admin/education": "GET",
     "auth/challenges": "POST",
     "auth/verify": "POST",
-    "auth/demo": "POST",
+    **({"auth/demo": "POST"} if settings.TESTING else {}),
     "auth/logout": "POST",
     "auth/role": "POST",
     "me": "GET",
@@ -93,6 +93,11 @@ routes = {
 
 def login(a, role, sms_verified=False):
     a = Account.objects.select_for_update().get(pk=a.pk)
+    require(
+        settings.TESTING or (sms_verified and not a.fixture),
+        "Vérification SMS requise.",
+        403,
+    )
     require(a.active and role in a.roles, "Accès refusé.", 403)
     token = secrets.token_urlsafe(32)
     Session.objects.create(
@@ -107,7 +112,11 @@ def login(a, role, sms_verified=False):
 
 def authenticate(r, p, d):
     if p == "auth/demo":
-        require(not settings.EXTERNAL, "Connexion par téléphone requise.", 403)
+        require(
+            settings.TESTING and not settings.EXTERNAL,
+            "Connexion par téléphone requise.",
+            403,
+        )
         return login(
             one(
                 Account.objects, fixture=True, phone="+225070000000" + str(d["account"])
@@ -279,25 +288,17 @@ def dispatch(r, p, id, s, d):
         area = clean(d["area"])
         center = operations.zones.centers(a.fixture)
         require(area in center)
+        require(settings.TESTING or "landmark" not in d, "Repère non disponible.")
         landmark = d.get("landmark")
         instructions = d.get("instructions", "")
         if "near" in d:
             origin = Point(*public_places.resolve(d), srid=4326)
         elif landmark is not None:
-            # Exemple autonome. Ne jamais présenter ces repères comme des lieux géocodés.
-            refs = {
-                "cocody-marche": ("Cocody", -3.99, 5.35, "Marché du quartier"),
-                "cocody-place": ("Cocody", -3.994, 5.353, "Place du quartier"),
-                "angre-marche": ("Angré", -3.98, 5.401, "Marché du quartier"),
-                "angre-place": ("Angré", -3.984, 5.404, "Place du quartier"),
-            }
-            require(
-                confirmed and landmark in refs and refs[landmark][0] == area,
-                "Confirmez le repère de votre quartier.",
+            from .management.commands.demo import test_landmark
+
+            origin, instructions = test_landmark(
+                confirmed, landmark, area, instructions
             )
-            _, lon, lat, label = refs[landmark]
-            origin = Point(lon, lat, srid=4326)
-            instructions = f"{label} (fictif) · {clean(instructions)}"
         elif confirmed:
             origin = point(d)
             instructions = clean(instructions)
@@ -334,13 +335,11 @@ def dispatch(r, p, id, s, d):
         return {}
     if p == "documents":
         only("teacher")
-        data = base64.b64decode(d["data"], validate=True)
-        require(
-            d["kind"] in ["Identité", "Diplôme"]
-            and data.startswith(b"%PDF-")
-            and len(data) <= 2000000,
-            "PDF requis, maximum 2 Mo.",
-        )
+        from .identity_scan import validate_pdf
+
+        require(d["kind"] in ["Identité", "Diplôme"])
+        limit("doc:" + str(a.pk), 12, 600)
+        data = validate_pdf(base64.b64decode(d["data"], validate=True))
         a = Account.objects.select_for_update().get(pk=a.pk)
         a.approved = False
         a.reason = "Nouvelle pièce en vérification"
@@ -365,8 +364,12 @@ def dispatch(r, p, id, s, d):
             "Pièce remplacée, actualisez le dossier.",
             409,
         )
+        from .identity_scan import validate_pdf
+
+        # Recontrôle des fichiers antérieurs à la mise en place de l’analyse.
+        data = validate_pdf(cipher.decrypt(bytes(doc.data)))
         audit(a, "Lecture pièce", doc)
-        return dict(data=base64.b64encode(cipher.decrypt(bytes(doc.data))).decode())
+        return dict(data=base64.b64encode(data).decode())
     if p.startswith("admin/applications"):
         only("verifier")
         return verification.review(a, None if get else id, d)
@@ -626,6 +629,8 @@ def process(r, p, id):
     )
     require(not (s and settings.EXTERNAL and s.owner.fixture), "Reconnectez-vous.", 401)
     require(s and s.role in s.owner.roles, "Reconnectez-vous.", 401)
+    if not settings.TESTING and p != "auth/logout":
+        require(s.sms_verified and not s.owner.fixture, "Reconnectez-vous.", 401)
     if mobile and p != "auth/logout":
         require(s.role in ("parent", "teacher"), web_only, 403)
     if s.role in ("admin", "support", "verifier") and not s.owner.fixture:
@@ -680,11 +685,15 @@ def endpoint(p, methods):
                     "minprof",
                     result.pop("token"),
                     httponly=True,
-                    secure=r.is_secure() or r.get_host().endswith(".site"),
+                    secure=settings.PRODUCTION
+                    or r.is_secure()
+                    or r.get_host().endswith(".site"),
                     samesite="Strict",
                 )
             if p == "auth/logout":
-                resp.delete_cookie("minprof")
+                resp.delete_cookie("minprof", samesite="Strict")
+                if settings.PRODUCTION:
+                    resp.cookies["minprof"]["secure"] = True
         except (
             Failure,
             IntegrityError,
@@ -729,6 +738,8 @@ def schema(request):
 
     paths = {}
     for p, methods in routes.items():
+        if p == "auth/demo":
+            continue
         paths["/api/v1/" + p.replace("<uuid:id>", "{id}")] = {
             method.lower(): dict(
                 parameters=(

@@ -284,13 +284,19 @@ void main() {
   });
 
   testWidgets(
-    'Carte et liste partagent la zone sans modifier le classement ni le budget',
+    'Répartition et liste partagent la zone sans modifier le classement ni le budget',
     (tester) async {
       final api = await setup(tester, const Size(1280, 1500));
       api.grouped = true;
       await tap(tester, 'Maintenant');
       final n = api.searches.length;
       expect(find.bySemanticsLabel('Moins de 2 km, 2 fiches'), findsOneWidget);
+      expect(find.text('Répartition des offres affichées'), findsOneWidget);
+      expect(
+        find.text('Les positions individuelles restent privées.'),
+        findsOneWidget,
+      );
+      expect(find.text('Schéma indicatif · Positions masquées'), findsNothing);
       await tap(tester, '2 à 5 km');
       expect(find.text('Zone sélectionnée'), findsNWidgets(2));
       expect(find.text('2 à 5 km · 2 fiches en évidence'), findsOneWidget);

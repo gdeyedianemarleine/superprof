@@ -138,11 +138,7 @@ extension _Access on _OperationsPanelState {
               14,
               muted,
             ),
-          txt(
-            "Sessions actives · ${item['sessions']}${item['fixture'] == true ? ' · Démonstration' : ''}",
-            14,
-            muted,
-          ),
+          txt("Sessions actives · ${item['sessions']}", 14, muted),
           space,
           Wrap(
             spacing: 8,

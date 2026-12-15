@@ -1,0 +1,33 @@
+name: minprof-production
+x-backend: &backend
+  build:
+    context: .
+    dockerfile: services/api/Dockerfile
+  restart: unless-stopped
+  env_file: [.env.production]
+  environment:
+    MINPROF_ENV: production
+    MINPROF_TRUST_PROXY: "true"
+    SMS_MODE: gateway
+  security_opt: ["no-new-privileges:true"]
+  user: "10001:10001"
+  init: true
+services:
+  clamav:
+    image: clamav/clamav:stable
+    restart: unless-stopped
+    volumes: [signatures:/var/lib/clamav]
+  api:
+    <<: *backend
+    depends_on: [clamav]
+    ports: ["127.0.0.1:3000:3000"]
+    command: >-
+      sh -ec 'python manage.py check_launch --database-only &&
+      exec uvicorn core.asgi:application --host 0.0.0.0 --port 3000 --no-access-log --no-proxy-headers'
+  jobs:
+    <<: *backend
+    command: >-
+      sh -ec 'python manage.py check_launch --database-only &&
+      exec celery -A core.worker:app worker -B --schedule=/tmp/celerybeat-schedule -c 2'
+volumes:
+  signatures:

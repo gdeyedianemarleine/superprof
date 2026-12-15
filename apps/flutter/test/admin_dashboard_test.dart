@@ -6,7 +6,7 @@ import 'package:minprof/network.dart';
 class _Admin extends Api {
   final commands = <Data>[];
   String path = '';
-  bool refuse = false;
+  bool refuse = false, fake = false;
   @override
   Future<dynamic> call(String route, [Data? body, String? method]) async {
     path = route;
@@ -15,7 +15,7 @@ class _Admin extends Api {
       return {
         'start': '2026-01-01',
         'end': '2026-01-30',
-        'fixture': true,
+        'fixture': fake,
         'page': 1,
         'pages': 1,
         'count': 1,
@@ -112,6 +112,13 @@ Future<void> tap(WidgetTester t, String label) async {
 }
 
 void main() {
+  testWidgets('Les statistiques de simulation restent invisibles', (t) async {
+    final api = await _open(t);
+    api.fake = true;
+    await tap(t, 'Finances');
+    expect(find.textContaining('Chargement impossible'), findsOneWidget);
+    expect(find.textContaining('A10B'), findsNothing);
+  });
   testWidgets('Synthèse et détail financier à 360 px, texte doublé', (t) async {
     final api = await _open(t, scale: 2);
     expect(api.path, 'admin/finance?page=1');

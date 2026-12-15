@@ -1,20 +1,7 @@
 part of '../../main.dart';
 
-String phoneCodeHint(String? sample) => sample == null || sample.isEmpty
-    ? 'Saisissez le code reçu par SMS.'
-    : 'Code simulé · $sample';
-
 extension PhoneRecovery on AppState {
   Future<void> recoverPhone() async {
-    if (me?['fixture'] == true) {
-      await sheet<void>(
-        'Changer de numéro',
-        (ctx) => txt(
-          'Les comptes de démonstration gardent leur numéro. Pour essayer ce parcours local, déconnectez-vous et inscrivez-vous avec un numéro fictif.',
-        ),
-      );
-      return;
-    }
     final current = generation;
     final outcome = await sheet<String>(
       'Changer de numéro',
@@ -22,8 +9,15 @@ extension PhoneRecovery on AppState {
     );
     if (!mounted || generation != current) return;
     if (outcome == 'expired') throw SessionExpired();
-    if (outcome == 'confirmed')
-      say('Numéro modifié. Les autres sessions ont été fermées.');
+    if (outcome == 'confirmed') {
+      try {
+        await signOut();
+      } finally {
+        if (me != null) await reset();
+        api.clearIdentity();
+      }
+      say('Numéro modifié. Reconnectez-vous avec le nouveau numéro.');
+    }
   }
 }
 
@@ -76,6 +70,7 @@ class _PhoneChangeFormState extends State<PhoneChangeForm> {
         final result = await widget.api.call('me/phone/challenge', {
           'phone': normalized,
         });
+        requireSms(result);
         if (mounted) setState(() => challenge = result);
       } else {
         await widget.api.call('me/phone', {
@@ -94,16 +89,12 @@ class _PhoneChangeFormState extends State<PhoneChangeForm> {
     }
   }
 
-  Widget codeField(
-    String title,
-    String? sample,
-    TextEditingController controller,
-  ) => Column(
+  Widget codeField(String title, TextEditingController controller) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       bold(title),
       gap,
-      txt(phoneCodeHint(sample), 14, green),
+      txt('Saisissez le code reçu par SMS.', 14, green),
       gap,
       TextFormField(
         key: ValueKey(title),
@@ -135,9 +126,7 @@ class _PhoneChangeFormState extends State<PhoneChangeForm> {
           panel(
             txt(
               step == null
-                  ? 'En simulation locale, utilisez des numéros fictifs. En mode SMS, gardez les deux téléphones à portée de main.'
-                  : step['oldCode'] != null
-                  ? 'Simulation locale. Aucun SMS réel envoyé.'
+                  ? 'Gardez les deux téléphones à portée de main.'
                   : 'Vérifiez les SMS de chaque numéro. Ne partagez pas ces codes.',
               14,
               green,
@@ -155,7 +144,7 @@ class _PhoneChangeFormState extends State<PhoneChangeForm> {
               controller: phone,
               keyboardType: TextInputType.phone,
               decoration: const InputDecoration(
-                hintText: '01 00 00 00 00',
+                hintText: '10 chiffres',
                 errorMaxLines: 4,
               ),
               validator: (_) =>
@@ -185,8 +174,8 @@ class _PhoneChangeFormState extends State<PhoneChangeForm> {
                 muted,
               ),
             space,
-            codeField('Ancien numéro', step['oldCode'], oldCode),
-            codeField('Nouveau numéro', step['newCode'], newCode),
+            codeField('Ancien numéro', oldCode),
+            codeField('Nouveau numéro', newCode),
           ],
           if (error != null) ...[
             gap,

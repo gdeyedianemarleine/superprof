@@ -433,13 +433,15 @@ extension Discovery on AppState {
                           ? null
                           : () => change(() => showMap = !showMap),
                       icon: Icon(
-                        showMap ? Icons.view_list_outlined : Icons.map_outlined,
+                        showMap
+                            ? Icons.view_list_outlined
+                            : Icons.layers_outlined,
                         size: 20,
                       ),
                       label: Text(
                         showMap && feed.items.isNotEmpty
                             ? tr('Liste', 'List')
-                            : tr('Carte', 'Map'),
+                            : tr('Zones', 'Areas'),
                       ),
                     ),
                   ),
@@ -577,7 +579,7 @@ extension Discovery on AppState {
                 ),
               space,
             ];
-            final map = DistrictMap(
+            final summary = ZoneSummary(
               zones: zones,
               area: home!['area'],
               selected: selected?['id'],
@@ -590,7 +592,7 @@ extension Discovery on AppState {
                 children: [
                   ...top,
                   if (showMap && list.isNotEmpty) ...[
-                    SizedBox(height: 340, child: map),
+                    SizedBox(height: 340, child: summary),
                     space,
                   ],
                   ...results,
@@ -616,7 +618,7 @@ extension Discovery on AppState {
                           ),
                         ),
                         const SizedBox(width: 24),
-                        Expanded(child: map),
+                        Expanded(child: summary),
                       ],
                     ),
                   ),

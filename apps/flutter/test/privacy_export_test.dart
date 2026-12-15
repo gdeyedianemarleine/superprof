@@ -17,7 +17,7 @@ class _Api extends Api {
   @override
   Future<dynamic> call(String route, [Data? body, String? method]) async {
     calls.add({'route': route, ...?body});
-    if (route == 'me/privacy/challenge') return {'localCode': '001234'};
+    if (route == 'me/privacy/challenge') return {'delivery': 'sms'};
     if (route != 'me/privacy/req/export') throw StateError('Route inattendue');
     if (body!['code'] != '001234') throw 'Code invalide ou expiré.';
     return sample;
@@ -78,7 +78,8 @@ void main() {
       'kind': 'export',
       'request_id': 'req',
     });
-    expect(find.textContaining('001234'), findsOneWidget);
+    expect(find.textContaining('001234'), findsNothing);
+    expect(find.textContaining('reçu par SMS'), findsOneWidget);
   }
 
   Future<void> prepare(WidgetTester t) async {

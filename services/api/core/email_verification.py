@@ -50,9 +50,12 @@ def configuration(session):
     ):
         return None
     if security == "local":
-        if host not in LOCAL or settings.ENV not in ("local", "test") or user:
+        if host not in LOCAL or not settings.TESTING or user:
             return None
-    elif host not in LOCAL:
+    elif host in LOCAL:
+        if not settings.TESTING:
+            return None
+    else:
         if (
             os.getenv("MINPROF_SMTP_EXTERNAL") != "true"
             or not getattr(session, "sms_verified", False)

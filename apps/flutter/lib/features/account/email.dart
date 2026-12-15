@@ -112,8 +112,7 @@ class _EmailPanelState extends State<EmailPanel> {
   @override
   Widget build(BuildContext context) {
     final verified = status['email'] != null && status['verified_at'] != null;
-    final available = status['available'] == true;
-    final local = status['local'] == true;
+    final available = status['available'] == true && status['local'] != true;
     final waiting = remaining > 0;
     final editing = !verified || replacing;
     return Column(
@@ -168,9 +167,7 @@ class _EmailPanelState extends State<EmailPanel> {
         ] else if (available && editing) ...[
           if (challenge == null) ...[
             txt(
-              local
-                  ? 'Utilisez une adresse de test. Les messages restent dans Mailpit, la boîte de test locale.'
-                  : 'Votre adresse reste privée. Vous continuerez à vous connecter par téléphone.',
+              'Votre adresse reste privée. Vous continuerez à vous connecter par téléphone.',
               14,
               muted,
             ),
@@ -181,19 +178,14 @@ class _EmailPanelState extends State<EmailPanel> {
               keyboardType: TextInputType.emailAddress,
               autocorrect: false,
               enableSuggestions: false,
-              decoration: const InputDecoration(
-                labelText: 'Adresse e-mail',
-                hintText: 'parent@example.org',
-              ),
+              decoration: const InputDecoration(labelText: 'Adresse e-mail'),
             ),
             space,
           ] else ...[
             Semantics(
               liveRegion: true,
               child: txt(
-                local
-                    ? 'Consultez Mailpit pour obtenir le code destiné à ${email.text.trim()}. Il est valable 5 minutes.'
-                    : 'Consultez votre boîte de réception à ${email.text.trim()}. Le code est valable 5 minutes.',
+                'Consultez votre boîte de réception à ${email.text.trim()}. Le code est valable 5 minutes.',
               ),
             ),
             space,

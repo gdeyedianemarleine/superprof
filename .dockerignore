@@ -4,3 +4,15 @@
 !services/api/**
 **/__pycache__
 **/celerybeat*
+**/.env*
+**/*.pem
+**/*.key
+**/*.p12
+**/*.jks
+**/*.dump
+**/*.sqlite3
+**/test*.py
+**/management/commands/demo.py
+**/management/commands/simulate.py
+**/management/commands/benchmark.py
+**/management/commands/loadpilot.py

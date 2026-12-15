@@ -18,17 +18,28 @@ env:
   FLUTTER_VERSION: '3.35.7'
   FLUTTER_REVISION: adc901062556672b4138e18a4dc62a4be8f4b3c2
   FLUTTER_SUPPRESS_ANALYTICS: 'true'
-  MOBILE_API: ${{ vars.MINPROF_API_URL || 'https://minprof.invalid' }}
+  MOBILE_API: ${{ vars.MINPROF_API_URL }}
 
 jobs:
   check:
+    outputs:
+      targets: ${{ steps.platforms.outputs.targets }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
-      - run: bash infra/android-debug.sh --check "$MOBILE_API"
+      - id: platforms
+        run: |
+          if [[ -n "$MOBILE_API" ]]; then
+            echo 'targets=["web","android","ios"]' >> "$GITHUB_OUTPUT"
+            bash infra/android-debug.sh --check "$MOBILE_API"
+          else
+            echo 'targets=["web"]' >> "$GITHUB_OUTPUT"
+            bash infra/android-debug.sh --check
+            echo "::notice::Renseigner MINPROF_API_URL pour obtenir les fichiers mobiles connectés."
+          fi
       - run: bash infra/flutter-sdk.sh
       - working-directory: apps/flutter
         run: |
@@ -41,17 +52,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - target: web
-            os: ubuntu-24.04
-            file: apps/flutter/build/web/
-          - target: android
-            os: ubuntu-24.04
-            file: apps/flutter/build/app/outputs/flutter-apk/app-debug.apk
-          - target: ios
-            os: macos-15
-            file: apps/flutter/build/ios/Runner-unsigned.zip
-    runs-on: ${{ matrix.os }}
+        target: ${{ fromJSON(needs.check.outputs.targets) }}
+    runs-on: ${{ matrix.target == 'ios' && 'macos-15' || 'ubuntu-24.04' }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -91,6 +93,6 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: minprof-${{ matrix.target }}-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ matrix.file }}
+          path: ${{ matrix.target == 'ios' && 'apps/flutter/build/ios/Runner-unsigned.zip' || matrix.target == 'android' && 'apps/flutter/build/app/outputs/flutter-apk/app-debug.apk' || 'apps/flutter/build/web/' }}
           if-no-files-found: error
           retention-days: 7

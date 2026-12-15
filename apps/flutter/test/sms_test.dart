@@ -5,18 +5,22 @@ import 'package:minprof/main.dart';
 import 'package:minprof/network.dart';
 
 class _Api extends Api {
-  bool logged = false;
+  bool logged = false, fixture = false;
   Data? auth, privacy;
   @override
   Future<dynamic> call(String route, [Data? body, String? method]) async {
     switch (route) {
       case 'me':
-        if (!logged) throw 'Connexion nécessaire';
+        if (!logged) throw SessionExpired();
         return {
           'role': 'parent',
           'name': 'Mariam K.',
+          'fixture': fixture,
           'subjects': ['Français'],
         };
+      case 'auth/logout':
+        logged = false;
+        return {};
       case 'auth/challenges':
       case 'me/privacy/challenge':
         return {'delivery': 'sms'};
@@ -36,6 +40,35 @@ class _Api extends Api {
 }
 
 void main() {
+  test('SMS obligatoire et aucune remontée des codes', () {
+    requireSms({'delivery': 'sms'});
+    for (final result in [
+      null,
+      {},
+      {'localCode': '123456'},
+      {'delivery': 'sms', 'localCode': '012345'},
+      {'delivery': 'sms', 'oldCode': '123456'},
+    ]) {
+      expect(() => requireSms(result), throwsA(isA<String>()));
+    }
+  });
+  testWidgets('Un ancien compte partagé ne peut pas ouvrir de session', (
+    t,
+  ) async {
+    final api = _Api()
+      ..logged = true
+      ..fixture = true;
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [transport.overrideWithValue(api)],
+        child: const Minprof(),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.text('Trouver un répétiteur'), findsOneWidget);
+    expect(find.text('Mariam K.'), findsNothing);
+    expect(t.state<AppState>(find.byType(Shell)).me, isNull);
+  });
   testWidgets(
     'Connexion et export par SMS sans révéler le code dans l’interface',
     (t) async {
@@ -61,6 +94,8 @@ void main() {
         await t.enterText(find.byType(TextFormField), '012345');
       }
 
+      expect(find.text('Démo locale'), findsNothing);
+      expect(api.logged, isFalse);
       await tap('Trouver un répétiteur');
       await t.enterText(find.byType(TextFormField), '+2250700000000');
       await tap('Demander un code');
@@ -77,6 +112,10 @@ void main() {
       await t.tap(find.byTooltip('Fermer'));
       await t.pumpAndSettle();
       await done;
+      await state.signOut();
+      await t.pumpAndSettle();
+      expect(api.logged, isFalse);
+      expect(find.text('Donner des cours'), findsOneWidget);
       await t.pumpWidget(const SizedBox.shrink());
     },
   );

@@ -11,6 +11,14 @@ String key() => List.generate(
   (_) => Random.secure().nextInt(256).toRadixString(16),
 ).join();
 
+void requireSms(dynamic response) {
+  if (response is! Map ||
+      response['delivery'] != 'sms' ||
+      const ['localCode', 'oldCode', 'newCode'].any(response.containsKey)) {
+    throw 'Vérification SMS indisponible. Réessayez plus tard.';
+  }
+}
+
 class SessionExpired implements Exception {
   @override
   String toString() => 'Reconnectez-vous.';
@@ -24,15 +32,16 @@ class Api {
     token = '';
   }
 
-  final origin = kIsWeb
-      ? Uri.base.origin
-      : const String.fromEnvironment(
-          'API',
-          defaultValue: 'http://10.0.2.2:3000',
-        );
+  final origin = kIsWeb ? Uri.base.origin : const String.fromEnvironment('API');
   String token = '';
   final pending = <String, String>{};
   Future<dynamic> call(String route, [Data? body, String? method]) async {
+    if (!kIsWeb &&
+        (!origin.startsWith('https://') ||
+            Uri.tryParse(origin)?.host.isNotEmpty != true ||
+            Uri.parse(origin).host.endsWith('.invalid'))) {
+      throw 'Le serveur de cette version mobile n’est pas configuré.';
+    }
     final request = http.Request(
       method ?? (body == null ? 'GET' : 'POST'),
       Uri.parse('$origin/api/v1/$route'),
@@ -43,7 +52,7 @@ class Api {
     request.headers.addAll({
       'X-Minprof': '1',
       if (sessionId.isNotEmpty &&
-          !['auth/demo', 'auth/challenges', 'auth/verify'].contains(route))
+          !['auth/challenges', 'auth/verify'].contains(route))
         'X-Minprof-Session': sessionId,
       'Content-Type': 'application/json',
       'Idempotency-Key': intent == null
@@ -65,13 +74,12 @@ class Api {
     if (route.startsWith("auth/")) pending.clear();
     if (raw.statusCode >= 400)
       throw value['message'] ?? value['error'] ?? 'Vérifiez votre saisie.';
-    if (const ['auth/verify', 'auth/role', 'auth/demo'].contains(route) &&
+    if (const ['auth/verify', 'auth/role'].contains(route) &&
         value is Map &&
         value['token'] != null)
       token = value['token'];
     if (route == 'me') sessionId = value['session_id'] ?? '';
-    if (route == 'auth/role' || route == 'auth/demo' || route == 'auth/verify')
-      sessionId = '';
+    if (route == 'auth/role' || route == 'auth/verify') sessionId = '';
     if (route == 'auth/logout') clearIdentity();
     return value;
   }

@@ -74,6 +74,12 @@ class Stream(AsyncJsonWebsocketConsumer):
                 session__owner__active=True,
                 session__expires__gt=now(),
             )
+            require(
+                settings.TESTING
+                or (s.session.sms_verified and not s.session.owner.fixture),
+                "Session expirée.",
+                401,
+            )
             if initial:
                 limit("streams" + str(s.session.owner_id), 30, 60)
             # Only explicit HTTP activity renews the private search.
@@ -89,6 +95,11 @@ class Stream(AsyncJsonWebsocketConsumer):
             owner__active=True,
         )
         owner = session.owner
+        require(
+            settings.TESTING or (session.sms_verified and not owner.fixture),
+            "Session expirée.",
+            401,
+        )
         require(
             session.role in owner.roles and not (settings.EXTERNAL and owner.fixture)
         )

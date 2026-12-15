@@ -66,8 +66,6 @@ extension _Dashboard on _OperationsPanelState {
                 },
           child: const Text('30 derniers jours'),
         ),
-      if (snapshot?['fixture'] == true)
-        badge('Démonstration', bg: warm, fg: ink),
     ],
   );
 

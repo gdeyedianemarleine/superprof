@@ -36,7 +36,7 @@ class _PrivacyExportState extends State<PrivacyExport>
     with WidgetsBindingObserver {
   final code = TextEditingController();
   late final String session;
-  String? error, message, localCode, json, scope;
+  String? error, message, json, scope;
   List<String>? preview;
   bool busy = false, sent = false, confirmCopy = false, concealed = false;
 
@@ -101,7 +101,7 @@ class _PrivacyExportState extends State<PrivacyExport>
     });
     if (!mounted || !active) return;
     checkSession();
-    localCode = result['localCode'];
+    requireSms(result);
     code.clear();
     sent = true;
   });
@@ -117,7 +117,6 @@ class _PrivacyExportState extends State<PrivacyExport>
     if (!mounted || !active) return;
     checkSession();
     code.clear();
-    localCode = null;
     if (data is! Data || data['schema'] != 'minprof.personal.v1') {
       throw 'Format de fichier inattendu. Contactez l’assistance.';
     }
@@ -160,11 +159,7 @@ class _PrivacyExportState extends State<PrivacyExport>
         space,
         button('Demander le code', busy ? null : requestCode),
       ] else if (json == null) ...[
-        txt(
-          localCode == null
-              ? 'Saisissez le code reçu par SMS.'
-              : 'Code simulé · $localCode',
-        ),
+        txt('Saisissez le code reçu par SMS.'),
         txt('Valable 5 minutes', 14, muted),
         gap,
         TextField(

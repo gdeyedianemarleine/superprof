@@ -7,6 +7,7 @@ from django.db import connection, transaction
 
 @transaction.atomic
 def tick(first):
+    require(settings.TESTING)
     t = now()
     for i, m in [(1, 850), (5, 1600), (6, 400)]:
         u = Account.objects.select_for_update().get(
@@ -51,7 +52,7 @@ def tick(first):
 
 class Command(BaseCommand):
     def handle(self, **kwargs):
-        require(settings.ENV == "local")
+        require(settings.TESTING)
         first = True
         while True:
             tick(first)

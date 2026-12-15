@@ -31,7 +31,7 @@ class _Server extends Api {
     return {
       'start': body['start'],
       'end': body['end'],
-      'fixture': true,
+      'fixture': false,
       'currency': 'XOF',
       'rows': 1,
       'verified': 1,
@@ -118,7 +118,7 @@ void main() {
               api: server,
               start: '2026-01-02',
               end: '2026-01-31',
-              fixture: true,
+              fixture: false,
               pick: () async => file(csv),
               download: (name, content) async {
                 output = content;

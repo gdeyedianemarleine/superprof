@@ -153,13 +153,12 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
 
   Future<void> boot() async {
     try {
-      try {
-        await load();
-      } catch (e) {
-        if (e.toString() != 'Reconnectez-vous.') rethrow;
-        await demo(0);
-      }
+      await load();
+    } on SessionExpired {
+      await reset();
+      api.clearIdentity();
     } catch (e) {
+      if (me != null) await reset();
       problem = e.toString();
     } finally {
       change(() => ready = true);
@@ -196,28 +195,15 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
     await stopping;
   }
 
-  Future<void> demo(int n) async {
-    await reset();
-    await api.call('auth/demo', {
-      'role': [
-        'parent',
-        'teacher',
-        'verifier',
-        'support',
-        'parent',
-        'teacher',
-        'teacher',
-        'admin',
-      ][n],
-      'account': n,
-    });
-    await load();
-  }
-
   Future<void> load() async {
     final id = generation;
     final profile = await api.call('me');
     if (id != generation) return;
+    if (profile['fixture'] == true) {
+      await reset();
+      api.clearIdentity();
+      throw 'Connectez-vous avec votre numéro de téléphone.';
+    }
     if (!kIsWeb && !['parent', 'teacher'].contains(profile['role'])) {
       await reset();
       api.clearIdentity();
@@ -554,13 +540,7 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               bold(me!['name'], 14),
-                              txt(
-                                me!['fixture'] == true
-                                    ? 'Démo · ${roleName()}'
-                                    : roleName(),
-                                12,
-                                muted,
-                              ),
+                              txt(roleName(), 12, muted),
                             ],
                           ),
                         ),
@@ -632,11 +612,6 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
                       }),
                       child: Text(tr('Espace du personnel', 'Staff access')),
                     ),
-                  button(
-                    tr('Démo locale', 'Local demo'),
-                    switcher,
-                    secondary: true,
-                  ),
                 ],
               ),
             ),

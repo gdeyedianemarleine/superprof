@@ -221,7 +221,7 @@ class _VerificationFormState extends State<VerificationForm> {
         bold('Justificatifs privés'),
         gap,
         txt(
-          'Démo · Utilisez uniquement des PDF fictifs de confiance. Vérifiez chaque fichier avant de cocher le contrôle. Supprimez les copies locales après examen.',
+          'Vérifiez chaque fichier avant de cocher le contrôle. Supprimez les copies locales après examen.',
           14,
           muted,
         ),

@@ -1,9 +1,8 @@
 part of '../../main.dart';
 
 extension InterfaceLanguage on AppState {
-  String get city => me?['city'] ?? 'Abidjan';
-  List<String> get serviceAreas =>
-      List<String>.from(me?['areas'] ?? const ['Cocody', 'Angré']);
+  String get city => me?['city'] ?? '';
+  List<String> get serviceAreas => List<String>.from(me?['areas'] ?? const []);
   String tr(String fr, String en) => english ? en : fr;
   Widget languageChoice() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,

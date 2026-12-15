@@ -40,7 +40,7 @@ class _NavigationApi extends Api {
       return {
         'name': 'Aya M.',
         'role': role,
-        'fixture': true,
+        'fixture': false,
         'approved': true,
         'subjects': ['Français'],
       };

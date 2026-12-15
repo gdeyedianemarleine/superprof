@@ -19,10 +19,9 @@ INVALID = "Code invalide ou expiré."
 
 
 def simulated():
-    mode = os.getenv("SMS_MODE", "simulation")
+    mode = os.getenv("SMS_MODE", "simulation" if settings.TESTING else "disabled")
     require(
-        mode == "gateway"
-        or (mode == "simulation" and settings.ENV in ("local", "test")),
+        mode == "gateway" or (mode == "simulation" and settings.TESTING),
         UNAVAILABLE,
         503,
     )

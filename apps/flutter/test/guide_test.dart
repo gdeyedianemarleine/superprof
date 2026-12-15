@@ -81,9 +81,8 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Espace du personnel'), findsNothing);
-    await t.tap(find.text('Démo locale'));
-    await t.pumpAndSettle();
-    expect(find.textContaining('Répétitrice'), findsOneWidget);
+    expect(find.text('Démo locale'), findsNothing);
+    expect(find.text('Donner des cours'), findsOneWidget);
     expect(find.textContaining('Administration'), findsNothing);
     expect(find.textContaining('Vérificateur'), findsNothing);
   });

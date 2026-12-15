@@ -8,7 +8,7 @@ const status = <String, dynamic>{
   'email': null,
   'verified_at': null,
   'available': true,
-  'local': true,
+  'local': false,
 };
 
 class _Api extends Api {
@@ -76,7 +76,8 @@ void main() {
       await t.enterText(find.byType(TextField), 'prive@example.org');
       await tap(t, 'Envoyer le code');
       expect(api.calls.single['email'], 'prive@example.org');
-      expect(find.textContaining('Mailpit'), findsOneWidget);
+      expect(find.textContaining('Mailpit'), findsNothing);
+      expect(find.textContaining('boîte de réception'), findsOneWidget);
       expect(find.textContaining('Nouvel envoi dans'), findsOneWidget);
       await t.enterText(find.byType(TextField), '111111');
       await tap(t, 'Vérifier l’adresse');

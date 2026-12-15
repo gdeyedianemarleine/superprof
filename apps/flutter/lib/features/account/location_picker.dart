@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:geolocator/geolocator.dart';
 import '../../network.dart';
 import '../../ui.dart';
@@ -6,7 +7,7 @@ import '../../ui.dart';
 Future<Data?> pickHome(
   BuildContext context, {
   List places = const [],
-  List<String> areas = const ["Cocody", "Angré"],
+  required List<String> areas,
 }) => showModalBottomSheet<Data>(
   context: context,
   useSafeArea: true,
@@ -16,7 +17,7 @@ Future<Data?> pickHome(
   builder: (_) => _LocationPicker(places, areas),
 );
 
-enum _Method { approximate, nearby, landmark, manual, gps }
+enum _Method { approximate, nearby, manual, gps }
 
 class _LocationPicker extends StatefulWidget {
   const _LocationPicker(this.places, this.areas);
@@ -53,14 +54,16 @@ class _LocationPickerState extends State<_LocationPicker> {
       error = null;
     });
     try {
-      var permission = await Geolocator.checkPermission();
-      if (!mounted || version != request) return;
-      if (permission == LocationPermission.denied)
-        permission = await Geolocator.requestPermission();
-      if (!mounted || version != request) return;
-      if (permission != LocationPermission.whileInUse &&
-          permission != LocationPermission.always)
-        throw 'Permission refusée';
+      if (!kIsWeb) {
+        var permission = await Geolocator.checkPermission();
+        if (!mounted || version != request) return;
+        if (permission == LocationPermission.denied)
+          permission = await Geolocator.requestPermission();
+        if (!mounted || version != request) return;
+        if (permission != LocationPermission.whileInUse &&
+            permission != LocationPermission.always)
+          throw 'Permission refusée';
+      }
       final result = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
           accuracy: LocationAccuracy.high,
@@ -68,7 +71,8 @@ class _LocationPickerState extends State<_LocationPicker> {
         ),
       );
       if (!mounted || version != request) return;
-      if (result.accuracy <= 0 ||
+      if (!result.accuracy.isFinite ||
+          result.accuracy <= 0 ||
           result.accuracy > 150 ||
           DateTime.now().difference(result.timestamp).inSeconds.abs() > 45) {
         setState(
@@ -79,7 +83,7 @@ class _LocationPickerState extends State<_LocationPicker> {
           !inRange(result.longitude, false)) {
         setState(
           () => error =
-              'Position hors de la zone pilote. Choisissez un autre point.',
+              'Position hors de la zone de recherche. Choisissez un autre point.',
         );
       } else {
         setState(() => fix = result);
@@ -130,13 +134,7 @@ class _LocationPickerState extends State<_LocationPicker> {
       if (nearby) 'near': landmark,
       'area': area,
       'confirmed': exact,
-      'instructions': !exact
-          ? ''
-          : method == _Method.landmark && instructions.trim().isEmpty
-          ? 'Rendez-vous au repère choisi'
-          : instructions.trim(),
-      if (method == _Method.landmark)
-        'landmark': "${area == 'Cocody' ? 'cocody' : 'angre'}-$landmark",
+      'instructions': exact ? instructions.trim() : '',
       if (method == _Method.gps) ...{
         'lat': fix!.latitude,
         'lon': fix!.longitude,
@@ -147,7 +145,7 @@ class _LocationPickerState extends State<_LocationPicker> {
 
   @override
   Widget build(BuildContext context) {
-    final valid = method == _Method.landmark || method == _Method.nearby
+    final valid = method == _Method.nearby
         ? landmark != null
         : method != _Method.gps || fix != null;
     return Padding(
@@ -223,8 +221,6 @@ class _LocationPickerState extends State<_LocationPicker> {
                     _Method.approximate: 'Quartier seul',
                     if (area == 'Cocody' && widget.places.isNotEmpty)
                       _Method.nearby: 'Repère public',
-                    if (area == 'Cocody' || area == 'Angré')
-                      _Method.landmark: 'Repère fictif',
                     _Method.manual: 'Point manuel',
                     _Method.gps: 'GPS ponctuel',
                   }.entries)
@@ -288,32 +284,9 @@ class _LocationPickerState extends State<_LocationPicker> {
                     style: const TextStyle(fontSize: 13, color: muted),
                   ),
               ],
-              if (method == _Method.landmark) ...[
-                txt(
-                  'Démonstration uniquement. Ces repères fictifs ne correspondent pas à des lieux de rendez-vous réels.',
-                  14,
-                  muted,
-                ),
-                gap,
-                for (final entry in const {
-                  'marche': 'Marché du quartier',
-                  'place': 'Place du quartier',
-                }.entries)
-                  ListTile(
-                    leading: Icon(
-                      landmark == entry.key
-                          ? Icons.radio_button_checked
-                          : Icons.radio_button_off,
-                      color: green,
-                    ),
-                    title: Text(entry.value),
-                    selected: landmark == entry.key,
-                    onTap: () => setState(() => landmark = entry.key),
-                  ),
-              ],
               if (method == _Method.manual) ...[
                 txt(
-                  'Vérifiez que le point correspond bien à $area. Le rayon pilote est de 5 km autour du centre du quartier.',
+                  'Vérifiez que le point correspond bien à $area. Le rayon autorisé est de 5 km autour du centre du quartier.',
                   14,
                   muted,
                 ),
@@ -356,12 +329,9 @@ class _LocationPickerState extends State<_LocationPicker> {
                   key: ValueKey(method),
                   maxLength: 100,
                   decoration: InputDecoration(
-                    labelText: method == _Method.landmark
-                        ? 'Indications facultatives'
-                        : 'Indications de rendez-vous',
+                    labelText: 'Indications de rendez-vous',
                   ),
-                  validator: (v) =>
-                      method != _Method.landmark && (v ?? '').trim().isEmpty
+                  validator: (v) => (v ?? '').trim().isEmpty
                       ? 'Ajoutez une indication de rendez-vous.'
                       : null,
                   onChanged: (v) => instructions = v,

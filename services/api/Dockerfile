@@ -3,6 +3,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends libgdal36 && rm
 WORKDIR /app/services/api
 COPY services/api/requirements.txt .
 RUN --mount=type=secret,id=ca,target=/etc/ssl/certs/ca-certificates.crt pip install --no-cache-dir -r requirements.txt
-COPY services/api .
+COPY --chown=10001:10001 services/api .
 ENV DJANGO_SETTINGS_MODULE=core.settings
 CMD ["uvicorn","core.asgi:application","--host","0.0.0.0","--port","3000","--no-access-log"]

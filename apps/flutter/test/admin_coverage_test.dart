@@ -23,7 +23,7 @@ class _CoverageApi extends Api {
     return {
       'start': '2026-04-01',
       'end': '2026-04-30',
-      'fixture': true,
+      'fixture': false,
       'areas': ['Cocody'],
       'subjects': ['Français', 'Chimie'],
       'threshold': 5,

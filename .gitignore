@@ -15,3 +15,10 @@ celerybeat*
 *.pem
 *.key
 *.jks
+.env.*
+!.env.example
+!.env.production.example
+*.p12
+*.p8
+*.mobileprovision
+.vercel/

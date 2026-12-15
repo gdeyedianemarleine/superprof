@@ -7,12 +7,13 @@ from django.utils import timezone
 
 from .common import audit, one, require
 from . import zones
+from .subjects import add_subjects
 from .models import Account, Event, Subject
 
 ROUTES = {
     "admin/zones": "GET POST",
     "admin/zones/<uuid:id>": "POST",
-    "admin/subjects": "GET",
+    "admin/subjects": "GET POST",
     "admin/subjects/<uuid:id>": "POST",
     "admin/audit": "GET",
 }
@@ -35,6 +36,7 @@ OPERATIONS = {
     "Avis masqué": "Avis masqué",
     "Avis rétabli": "Avis rétabli",
     "Masquage confirmé": "Masquage confirmé",
+    "Matière créée": "Matière créée",
     "Matière activée": "Matière activée",
     "Matière désactivée": "Matière désactivée",
     "Lecture pièce": "Consultation d’un justificatif",
@@ -117,6 +119,13 @@ def handle(r, route, identifier, s, data):
         return journal(r.query_params, s.owner.fixture)
     if r.method == "GET":
         return list(Subject.objects.order_by("title").values(*FIELDS))
+    if route == "admin/subjects":
+        require(set(data) == {"title"})
+        created = add_subjects([data["title"]])
+        require(created, "Cette matière existe déjà. Vérifiez le catalogue.", 409)
+        subject = created[0]
+        audit(s.owner, "Matière créée", subject)
+        return {k: getattr(subject, k) for k in FIELDS}
     require(type(data.get("active")) is bool and type(data.get("version")) is int)
     subject = one(Subject.objects.select_for_update(), pk=identifier)
     require(data["version"] == subject.version, "Matière modifiée, actualisez.", 409)

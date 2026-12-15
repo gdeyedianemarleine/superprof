@@ -102,7 +102,7 @@ class _OperationsPanelState extends State<OperationsPanel> {
     refresh();
   }
 
-  Future<void> refresh({Data? update}) async {
+  Future<void> refresh({Data? update, String? create}) async {
     if (working) return;
     if (scroll.hasClients) scroll.jumpTo(0);
     final session = widget.api.sessionId;
@@ -115,6 +115,10 @@ class _OperationsPanelState extends State<OperationsPanel> {
       snapshot = null;
     });
     try {
+      if (create != null) {
+        await widget.api.call('admin/subjects', {'title': create});
+        if (!alive()) return;
+      }
       if (update != null) {
         await widget.api.call("admin/subjects/${update['id']}", {
           'active': !update['active'],
@@ -151,6 +155,13 @@ class _OperationsPanelState extends State<OperationsPanel> {
         _Section.coverage,
         _Section.users,
       ].contains(section)) {
+        if (response['fixture'] == true ||
+            (response['items'] is List &&
+                (response['items'] as List).whereType<Map>().any(
+                  (row) => row['fixture'] == true,
+                ))) {
+          throw const FormatException();
+        }
         snapshot = response as Data;
       } else if (journal) {
         rows = response['items'];
@@ -165,14 +176,60 @@ class _OperationsPanelState extends State<OperationsPanel> {
         error = 'Session terminée. Reconnectez-vous.';
         widget.onExpired?.call();
       }
-    } catch (_) {
+    } catch (e) {
       if (alive())
-        error = update == null
+        error = create != null
+            ? (e is String ? e : 'Ajout non confirmé. Actualisez le catalogue.')
+            : update == null
             ? 'Chargement impossible. Vérifiez votre connexion.'
             : 'Modification non confirmée. Actualisez pour vérifier l’état de la matière.';
     } finally {
       if (mounted) setState(() => working = false);
     }
+  }
+
+  Future<void> addSubject() async {
+    String name = '';
+    final session = widget.api.sessionId;
+    final title = await showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, update) => AlertDialog(
+          scrollable: true,
+          title: bold('Ajouter une matière', 20),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              txt(
+                'La matière sera immédiatement proposée aux familles et aux répétiteurs.',
+              ),
+              space,
+              TextField(
+                autofocus: true,
+                maxLength: 80,
+                decoration: const InputDecoration(
+                  labelText: 'Nom de la matière',
+                ),
+                onChanged: (value) => update(() => name = value.trim()),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Annuler'),
+            ),
+            button(
+              'Publier',
+              name.length < 2 ? null : () => Navigator.pop(ctx, name),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (title != null && mounted && widget.api.sessionId == session)
+      await refresh(create: title);
   }
 
   Future<void> toggle(Data item) async {
@@ -399,6 +456,14 @@ class _OperationsPanelState extends State<OperationsPanel> {
                     : 'Gérez les matières disponibles pour les nouvelles offres.',
                 14,
                 muted,
+              ),
+              space,
+            ],
+            if (section == _Section.subjects) ...[
+              button(
+                'Ajouter une matière',
+                working ? null : addSubject,
+                icon: Icons.add,
               ),
               space,
             ],

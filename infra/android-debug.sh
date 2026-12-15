@@ -52,7 +52,7 @@ if args:
     label = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
     match = re.fullmatch(
         rf"https://({label}(?:\.{label})*)(?::([1-9][0-9]{{0,4}}))?", args[0])
-    check(match and len(match[1]) <= 253 and int(match[2] or 443) <= 65535,
+    check(match and "." in match[1] and match[1].split(".")[-1] not in {"invalid","test","example","local","localhost"} and not match[1].split(".")[-1].isdigit() and len(match[1]) <= 253 and int(match[2] or 443) <= 65535,
           "Utiliser une origine HTTPS avec hôte DNS en minuscules, sans chemin ni identifiants.")
 PY
 if [[ "$1" == "--check" ]]; then exit 0; fi

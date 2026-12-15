@@ -1,6 +1,7 @@
 """Diagnostic local des connecteurs, sans appel sortant ni lecture de clés à l’écran."""
 
 import os
+from django.conf import settings
 from types import SimpleNamespace
 
 from django.core.management.base import BaseCommand, CommandError
@@ -14,7 +15,7 @@ class Command(BaseCommand):
     def handle(self, **options):
         problems = []
         gateway = sms.gateway_configured()
-        if os.getenv("SMS_MODE", "simulation") == "simulation":
+        if settings.TESTING and os.getenv("SMS_MODE", "simulation") == "simulation":
             phone = "simulation"
         elif gateway:
             phone = "passerelle HTTPS configurée"

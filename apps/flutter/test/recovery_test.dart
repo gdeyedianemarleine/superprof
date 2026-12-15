@@ -5,7 +5,7 @@ import 'package:minprof/network.dart';
 
 class RecoveryApi extends Api {
   final List<Data> calls = [];
-  bool fail = false, sms = false;
+  bool fail = false, sms = true;
   @override
   Future<dynamic> call(String route, [Data? body, String? method]) async {
     calls.add({'route': route, ...?body});
@@ -61,6 +61,15 @@ Future<void> press(WidgetTester t, String title) async {
 }
 
 void main() {
+  testWidgets('Refus des codes renvoyés par le serveur', (t) async {
+    final api = RecoveryApi()..sms = false;
+    await start(t, api);
+    await t.enterText(find.byType(TextFormField), '0700000000');
+    await press(t, 'Demander les deux codes');
+    expect(find.textContaining('123456'), findsNothing);
+    expect(find.textContaining('indisponible'), findsOneWidget);
+    expect(find.byType(TextFormField), findsOneWidget);
+  });
   testWidgets('Changement par SMS sans code local dans la réponse', (t) async {
     final api = RecoveryApi()..sms = true;
     await start(t, api);

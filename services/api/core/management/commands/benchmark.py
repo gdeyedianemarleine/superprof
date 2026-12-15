@@ -9,7 +9,7 @@ from core.geo import *
 class Command(BaseCommand):
     @transaction.atomic
     def handle(self, **options):
-        require(settings.ENV == "test")
+        require(settings.TESTING)
         t = now()
         a = Account.objects.get(name="Mariam K.", fixture=True)
         h = a.home_set.first()

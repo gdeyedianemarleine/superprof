@@ -110,10 +110,11 @@ def main():
     resource.setrlimit(resource.RLIMIT_AS, (384 * MAX, 384 * MAX))
     resource.setrlimit(resource.RLIMIT_CPU, (2, 2))
     kind = sys.argv[1]
-    data = sys.stdin.buffer.read(MAX + 1)
-    check(0 < len(data) <= MAX)
-    body, text = pdf(data) if kind == "pdf" else image(data, kind)
-    check(0 < len(body) <= MAX)
+    limit = 2_000_000 if kind == "identity" else MAX
+    data = sys.stdin.buffer.read(limit + 1)
+    check(0 < len(data) <= limit)
+    body, text = pdf(data) if kind in ("pdf", "identity") else image(data, kind)
+    check(0 < len(body) <= limit)
     print(json.dumps(dict(base64=base64.b64encode(body).decode("ascii"), text=text)))
 
 
