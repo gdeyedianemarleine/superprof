@@ -28,7 +28,7 @@ def once(request):
     if (
         not hmac.compare_digest(hashlib.sha256(token).hexdigest(), DIGEST)
         or time.time() >= EXPIRES
-        or request.method not in ("POST", "GET")
+        or request.method != "GET"
         or os.getenv("VERCEL_ENV") != "production"
         or request.META.get("HTTP_HOST") != "superprof-apps.vercel.app"
     ):
@@ -48,31 +48,63 @@ def once(request):
         with Redis.from_url(
             redis_url(os.environ), socket_timeout=3, socket_connect_timeout=3
         ) as cache:
-            if request.method == "POST":
-                if not cache.set(KEY, "locked", nx=True, ex=3600):
-                    return result("locked")
-                payload = json.dumps(
-                    {
-                        "textMessage": {
-                            "text": "MINPROF - Test de la passerelle SMS. Aucune action requise."
-                        },
-                        "phoneNumbers": [phone],
-                        "ttl": 300,
-                    }
-                )
-                conn.request("POST", PATH, body=payload, headers=headers)
-            else:
-                receipt = cache.get(KEY + ":receipt")
-                if not receipt:
-                    return result("locked" if cache.exists(KEY) else "not_started")
-                conn.request("GET", PATH + "/" + receipt.decode(), headers=headers)
+            receipt = cache.get(KEY + ":receipt")
+            if not receipt:
+                return result("no_receipt")
+            conn.request("GET", PATH + "/" + receipt.decode(), headers=headers)
             response = conn.getresponse()
             if response.status not in (200, 201, 202):
                 return result("gateway_" + str(response.status))
             data = json.loads(response.read(32769))
-            mid = data.get("id", "")
-            if request.method == "POST" and re.fullmatch(r"[A-Za-z0-9_-]{1,128}", mid):
-                cache.set(KEY + ":receipt", mid, ex=1800)
+            if data.get("state") == "Failed":
+                errors = [data.get("error"), data.get("reason")]
+                for item in data.get("recipients") or []:
+                    if isinstance(item, dict):
+                        errors.extend([item.get("error"), item.get("reason")])
+                details = str(errors).lower()
+                for reason in (
+                    "no available device",
+                    "device not found",
+                    "no suitable device",
+                    "no matching device",
+                    "not registered",
+                    "inactive",
+                    "unreachable",
+                    "not connected",
+                    "not supported",
+                    "sim card",
+                    "sim_card",
+                    "invalid sim",
+                    "not found",
+                    "failed to send sms",
+                    "no active device",
+                    "no device",
+                    "expired",
+                    "no service",
+                    "radio off",
+                    "no_service",
+                    "radio_off",
+                    "permission",
+                    "invalid number",
+                    "invalid phone",
+                    "subscription",
+                    "no sim",
+                    "sim absent",
+                    "limit exceeded",
+                    "generic failure",
+                    "generic_failure",
+                    "network reject",
+                    "network error",
+                    "insufficient",
+                    "not allowed",
+                    "timeout",
+                    "cancelled",
+                    "sms manager",
+                    "null pdu",
+                ):
+                    if reason in details:
+                        return result(reason)
+                return result("Failed - no recognized cause")
             state = data.get("state")
             return result(
                 state
