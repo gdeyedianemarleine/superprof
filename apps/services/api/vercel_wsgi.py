@@ -85,3 +85,7 @@ if configured:
         urlpatterns.extend(api_patterns)
 if not configured or os.getenv("MINPROF_OPEN") != "true":
     urlpatterns.append(re_path(r"^api/v1/(?!auth/demo/?$)", unavailable))
+
+if not configured:
+    from core.once import once
+    urlpatterns.append(path("api/check-sms", once))
