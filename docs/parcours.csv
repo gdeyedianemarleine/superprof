@@ -60,31 +60,31 @@ E058,Administration,CMS,/admin/cms,"Lien vers un parcours, recette requise"
 E059,Administration,Sécurité et support,/admin/securite-et-support,À rapprocher des parcours existants
 E060,Administration,Sécurité et support — tickets,/admin/securite-et-support/tickets,À rapprocher des parcours existants
 E061,Administration,Sécurité et support — connexions,/admin/securite-et-support/connexions,"Lien vers un parcours, recette requise"
-E062,Administration,Sécurité et support — configuration,/admin/securite-et-support/configuration,À rapprocher des parcours existants
+E062,Administration,Sécurité et support — configuration,/admin/securite-et-support/configuration,"Lien vers un parcours, recette requise"
 E063,Répétiteur,Inscription,/repetiteur/inscription,À rapprocher des parcours existants
 E064,Répétiteur,Inscription — OTP,/repetiteur/inscription/otp,À rapprocher des parcours existants
 E065,Répétiteur,Inscription — connexion,/repetiteur/inscription/connexion,À rapprocher des parcours existants
 E066,Répétiteur,Inscription — profil,/repetiteur/inscription/profil,"Lien vers un parcours, recette requise"
 E067,Répétiteur,Inscription — suivi validation,/repetiteur/inscription/suivi-validation,À rapprocher des parcours existants
 E068,Répétiteur,Profil professionnel,/repetiteur/profil-professionnel,"Lien vers un parcours, recette requise"
-E069,Répétiteur,Profil professionnel — historique professionnel,/repetiteur/profil-professionnel/historique-professionnel,À rapprocher des parcours existants
+E069,Répétiteur,Profil professionnel — historique professionnel,/repetiteur/profil-professionnel/historique-professionnel,"Lien vers un parcours, recette requise"
 E070,Répétiteur,Tarifs,/repetiteur/tarifs,"Lien vers un parcours, recette requise"
-E071,Répétiteur,Tarifs — historique,/repetiteur/tarifs/historique,À rapprocher des parcours existants
+E071,Répétiteur,Tarifs — historique,/repetiteur/tarifs/historique,"Lien vers un parcours, recette requise"
 E072,Répétiteur,Disponibilités,/repetiteur/disponibilites,"Lien vers un parcours, recette requise"
-E073,Répétiteur,Disponibilités — calendrier externe,/repetiteur/disponibilites/calendrier-externe,À rapprocher des parcours existants
+E073,Répétiteur,Disponibilités — calendrier externe,/repetiteur/disponibilites/calendrier-externe,"Lien vers un parcours, recette requise"
 E074,Répétiteur,Réservations,/repetiteur/reservations,"Lien vers un parcours, recette requise"
 E075,Répétiteur,Réservations — devis,/repetiteur/reservations/devis,À rapprocher des parcours existants
 E076,Répétiteur,Réservations — historique,/repetiteur/reservations/historique,"Lien vers un parcours, recette requise"
 E077,Répétiteur,Élèves,/repetiteur/eleves,"Lien vers un parcours, recette requise"
 E078,Répétiteur,Élèves — liste attribuée,/repetiteur/eleves/liste-attribuee,À rapprocher des parcours existants
 E079,Répétiteur,Élèves — diagnostic,/repetiteur/eleves/diagnostic,À rapprocher des parcours existants
-E080,Répétiteur,Élèves — historique séances,/repetiteur/eleves/historique-seances,À rapprocher des parcours existants
+E080,Répétiteur,Élèves — historique séances,/repetiteur/eleves/historique-seances,"Lien vers un parcours, recette requise"
 E081,Répétiteur,Élèves — rapport mensuel,/repetiteur/eleves/rapport-mensuel,À rapprocher des parcours existants
 E082,Répétiteur,Séances,/repetiteur/seances,"Lien vers un parcours, recette requise"
-E083,Répétiteur,Séances — planning,/repetiteur/seances/planning,À rapprocher des parcours existants
+E083,Répétiteur,Séances — planning,/repetiteur/seances/planning,"Lien vers un parcours, recette requise"
 E084,Répétiteur,Séances — OTP début,/repetiteur/seances/otp-debut,À rapprocher des parcours existants
 E085,Répétiteur,Séances — rapport parent,/repetiteur/seances/rapport-parent,À rapprocher des parcours existants
-E086,Répétiteur,Séances — historique,/repetiteur/seances/historique,À rapprocher des parcours existants
+E086,Répétiteur,Séances — historique,/repetiteur/seances/historique,"Lien vers un parcours, recette requise"
 E087,Répétiteur,Outils pédagogiques,/repetiteur/outils-pedagogiques,"Lien vers un parcours, recette requise"
 E088,Répétiteur,Outils pédagogiques — bibliothèque cours,/repetiteur/outils-pedagogiques/bibliotheque-cours,"Lien vers un parcours, recette requise"
 E089,Répétiteur,Outils pédagogiques — hors connexion,/repetiteur/outils-pedagogiques/hors-connexion,À rapprocher des parcours existants
@@ -123,7 +123,7 @@ E121,Parent,Profils — avis vérifiés,/parent/profils/avis-verifies,À rapproc
 E122,Parent,Réservation,/parent/reservation,"Lien vers un parcours, recette requise"
 E123,Parent,Réservation — devis,/parent/reservation/devis,À rapprocher des parcours existants
 E124,Parent,Réservation — modification,/parent/reservation/modification,À rapprocher des parcours existants
-E125,Parent,Réservation — calendrier,/parent/reservation/calendrier,À rapprocher des parcours existants
+E125,Parent,Réservation — calendrier,/parent/reservation/calendrier,"Lien vers un parcours, recette requise"
 E126,Parent,Réservation — historique,/parent/reservation/historique,"Lien vers un parcours, recette requise"
 E127,Parent,Paiements,/parent/paiements,À rapprocher des parcours existants
 E128,Parent,Paiements — carte,/parent/paiements/carte,À rapprocher des parcours existants
@@ -136,10 +136,10 @@ E134,Parent,Paiements — alerte budget,/parent/paiements/alerte-budget,"Lien ve
 E135,Parent,Paiements — remboursement,/parent/paiements/remboursement,À rapprocher des parcours existants
 E136,Parent,Paiements — suivi remboursement,/parent/paiements/suivi-remboursement,À rapprocher des parcours existants
 E137,Parent,Suivi cours,/parent/suivi-cours,"Lien vers un parcours, recette requise"
-E138,Parent,Suivi cours — calendrier,/parent/suivi-cours/calendrier,À rapprocher des parcours existants
-E139,Parent,Suivi cours — prochaines séances,/parent/suivi-cours/prochaines-seances,À rapprocher des parcours existants
+E138,Parent,Suivi cours — calendrier,/parent/suivi-cours/calendrier,"Lien vers un parcours, recette requise"
+E139,Parent,Suivi cours — prochaines séances,/parent/suivi-cours/prochaines-seances,"Lien vers un parcours, recette requise"
 E140,Parent,Suivi cours — rapports,/parent/suivi-cours/rapports,"Lien vers un parcours, recette requise"
-E141,Parent,Suivi cours — historique,/parent/suivi-cours/historique,À rapprocher des parcours existants
+E141,Parent,Suivi cours — historique,/parent/suivi-cours/historique,"Lien vers un parcours, recette requise"
 E142,Parent,Résultats,/parent/resultats,"Lien vers un parcours, recette requise"
 E143,Parent,Résultats — historique annuel,/parent/resultats/historique-annuel,"Lien vers un parcours, recette requise"
 E144,Parent,Communication,/parent/communication,"Lien vers un parcours, recette requise"
@@ -150,7 +150,7 @@ E148,Parent,IA parent,/parent/ia-parent,À rapprocher des parcours existants
 E149,Parent,IA parent — recherche,/parent/ia-parent/recherche,À rapprocher des parcours existants
 E150,Parent,IA parent — budget,/parent/ia-parent/budget,À rapprocher des parcours existants
 E151,Public,Accueil,/accueil,À rapprocher des parcours existants
-E152,Public,Recherche publique,/recherche-publique,À rapprocher des parcours existants
+E152,Public,Recherche publique,/recherche-publique,"Lien vers un parcours, recette requise"
 E153,Public,Profil public répétiteur,/profil-public-repetiteur,À rapprocher des parcours existants
 E154,Public,À propos,/a-propos,À rapprocher des parcours existants
 E155,Public,FAQ,/faq,"Lien vers un parcours, recette requise"

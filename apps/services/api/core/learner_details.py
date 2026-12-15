@@ -3,9 +3,10 @@
 from django.core.paginator import Paginator
 
 from .common import audit, now, one, open_box, require, seal
-from .learner_models import LearnerDetails
+from .learner_models import LearnerDetails, GradeChange
 
-ROUTES = {"household/learners/<uuid:id>/details": "GET PUT"}
+HISTORY = "household/learners/<uuid:id>/grades"
+ROUTES = {"household/learners/<uuid:id>/details": "GET PUT", HISTORY: "GET"}
 LIMITS = {
     "first_name": 60,
     "school": 120,
@@ -37,6 +38,26 @@ def handle(r, p, id, s, d):
     children = s.owner.child_set
     read = r.method == "GET"
     child = one(children if read else children.select_for_update(), pk=id)
+    if p == HISTORY:
+        params = r.query_params
+        require(not d and set(params) <= {"page"} and len(params.getlist("page")) <= 1)
+        page = params.get("page", "1")
+        require(
+            page.isascii() and page.isdigit() and 0 < len(page) <= 6 and int(page) > 0
+        )
+        changes = Paginator(
+            GradeChange.objects.filter(child=child).order_by("-id"), 15
+        ).get_page(int(page))
+        audit(s.owner, "Consultation du parcours scolaire", child)
+        return dict(
+            grade=child.grade,
+            page=changes.number,
+            pages=changes.paginator.num_pages,
+            items=[
+                dict(created=item.created, **open_box(item.encrypted))
+                for item in changes
+            ],
+        )
     record = LearnerDetails.objects.filter(child=child).first() or LearnerDetails(
         child=child
     )
@@ -77,3 +98,18 @@ def handle(r, p, id, s, d):
         record.save()
         audit(s.owner, "Mise à jour de la fiche familiale", child)
     return dict(version=record.version)
+
+
+def update_grade(learner, owner, data, grade):
+    if "previous_grade" in data:
+        require(
+            data["previous_grade"] == learner.grade,
+            "La classe a changé. Actualisez la fiche avant de réessayer.",
+            409,
+        )
+    if grade != learner.grade:
+        GradeChange.objects.create(
+            child=learner, encrypted=seal(dict(previous=learner.grade, grade=grade))
+        )
+        audit(owner, "Modification de classe", learner)
+        learner.grade = grade

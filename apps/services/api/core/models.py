@@ -337,7 +337,7 @@ class ServiceZone(Entity):
 
 from .school_models import SchoolRecord
 from .cms_models import CmsEntry, CmsRevision, ContactRequest
-from .learner_models import LearnerDetails
+from .learner_models import LearnerDetails, GradeChange
 from .recruitment_models import (
     CareerPost,
     CareerApplication,
@@ -348,3 +348,7 @@ from .budget_models import FamilyBudget
 from .library_models import TeachingResource
 from .campaign_models import Campaign, CampaignPreference, CampaignRead
 from .plan_models import Plan, PlanRevision, Enrollment
+from .guardian_models import GuardianGrant
+from .professional_models import ProfessionalProfile
+from .homework_models import HomeworkRevision
+from .price_models import PriceRevision

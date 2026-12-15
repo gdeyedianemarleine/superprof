@@ -12,9 +12,9 @@ Les liens de la rubrique [Parcours](parcours.csv) correspondent aux chemins prop
 
 ## Lire les tableaux de suivi
 
-- [715 exigences](exigences.csv) dont 164 rattachées aux travaux de cette branche. Les colonnes de tests indiquent les suites du module. Une référence à une suite ne garantit pas la couverture de chaque scénario du cahier.
-- [165 écrans proposés](parcours.csv) dont 58 chemins ouvrent un parcours Flutter. Plusieurs chemins aboutissent au même tableau, à un menu ou à un sélecteur. Les détails se choisissent après authentification. Les autres chemins restent à rapprocher des écrans existants.
-- [Contrat API](openapi.json) avec 44 opérations ajoutées. Certaines réponses sont encore décrites comme des objets génériques.
+- [715 exigences](exigences.csv) dont 199 rattachées aux travaux de cette branche. Les colonnes de tests indiquent les suites du module. Une référence à une suite ne garantit pas la couverture de chaque scénario du cahier.
+- [165 écrans proposés](parcours.csv) dont 70 chemins ouvrent un parcours Flutter. Plusieurs chemins aboutissent au même tableau, à un menu ou à un sélecteur. Les détails se choisissent après authentification. Les autres chemins restent à rapprocher des écrans existants.
+- [Contrat API](openapi.json) avec 57 opérations ajoutées. Certaines réponses sont encore décrites comme des objets génériques.
 
 La mention « À examiner » indique qu’il faut comparer le comportement actuel aux critères du cahier. Aucune ligne ne vaut validation de production. Pour la recette, vérifier par ID le cas nominal, la saisie invalide, le refus d’accès, l’interruption réseau et les conflits éventuels.
 
@@ -39,14 +39,21 @@ La mention « À examiner » indique qu’il faut comparer le comportement actue
 | Administration Web | Autres outils → Recrutement | Vérifier une annonce avant publication, consulter une candidature et contrôler la trace de lecture du CV dans le journal. |
 | Administration Web | Autres outils → Contenus | Prévisualiser puis publier une version. Vérifier que les brouillons restent privés et que le retrait prend effet. Une rubrique vide nécessite du contenu éditorial validé. |
 | Public | FAQ, Blog, Conditions, Confidentialité, Contact | Vérifier les publications, le consentement de contact, les limites d’envoi et le traitement administratif. La réponse est manuelle. La clôture efface le message et l’adresse de réponse. |
+| Public | Voir les matières | Filtrer par secteur, niveau et matière sur `/recherche-publique`. Seules les offres actives de répétiteurs approuvés en zone ouverte alimentent les résultats. Aucune identité ni position individuelle. |
+| Parent | Enfants → Parcours scolaire | Vérifier que chaque changement de classe est archivé et qu’une modification concurrente est refusée. |
+| Parent | Enfants → Partage | Transmettre le code au second responsable par un canal privé. Invitation valable 24 h, liée au numéro vérifié. Contrôler la révocation et l’expiration après 30 jours. Seuls les nombres de séances terminées et évaluées des 30 derniers jours sont accessibles. |
+| Famille et répétiteur | Agenda | Comparer le calendrier au planning. Importer le fichier ICS puis vérifier le rappel dans l’application de calendrier. En cas de report, actualiser manuellement l’événement importé. Les heures correspondent aux durées réservées des cours terminés. |
+| Famille et répétiteur | Devoirs | Donner un devoir après une séance terminée, le remettre puis le corriger. Un seul devoir par séance. Vérifier que le blocage interdit l’accès. |
+| Répétiteur | Profil professionnel et tarifs | Prévisualiser les qualifications déclarées, publier puis retirer. Contrôler le journal des tarifs à partir du premier changement enregistré. |
+| Administration Web | État de la plateforme | Vérifier les migrations, la latence SQL et la présence des paramètres. La présence de clés ne confirme pas le fonctionnement des services externes. |
 
 ## Environnement de recette
 
-1. Utiliser une base PostGIS isolée et Redis. Vérifier la cible avant toute migration. Les migrations additives `0023_school` à `0031_plans` ne chargent aucun contenu de démonstration.
+1. Utiliser une base PostGIS isolée et Redis. Vérifier la cible avant toute migration. Les migrations additives `0023_school` à `0036_grade_change` ne chargent aucun contenu de démonstration.
 2. Depuis `apps/services/api`, lancer `python manage.py makemigrations --check --dry-run`, puis `python manage.py test core --noinput --parallel 2`. Les tests créent des données temporaires isolées. Sur une base de recette dédiée, vérifier le plan avec `python manage.py migrate --plan` avant application.
 3. Depuis `apps/flutter`, lancer `flutter analyze` et `flutter test`. À la racine, lancer `python tests/requirements_catalog.py` pour vérifier les ID, les chemins déclarés et les références aux suites de tests, puis `node --test infra/vercel-test.mjs`. Vérifier les liens directs avec une session du bon rôle et du mauvais rôle. Les tests navigateur locaux simulent uniquement la réponse anonyme du serveur.
 4. Valider manuellement sur de vrais appareils, mesurer la latence et vérifier la restauration. Faire examiner les durées de conservation, les transferts de données de mineurs et le traitement des demandes de droits. Valider les conditions financières, les intégrations externes et les textes légaux avant toute mise en service.
 
 ## Travaux encore ouverts
 
-Le catalogue inclut notamment la délégation à un second responsable, les cours collectifs et remplacements, la facturation et les abonnements payants, les campagnes externes, les fonctions IA, les médias et le SEO, le registre des écoles, les permissions administratives fines et la reprise hors connexion. Les liens directs ne constituent pas une navigation Web complète avec historique et pages individuelles. Les essais locaux ne valident ni les engagements de disponibilité, ni la conformité juridique, ni les paiements réels, ni les publications sur les boutiques mobiles.
+Le catalogue inclut notamment les droits étendus du second responsable, les cours collectifs et remplacements, la facturation et les abonnements payants, les campagnes externes, les fonctions IA, les médias et le SEO, le registre des écoles, les permissions administratives fines et la reprise hors connexion. Les liens directs ne constituent pas une navigation Web complète avec historique et pages individuelles. Les essais locaux ne valident ni les engagements de disponibilité, ni la conformité juridique, ni les paiements réels, ni les publications sur les boutiques mobiles.

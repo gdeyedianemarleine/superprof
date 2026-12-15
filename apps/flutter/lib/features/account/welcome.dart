@@ -173,6 +173,13 @@ extension WelcomeScreen on AppState {
                           Wrap(
                             alignment: WrapAlignment.center,
                             children: [
+                              TextButton.icon(
+                                onPressed: busy ? null : publicSubjects,
+                                icon: const Icon(Icons.search),
+                                label: Text(
+                                  tr('Voir les matières', 'Browse subjects'),
+                                ),
+                              ),
                               TextButton(
                                 onPressed: busy ? null : contactUs,
                                 child: const Text('Contact'),

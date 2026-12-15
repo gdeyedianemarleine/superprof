@@ -17,8 +17,22 @@ class _FamilyApi extends Api {
         'subjects': ['Mathématiques', 'Français'],
       };
     if (empty) return [];
+    if (route == 'household/learners/a/grades?page=1')
+      return <String, dynamic>{
+        'grade': grade,
+        'page': 1,
+        'pages': 1,
+        'items': [
+          {
+            'previous': 'CM1',
+            'grade': grade,
+            'created': '2026-09-01T10:00:00Z',
+          },
+        ],
+      };
     if (route == 'household/learners/a' && method == 'PUT') {
-      grade = body!['grade'];
+      expect(body!['previous_grade'], grade);
+      grade = body['grade'];
       return {'id': 'a'};
     }
     if (route == 'household/learners')
@@ -78,6 +92,22 @@ Future<void> _open(WidgetTester t, Size size, {bool empty = false}) async {
 }
 
 void main() {
+  testWidgets('P031 et P032 · parcours de l’enfant actif', (t) async {
+    await _open(t, const Size(360, 900));
+    await t.ensureVisible(find.text('Parcours scolaire'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Parcours scolaire'));
+    await t.pumpAndSettle();
+    expect(find.text('CM1 → CM2'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.textContaining('B · CE1'),
+      ),
+      findsNothing,
+    );
+    await t.pumpWidget(const SizedBox.shrink());
+  });
   for (final width in [360.0, 768.0, 1440.0]) {
     testWidgets('Famille active, agenda et outils à ${width.toInt()} px', (
       t,

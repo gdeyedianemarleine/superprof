@@ -362,6 +362,12 @@ extension AccountView on AppState {
       ),
     if (parent) ...[
       bold(tr('Enfants', 'Children'), 20),
+      button(
+        tr('Partage familial', 'Family sharing'),
+        guardianAccess,
+        secondary: true,
+        icon: Icons.family_restroom,
+      ),
       for (final c in children)
         panel(txt("${c['nickname']} · ${c['grade']} · ${c['goal']}")),
       button(
@@ -394,10 +400,22 @@ extension AccountView on AppState {
     ],
     if (teacher) ...[
       bold('Dossier enseignant', 20),
+      button(
+        tr('Profil professionnel', 'Professional profile'),
+        professionalProfile,
+        secondary: true,
+        icon: Icons.badge_outlined,
+      ),
       txt(me!['approved'] ? 'Profil validé' : me!['reason']),
       button('Modifier le dossier', () => run(profile)),
       button('Déposer un justificatif', () => run(upload), secondary: true),
       bold('Offres et agenda', 20),
+      button(
+        tr('Historique des tarifs', 'Price history'),
+        prices,
+        secondary: true,
+        icon: Icons.price_change_outlined,
+      ),
       for (final o in offers)
         panel(
           ListTile(

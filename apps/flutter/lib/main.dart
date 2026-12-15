@@ -4,6 +4,12 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'features/guide.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'features/account/plan_desk.dart';
+import 'features/account/professional_desk.dart';
+import 'features/account/guardian_desk.dart';
+import 'features/account/homework_desk.dart';
+import 'features/account/agenda_desk.dart';
+import 'features/account/price_history.dart';
+import 'features/account/platform_status.dart';
 import 'features/account/campaign_desk.dart';
 import 'features/account/neighbourhood.dart';
 import 'features/account/cms_desk.dart';
@@ -27,6 +33,7 @@ import 'ui.dart';
 import 'features/account/location_picker.dart';
 import 'features/account/grade_field.dart';
 import 'features/discovery/feed.dart';
+import 'features/discovery/public_subjects.dart';
 import 'features/discovery/national.dart';
 import 'features/discovery/map.dart';
 import 'features/account/privacy_export.dart';
@@ -95,6 +102,7 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
   Position? lastPosition;
   String adminSection = "overview";
   String entryPath = kIsWeb ? Uri.base.path : "/";
+  bool foreground = true;
   int seq = 0, generation = 0;
   String get role => me?['role'] ?? '';
   bool english = false;
@@ -122,6 +130,7 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    foreground = state == AppLifecycleState.resumed;
     if (state != AppLifecycleState.resumed && gps != null) stopGps();
     if (state == AppLifecycleState.resumed && me != null && !busy) {
       unawaited(verifySession());
@@ -282,10 +291,11 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
     refresh?.cancel();
     bool fetching = false;
     refresh = Timer.periodic(const Duration(seconds: 5), (timer) async {
-      if (fetching || busy || id != generation) return;
+      if (!foreground || fetching || id != generation) return;
       if (timer.tick % 6 == 0) await verifySession();
       if (id != generation || !mounted) return;
       if (!staff &&
+          ModalRoute.of(context)?.isCurrent == true &&
           (tab == 1 || tab == 2 || tab == 4 || tab == 5 || teacher) &&
           !busy) {
         try {
@@ -711,7 +721,8 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
                   children: [
                     SizedBox(height: desktop ? 78 : 68, child: header(desktop)),
                     const Divider(height: 1, color: line),
-                    if (busy) const LinearProgressIndicator(minHeight: 2),
+                    if (busy && ModalRoute.isCurrentOf(context) == true)
+                      const LinearProgressIndicator(minHeight: 2),
                     Expanded(
                       child: Row(
                         children: [

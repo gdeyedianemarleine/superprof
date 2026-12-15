@@ -231,6 +231,18 @@ class _TeacherDeskState extends State<_TeacherDesk> {
 
   List<Widget> tools() => [
     bold('Suivi pédagogique', 20),
+    tool(
+      Icons.calendar_month_outlined,
+      app.tr('Agenda des cours', 'Lesson calendar'),
+      'Consulter les séances et exporter le calendrier',
+      app.agenda,
+    ),
+    tool(
+      Icons.assignment_outlined,
+      app.tr('Devoirs et corrections', 'Homework and feedback'),
+      'Donner un exercice ou corriger une remise',
+      app.homework,
+    ),
     results(),
     tool(
       Icons.library_books_outlined,
@@ -245,6 +257,18 @@ class _TeacherDeskState extends State<_TeacherDesk> {
       () => app.resources(),
     ),
     bold('Carrière', 20),
+    tool(
+      Icons.badge_outlined,
+      app.tr('Profil professionnel', 'Professional profile'),
+      'Prévisualiser et publier ma présentation',
+      app.professionalProfile,
+    ),
+    tool(
+      Icons.price_change_outlined,
+      app.tr('Historique des tarifs', 'Price history'),
+      'Comparer les modifications de mes offres',
+      app.prices,
+    ),
     tool(
       Icons.work_outline,
       app.tr('Emploi et formation', 'Jobs and training'),
@@ -679,17 +703,33 @@ class _TeacherDeskState extends State<_TeacherDesk> {
     return LayoutBuilder(
       builder: (context, c) {
         final wide = c.maxWidth >= 900;
+        final pinTools =
+            !wide &&
+            section == 5 &&
+            c.maxHeight >= 560 &&
+            MediaQuery.textScalerOf(context).scale(16) <= 20;
+        final offset = wide || pinTools ? 0 : 2;
         final body = ListView.separated(
           controller: scroll,
           padding: const EdgeInsets.all(16),
-          itemCount: content.length + (wide ? 0 : 2),
+          itemCount: content.length + offset,
           separatorBuilder: (_, _) => space,
           itemBuilder: (_, i) {
-            if (!wide && i == 0) return header;
-            if (!wide && i == 1) return switcher(false);
-            return content[i - (wide ? 0 : 2)];
+            if (offset > 0 && i == 0) return header;
+            if (offset > 0 && i == 1) return switcher(false);
+            return content[i - offset];
           },
         );
+        if (pinTools)
+          return Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: switcher(false),
+              ),
+              Expanded(child: body),
+            ],
+          );
         if (!wide) return body;
         return Row(
           crossAxisAlignment: CrossAxisAlignment.start,

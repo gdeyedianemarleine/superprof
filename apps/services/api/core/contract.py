@@ -403,7 +403,9 @@ def schemas():
                 nickname=dict(TEXT, minLength=1, maxLength=24),
                 grade=dict(TEXT, minLength=1, maxLength=20),
                 goal=dict(TEXT, maxLength=300),
-            )
+                previous_grade=dict(TEXT, maxLength=20),
+            ),
+            optional=("previous_grade",),
         ),
         "SearchFilters": obj(
             dict(
@@ -1046,8 +1048,16 @@ OPERATIONS = {
                             bio=TEXT,
                             badges=many(obj(dict(label=TEXT, scope=TEXT))),
                             offers=many(obj(dict(**OFFER, id=UUID, prices=PRICES))),
+                            professional=ref("ProfessionalFields"),
                         ),
-                        optional=("name", "language", "bio", "badges", "offers"),
+                        optional=(
+                            "name",
+                            "language",
+                            "bio",
+                            "badges",
+                            "offers",
+                            "professional",
+                        ),
                     )
                 ),
             )
@@ -1229,7 +1239,9 @@ OPERATIONS = {
                 language=TEXT,
                 badges=many(obj(dict(label=TEXT, scope=TEXT))),
                 offers=many(obj(dict(**OFFER, id=UUID, prices=PRICES))),
-            )
+                professional=ref("ProfessionalFields"),
+            ),
+            optional=("professional",),
         ),
     ),
     ("me/offers/preview", "post"): (
@@ -1821,6 +1833,186 @@ NEW_OPERATIONS.update(
         ),
     }
 )
+PRO_FIELDS = obj(
+    dict(
+        title=dict(TEXT, maxLength=80),
+        presentation=dict(TEXT, maxLength=500),
+        degree=dict(TEXT, maxLength=120),
+        certifications=dict(TEXT, maxLength=180),
+        methods=dict(TEXT, maxLength=400),
+        streams=dict(TEXT, maxLength=100),
+        languages=dict(TEXT, maxLength=100),
+        career=dict(TEXT, maxLength=400),
+        years=dict(NUMBER, nullable=True, maximum=80),
+    )
+)
+PRO_DATA = dict(version=NUMBER, published=BOOL, fields=ref("ProfessionalFields"))
+PRO_OUTPUT = obj(
+    dict(
+        PRO_DATA,
+        approved=BOOL,
+        completion=dict(NUMBER, maximum=100),
+        stats=obj(dict(lessons=NUMBER, offers=NUMBER)),
+    )
+)
+READ_FILTERS.update(
+    {
+        "household/learners/{id}/grades": dict(page=VERSION),
+        "me/homework": dict(
+            page=VERSION,
+            filter=dict(
+                TEXT, enum=["all", "available", "pending", "late", "done", "corrected"]
+            ),
+        ),
+        "me/price-history": dict(
+            page=VERSION,
+            kind=dict(TEXT, enum=["created", "edited", "paused", "resumed"]),
+            q=dict(TEXT, minLength=1, maxLength=80),
+        ),
+    }
+)
+NEW_SCHEMAS.update(
+    {
+        "ProfessionalFields": PRO_FIELDS,
+        "ProfessionalUpdate": obj(PRO_DATA),
+        "GuardianInvite": obj(dict(child=UUID, phone=TEXT)),
+        "GuardianAcceptance": obj(dict(code=TEXT)),
+        "GuardianWithdrawal": obj(dict(action=dict(TEXT, enum=["revoke"]))),
+        "HomeworkAction": dict(
+            oneOf=[
+                obj(
+                    dict(
+                        version=NUMBER,
+                        action=dict(TEXT, enum=["assign"]),
+                        text=dict(TEXT, minLength=1, maxLength=1200),
+                        due=DAY,
+                    )
+                ),
+                obj(
+                    dict(
+                        version=NUMBER,
+                        action=dict(TEXT, enum=["done", "correct"]),
+                        text=dict(TEXT, maxLength=1200),
+                    )
+                ),
+            ]
+        ),
+    }
+)
+NEW_OPERATIONS.update(
+    {
+        ("me/professional", "get"): (
+            "Fiche professionnelle du répétiteur",
+            None,
+            PRO_OUTPUT,
+        ),
+        ("me/professional", "put"): (
+            "Modifier, publier ou retirer la fiche",
+            "ProfessionalUpdate",
+            PRO_OUTPUT,
+        ),
+        ("me/guardians", "get"): (
+            "Partages familiaux accessibles",
+            None,
+            obj(dict(children=many(DOC), items=many(DOC))),
+        ),
+        ("me/guardians", "post"): (
+            "Inviter un responsable pour un enfant",
+            "GuardianInvite",
+            obj(dict(id=UUID, code=TEXT, expires=STAMP)),
+        ),
+        ("me/guardians/accept", "post"): (
+            "Accepter une invitation à usage unique",
+            "GuardianAcceptance",
+            obj(dict(id=UUID)),
+        ),
+        ("me/guardians/{id}", "get"): (
+            "Synthèse familiale des 30 derniers jours",
+            None,
+            obj(dict(completed=NUMBER, assessed=NUMBER, updated=STAMP)),
+        ),
+        ("me/guardians/{id}", "post"): (
+            "Révoquer le partage familial",
+            "GuardianWithdrawal",
+            obj(dict(revoked=BOOL)),
+        ),
+        ("me/price-history", "get"): (
+            "Historique personnel des tarifs et déplacements",
+            None,
+            PAGE_ITEMS,
+        ),
+        ("me/homework", "get"): (
+            "Devoirs des séances autorisées",
+            None,
+            obj(
+                dict(
+                    items=many(DOC),
+                    page=VERSION,
+                    pages=VERSION,
+                    updated=STAMP,
+                    today=DAY,
+                )
+            ),
+        ),
+        ("me/homework/{id}", "post"): (
+            "Donner, remettre ou corriger un devoir de séance",
+            "HomeworkAction",
+            obj(dict(version=VERSION)),
+        ),
+        ("household/learners/{id}/grades", "get"): (
+            "Parcours scolaire de l’enfant",
+            None,
+            obj(
+                dict(
+                    grade=TEXT,
+                    page=VERSION,
+                    pages=VERSION,
+                    items=many(obj(dict(created=STAMP, previous=TEXT, grade=TEXT))),
+                )
+            ),
+        ),
+        ("admin/platform-status", "get"): (
+            "État technique et configuration des intégrations",
+            None,
+            obj(
+                dict(
+                    updated=STAMP,
+                    environment=TEXT,
+                    database=obj(
+                        dict(
+                            latencyMs=NUMBER,
+                            postgis=BOOL,
+                            btreeGist=BOOL,
+                            applied=NUMBER,
+                            pending=NUMBER,
+                        )
+                    ),
+                    configured=obj(dict(redis=BOOL, sms=BOOL, email=BOOL, jeko=BOOL)),
+                    attention=obj(
+                        dict(payments=NUMBER, tickets=NUMBER, unassigned=NUMBER)
+                    ),
+                )
+            ),
+        ),
+    }
+)
+
+READ_FILTERS["public/subjects"] = dict(
+    page=VERSION, area=TEXT, q=dict(TEXT, maxLength=80), grade=dict(TEXT, maxLength=20)
+)
+NEW_OPERATIONS["public/subjects", "get"] = (
+    "Matières proposées par secteur hors données personnelles",
+    None,
+    obj(
+        dict(
+            items=many(obj(dict(subject=TEXT, multiple=BOOL))),
+            more=BOOL,
+            page=VERSION,
+            areas=many(TEXT),
+            updated=STAMP,
+        )
+    ),
+)
 OPERATIONS.update(NEW_OPERATIONS)
 
 
@@ -1837,6 +2029,7 @@ def enrich(schema: dict) -> dict:
         route = path.removeprefix("/api/v1/")
         for method, op in methods.items():
             if route in (
+                "public/subjects",
                 "public/contact",
                 "public/cms",
                 "auth/demo",

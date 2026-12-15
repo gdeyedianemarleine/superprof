@@ -13,12 +13,66 @@ extension ParentHome on AppState {
       ),
     );
     if (updated == null || !mounted || generation != session || !parent) return;
-    await api.call("household/learners/${learner['id']}", updated, 'PUT');
+    await api.call("household/learners/${learner['id']}", {
+      ...updated,
+      'previous_grade': learner['grade'],
+    }, 'PUT');
     if (session != generation || !mounted) return;
     if (learner['grade'] != updated['grade']) feed.selectedSubjects.clear();
     await load();
     if (session == generation)
       say(tr('Fiche mise à jour.', 'Learner updated.'));
+  }
+
+  Future<void> classHistory(Data learner) async {
+    if (!parent) return;
+    final session = generation;
+    int page = 1;
+    while (mounted && session == generation && parent) {
+      final Data history = await api.call(
+        "household/learners/${learner['id']}/grades?page=$page",
+      );
+      if (!mounted || session != generation || !parent) return;
+      final next = await sheet<int>(
+        tr('Parcours scolaire', 'Grade history'),
+        (ctx) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            bold("${learner['nickname']} · ${history['grade']}"),
+            gap,
+            if ((history['items'] as List).isEmpty)
+              txt(
+                tr(
+                  'Aucun changement de classe enregistré. Modifiez la fiche pour mettre à jour la classe.',
+                  'No grade changes recorded. Edit the learner to update their grade.',
+                ),
+              ),
+            for (final change in history['items'])
+              ListTile(
+                leading: const Icon(Icons.school_outlined, color: green),
+                title: Text("${change['previous']} → ${change['grade']}"),
+                subtitle: Text(dateStr(change['created'])),
+              ),
+            Wrap(
+              children: [
+                if (page > 1)
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx, page - 1),
+                    child: Text(tr('Précédent', 'Previous')),
+                  ),
+                if (page < history['pages'])
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx, page + 1),
+                    child: Text(tr('Suivant', 'Next')),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      );
+      if (next == null) return;
+      page = next;
+    }
   }
 
   Widget parentHome() {
@@ -192,13 +246,23 @@ extension ParentHome on AppState {
               muted,
             ),
           ] else ...[
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                icon: const Icon(Icons.edit_outlined, size: 18),
-                label: Text(tr('Modifier la fiche', 'Edit learner')),
-                onPressed: busy ? null : () => run(() => editLearner(learner)),
-              ),
+            Wrap(
+              children: [
+                TextButton.icon(
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  label: Text(tr('Modifier la fiche', 'Edit learner')),
+                  onPressed: busy
+                      ? null
+                      : () => run(() => editLearner(learner)),
+                ),
+                TextButton.icon(
+                  icon: const Icon(Icons.history, size: 18),
+                  label: Text(tr('Parcours scolaire', 'Grade history')),
+                  onPressed: busy
+                      ? null
+                      : () => run(() => classHistory(learner)),
+                ),
+              ],
             ),
             if ((learner['goal'] ?? '') != '') ...[
               Container(
@@ -471,6 +535,24 @@ extension ParentHome on AppState {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           heading(tr('Accès rapides', 'Quick links'), Icons.grid_view_rounded),
+          space,
+          tools(tr('Organisation familiale', 'Family planning'), [
+            (
+              Icons.calendar_month_outlined,
+              tr('Agenda des cours', 'Lesson calendar'),
+              agenda,
+            ),
+            (
+              Icons.assignment_outlined,
+              tr('Devoirs et corrections', 'Homework and feedback'),
+              homework,
+            ),
+            (
+              Icons.family_restroom,
+              tr('Partage familial', 'Family sharing'),
+              guardianAccess,
+            ),
+          ]),
           space,
           tools(tr('Scolarité', 'Learning'), [
             (

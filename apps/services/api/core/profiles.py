@@ -11,7 +11,7 @@ ROUTES = {"searches/<uuid:id>/profile": "GET", "me/offers/preview": "POST"}
 from django.conf import settings
 
 from .models import ServiceZone
-from django.db.models import Q
+from django.db.models import Q, Case, When
 
 BADGES = (
     dict(
@@ -105,9 +105,13 @@ def validated_offer(owner, data, *, write):
 
 @transaction.atomic
 def save_offer(owner, data):
+    from . import price_history
+
     offer = validated_offer(owner, data, write=True)
+    before = price_history.previous(offer)
     offer.version += 1
     offer.save()
+    price_history.record(offer, before)
     return {"id": offer.pk}
 
 
@@ -153,6 +157,8 @@ def searched_profile(s, identifier, offer_id):
 
 def public_catalog(parent, tutor_ids):
     """Current public data only. No session, schedule, location or presence join."""
+    from .professional import published_fields
+
     catalog = (
         Offer.objects.filter(
             tutor_id__in=tutor_ids,
@@ -174,6 +180,14 @@ def public_catalog(parent, tutor_ids):
         .exclude(tutor=parent)
         .exclude(tutor_id__in=Block.objects.filter(owner=parent).values("target_id"))
         .exclude(tutor_id__in=Block.objects.filter(target=parent).values("owner_id"))
+        .annotate(
+            public_profile=Case(
+                When(
+                    tutor__professionalprofile__published=True,
+                    then="tutor__professionalprofile__encrypted",
+                )
+            )
+        )
         .select_related("subject", "tutor")
         .only(
             "id",
@@ -209,5 +223,9 @@ def public_catalog(parent, tutor_ids):
                 ],
                 offers=[],
             )
+            if offer.public_profile:
+                fields = published_fields(offer.public_profile)
+                if fields:
+                    profiles[key]["professional"] = fields
         profiles[key]["offers"].append(dict(id=str(offer.pk), **details(offer)))
     return profiles

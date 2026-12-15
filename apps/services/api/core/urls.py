@@ -7,6 +7,12 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from .lessons import *
 from . import (
+    public_catalog,
+    guardians,
+    professional,
+    homework,
+    price_history,
+    platform_status,
     school,
     campaigns,
     plans,
@@ -46,12 +52,18 @@ from . import (
 
 routes = {
     "public/cms": "GET",
+    **guardians.ROUTES,
+    **professional.ROUTES,
+    **homework.ROUTES,
+    **price_history.ROUTES,
+    **platform_status.ROUTES,
     **school.ROUTES,
     **campaigns.ROUTES,
     **plans.ROUTES,
     **library.ROUTES,
     **learner_details.ROUTES,
     **search_history.ROUTES,
+    "public/subjects": "GET",
     "public/contact": "POST",
     **cms.ROUTES,
     **recruitment.ROUTES,
@@ -182,6 +194,11 @@ def dispatch(r, p, id, s, d):
         require(s.role == role, "Rôle interdit.", 403)
 
     for module in (
+        guardians,
+        professional,
+        homework,
+        price_history,
+        platform_status,
         school,
         campaigns,
         plans,
@@ -307,9 +324,9 @@ def dispatch(r, p, id, s, d):
     if p == "household/learners/<uuid:id>":
         only("parent")
         learner = one(a.child_set.select_for_update(), pk=id)
-        require(set(d) == {"nickname", "grade", "goal"})
+        require(set(d) - {"previous_grade"} == {"nickname", "grade", "goal"})
         learner.nickname = clean(d["nickname"], 24)
-        learner.grade = clean(d["grade"], 20)
+        learner_details.update_grade(learner, a, d, clean(d["grade"], 20))
         require(isinstance(d["goal"], str) and len(d["goal"]) <= 300)
         learner.goal = d["goal"].strip()
         learner.save(update_fields=["nickname", "grade", "goal"])
@@ -690,6 +707,8 @@ def dispatch(r, p, id, s, d):
 
 
 def process(r, p, id):
+    if p == "public/subjects":
+        return public_catalog.listing(r)
     if p == "public/contact":
         return cms.public_contact(r)
     if p == "public/cms":

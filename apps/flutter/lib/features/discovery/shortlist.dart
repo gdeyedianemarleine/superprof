@@ -11,6 +11,11 @@ Widget _catalogue(Data p, {String? selected}) => Column(
           badge(b['label'], icon: Icons.verified_outlined),
       ],
     ),
+    if (p["professional"] case final Data fields) ...[
+      gap,
+      ProfessionalCard(fields: fields),
+      gap,
+    ],
     ExpansionTile(
       tilePadding: EdgeInsets.zero,
       title: bold('Matières et tarifs', 16, green),

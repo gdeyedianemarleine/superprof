@@ -121,11 +121,11 @@ def verify(cur, schema):
 
     cur.execute(
         sql.SQL(
-            "SELECT EXISTS (SELECT FROM {}.django_migrations WHERE app='core' AND name='0031_plans')"
+            "SELECT EXISTS (SELECT FROM {}.django_migrations WHERE app='core' AND name='0036_grade_change')"
         ).format(sql.Identifier(schema))
     )
     if not cur.fetchone()[0]:
-        raise SetupError("Migration 0031 manquante.")
+        raise SetupError("Migration 0036 manquante.")
     cur.execute(
         sql.SQL("""SELECT
       (SELECT count(*) FROM {0}.core_subject WHERE active),
@@ -139,7 +139,7 @@ def verify(cur, schema):
     if fixtures:
         raise SetupError("Données de test détectées.")
     print(
-        f"Contrôle MINPROF - migration 0031, matières actives {subjects}, aucune donnée marquée fictive."
+        f"Contrôle MINPROF - migration 0036, matières actives {subjects}, aucune donnée marquée fictive."
     )
 
 

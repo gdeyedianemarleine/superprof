@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'cms_desk.dart';
+import 'platform_status.dart';
 import 'campaign_desk.dart';
 import 'plan_desk.dart';
 import 'recruitment_desk.dart';
@@ -483,6 +484,7 @@ class _OperationsPanelState extends State<OperationsPanel> {
       return;
     }
     final screen = switch (name) {
+      'status' => PlatformStatus(api: widget.api),
       'cms' => CmsDesk(api: widget.api),
       'jobs' => RecruitmentDesk(api: widget.api),
       'campaigns' => CampaignDesk(api: widget.api, admin: true),
@@ -835,6 +837,7 @@ const _toolGroups = {
     'plans',
   ],
   'Communication': ['cms', 'campaigns'],
+  'Administration technique': ['status'],
 };
 
 typedef _Tool = ({IconData icon, String label, String hint});
@@ -844,6 +847,11 @@ final Map<String, _Tool> _tools = {
   ..._desks,
 };
 const Map<String, _Tool> _desks = {
+  'status': (
+    label: 'Supervision',
+    icon: Icons.monitor_heart_outlined,
+    hint: 'Serveur, disponibilité API, migrations et intégrations',
+  ),
   'campaigns': (
     label: 'Campagnes',
     icon: Icons.campaign_outlined,

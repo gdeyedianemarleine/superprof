@@ -40,7 +40,6 @@ const dashboardTabs = {
   '/parent/suivi-cours/rapports': 4,
   '/parent/communication': 2,
   '/repetiteur/inscription/profil': 3,
-  '/repetiteur/profil-professionnel': 3,
   '/repetiteur/tarifs': 0,
   '/repetiteur/disponibilites': 0,
   '/repetiteur/reservations': 1,
@@ -65,6 +64,46 @@ extension Destinations on AppState {
       api.clearIdentity();
       say('Session terminée. Reconnectez-vous.');
     }
+  }
+
+  Future<void> agenda([AgendaView view = AgendaView.month]) async {
+    if (staff) return;
+    await _page(
+      tr('Agenda des cours', 'Lesson calendar'),
+      AgendaDesk(api: api, parent: parent, view: view),
+    );
+  }
+
+  Future<void> homework() async {
+    if (staff) return;
+    await _page(
+      tr('Devoirs et corrections', 'Homework and feedback'),
+      HomeworkDesk(api: api, parent: parent),
+    );
+  }
+
+  Future<void> guardianAccess() async {
+    if (parent)
+      await _page(
+        tr('Partage familial', 'Family sharing'),
+        GuardianDesk(api: api),
+      );
+  }
+
+  Future<void> professionalProfile() async {
+    if (teacher)
+      await _page(
+        tr('Profil professionnel', 'Professional profile'),
+        ProfessionalDesk(api: api),
+      );
+  }
+
+  Future<void> prices() async {
+    if (teacher)
+      await _page(
+        tr('Historique des tarifs', 'Price history'),
+        PriceHistory(api: api),
+      );
   }
 
   Future<void> resources({String? category, bool public = false}) async {
@@ -105,7 +144,17 @@ extension Destinations on AppState {
     });
   }
 
+  Future<void> publicSubjects() => _page(
+    tr('Matières proposées', 'Available subjects'),
+    PublicSubjects(api: api),
+  );
+
   void openPublicPage() {
+    if (entryPath == '/recherche-publique') {
+      entryPath = '/';
+      _afterLoad(publicSubjects, guarded: false);
+      return;
+    }
     if (entryPath == '/contact') {
       entryPath = '/';
       _afterLoad(contactUs, guarded: false);
@@ -126,6 +175,11 @@ extension Destinations on AppState {
     entryPath = '/';
     if (role == 'admin') {
       adminSection = adminSections[path] ?? 'overview';
+      if (path == '/admin/securite-et-support/configuration')
+        _afterLoad(
+          () => _page('État de la plateforme', PlatformStatus(api: api)),
+          guarded: false,
+        );
       if (path == '/admin/abonnements') _afterLoad(openPlans, guarded: false);
       if (path == '/admin/marketing' ||
           path == '/admin/marketing/calendrier-editorial')
@@ -148,6 +202,22 @@ extension Destinations on AppState {
       return;
     }
     final direct = <String, Future<void> Function()>{
+      '/parent/enfants/partage': guardianAccess,
+      '/parent/reservation/calendrier': agenda,
+      '/parent/suivi-cours/calendrier': agenda,
+      '/parent/suivi-cours/prochaines-seances': () =>
+          agenda(AgendaView.upcoming),
+      '/parent/suivi-cours/historique': () => agenda(AgendaView.history),
+      '/parent/suivi-cours/devoirs': homework,
+      '/repetiteur/seances/planning': agenda,
+      '/repetiteur/seances/historique': () => agenda(AgendaView.history),
+      '/repetiteur/disponibilites/calendrier-externe': agenda,
+      '/repetiteur/eleves/historique-seances': () => agenda(AgendaView.history),
+      '/repetiteur/eleves/devoirs': homework,
+      '/repetiteur/profil-professionnel': professionalProfile,
+      '/repetiteur/profil-professionnel/historique-professionnel':
+          professionalProfile,
+      '/repetiteur/tarifs/historique': prices,
       '/parent/recherche/historique': searchHistory,
       '/parent/recherche/favoris': savedTutors,
       '/parent/paiements/abonnement': openPlans,

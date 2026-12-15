@@ -53,7 +53,7 @@ extension ToolFinder on AppState {
               parent
                   ? 'recherche matiere cours quartier carte distance'
                   : 'offres tarif planning gps',
-            1 => 'reservation calendrier agenda',
+            1 => 'reservation',
             2 => 'messagerie discussion',
             3 => 'profil reglages parametres',
             4 => 'progression rapport',
@@ -63,6 +63,12 @@ extension ToolFinder on AppState {
           open: () => run(() => visit(i)),
         ),
       if (parent) ...[
+        (
+          label: tr('Partage familial', 'Family sharing'),
+          keywords: 'responsable famille invitation delegation',
+          icon: Icons.family_restroom,
+          open: guardianAccess,
+        ),
         (
           label: tr('Dossiers des enfants', 'Learner records'),
           keywords: 'eleve famille classe',
@@ -102,6 +108,18 @@ extension ToolFinder on AppState {
       ],
       if (teacher) ...[
         (
+          label: tr('Profil professionnel', 'Professional profile'),
+          keywords: 'experience diplome parcours',
+          icon: Icons.badge_outlined,
+          open: professionalProfile,
+        ),
+        (
+          label: tr('Historique des tarifs', 'Price history'),
+          keywords: 'prix montant offres',
+          icon: Icons.price_change_outlined,
+          open: prices,
+        ),
+        (
           label: tr('Bibliothèque pédagogique', 'Teaching library'),
           keywords: 'qcm exercices cours',
           icon: Icons.library_books_outlined,
@@ -120,6 +138,18 @@ extension ToolFinder on AppState {
           open: () => run(showRevenue),
         ),
       ],
+      (
+        label: tr('Agenda des cours', 'Lesson calendar'),
+        keywords: 'calendrier planning heures rappels ics',
+        icon: Icons.calendar_month_outlined,
+        open: agenda,
+      ),
+      (
+        label: tr('Devoirs et corrections', 'Homework and feedback'),
+        keywords: 'exercices suivi retard',
+        icon: Icons.assignment_outlined,
+        open: homework,
+      ),
       (
         label: tr('Résultats scolaires', 'School results'),
         keywords: 'notes bulletin examens',
