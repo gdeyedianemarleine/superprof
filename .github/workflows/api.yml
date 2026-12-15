@@ -39,12 +39,12 @@ jobs:
         with:
           persist-credentials: false
       - run: node --test infra/vercel-test.mjs
-      - run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libgdal-dev python3.12-venv
-          python3.12 -m venv .venv
-          .venv/bin/python -m pip install -r services/api/requirements.txt
-      - working-directory: services/api
+      - name: Construire l’image Django avec GDAL de Debian Trixie
+        run: docker build -t minprof-ci -f services/api/Dockerfile .
+      - name: Vérifier l’image de livraison sans données de test
+        run: docker run --rm --user 10001:10001 --network none minprof-ci python manage.py check
+      - name: Vérifier les migrations et exécuter les tests dans la même image
         run: |
-          ../../.venv/bin/python manage.py makemigrations --dry-run --check
-          ../../.venv/bin/python manage.py test core --parallel 2 --noinput
+          docker run --rm --network host -e MINPROF_ENV=test \
+            -v "$PWD/services/api:/app/services/api:ro" minprof-ci \
+            sh -ec 'python manage.py makemigrations --dry-run --check && python manage.py test core --parallel 2 --noinput'
