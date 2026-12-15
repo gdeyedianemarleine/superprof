@@ -1,4 +1,5 @@
-import { cpSync, mkdirSync, lstatSync, writeFileSync, mkdtempSync, existsSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { readFileSync, readdirSync, cpSync, mkdirSync, lstatSync, writeFileSync, mkdtempSync, existsSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -61,6 +62,33 @@ export function prepare(env, web, out) {
 const version = '3.35.7';
 const revision = 'adc901062556672b4138e18a4dc62a4be8f4b3c2';
 
+// Un export périmé ne doit jamais remplacer le client correspondant au commit.
+function fingerprint(app) {
+  const hash = createHash('sha256').update(revision);
+  function include(rel) {
+    const file = join(app, rel);
+    if (lstatSync(file).isDirectory()) {
+      for (const child of readdirSync(file).sort()) include(rel + '/' + child);
+    } else {
+      hash.update(rel).update(createHash('sha256').update(readFileSync(file)).digest());
+    }
+  }
+  for (const input of ['pubspec.yaml', 'pubspec.lock', 'lib', 'assets/manrope.ttf', 'assets/OFL.txt', 'web']) include(input);
+  return hash.digest('hex');
+}
+
+function restore(root, app, temp, online) {
+  const archive = join(root, 'minprof-web.tgz');
+  if (!existsSync(archive)) return false;
+  execFileSync('tar', ['-xzf', archive, '-C', temp]);
+  if (readFileSync(join(temp, 'source.sha256'), 'utf8').trim() !== fingerprint(app)) return false;
+  const web = join(temp, 'static');
+  if (!online) cpSync(join(temp, 'offline.js'), join(web, 'main.dart.js'));
+  prepare(process.env, web, join(root, '.vercel', 'output'));
+  console.log('Export Flutter vérifié et installé.');
+  return true;
+}
+
 function build() {
   const root = dirname(fileURLToPath(import.meta.url));
   const app = join(root, 'apps', 'flutter');
@@ -73,6 +101,7 @@ function build() {
   if (!online) console.warn('API non configurée. Connexion fermée. Définir MINPROF_API_URL et MINPROF_VALIDATED_HOST puis redéployer.');
   const temp = mkdtempSync(join(tmpdir(), 'minprof-web-'));
   try {
+    if (restore(root, app, temp, online)) return;
     const sdk = process.env.FLUTTER_ROOT || join(temp, 'flutter');
     if (!process.env.FLUTTER_ROOT) {
       execFileSync('git', ['clone', '--depth', '1', '--branch', version,
@@ -95,5 +124,6 @@ function build() {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   if (process.argv[2] === '--check') config(process.env);
+  else if (process.argv[2] === '--fingerprint') console.log(fingerprint(join(dirname(fileURLToPath(import.meta.url)), 'apps/flutter')));
   else build();
 }

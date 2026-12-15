@@ -8,6 +8,8 @@ Vérifier les variables de l’environnement ciblé avant de lancer le dernier c
 
 Si les deux variables sont absentes, le site compile un accueil de préouverture sans formulaire ni envoi de données. Les requêtes API sont fermées. Une configuration partielle ou invalide bloque la compilation. Pour activer les connexions, renseigner les deux variables dans Vercel et redéployer.
 
+Le fichier minprof-web.tgz contient les ressources Flutter et les deux versions du programme principal. La commande vérifie l’empreinte des sources, des dépendances et de la révision Flutter avant réutilisation. En cas de changement, le SDK est utilisé pour reconstruire le client. Le fichier de configuration du relais est toujours créé sur Vercel, sans inclure les valeurs de déploiement dans l’archive.
+
 ## État
 
 Le dépôt prépare une application Flutter Web pour [Vercel Build Output API v3](https://vercel.com/docs/build-output-api). Il reste à associer un compte Vercel et une origine Django de production. Aucun site n’a été publié pendant cette recette.
