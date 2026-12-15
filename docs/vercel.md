@@ -2,13 +2,13 @@
 
 ## Corriger une erreur de commande introuvable
 
-Dans les paramètres **Build and Deployment** du projet, sélectionner le dépôt complet et laisser **Root Directory** à sa valeur par défaut, la racine. Choisir **Other**. Désactiver les surcharges de **Build Command**, **Install Command** et **Output Directory**. La configuration versionnée appelle `node build-web.mjs` et génère `.vercel/output`. Si une commande personnalisée est indispensable, indiquer `node build-web.mjs`.
+Dans les paramètres **Build and Deployment** du projet, conserver **Root Directory** sur `apps` ou sur la racine du dépôt. Les deux répertoires ont leur propre point d’entrée et produisent leur propre sortie. Le dossier `apps` fonctionne même si les fichiers extérieurs sont exclus. Choisir **Other**. Désactiver les surcharges de **Build Command**, **Install Command** et **Output Directory**. La configuration versionnée appelle `node build-web.mjs` et génère `.vercel/output`. Si une commande personnalisée est indispensable, indiquer `node build-web.mjs`.
 
 Vérifier les variables de l’environnement ciblé avant de lancer le dernier commit de main. Le journal doit afficher la nouvelle commande. Un redéploiement de l’ancien commit peut reprendre l’ancienne configuration. La compilation vérifie les deux variables avant de télécharger Flutter. Seul un environnement disposant déjà du SDK exact doit définir FLUTTER_ROOT.
 
 Si les deux variables sont absentes, le site compile un accueil de préouverture sans formulaire ni envoi de données. Les requêtes API sont fermées. Une configuration partielle ou invalide bloque la compilation. Pour activer les connexions, renseigner les deux variables dans Vercel et redéployer.
 
-Le fichier minprof-web.tgz contient les ressources Flutter et les deux versions du programme principal. La commande vérifie l’empreinte des sources, des dépendances et de la révision Flutter avant réutilisation. En cas de changement, le SDK est utilisé pour reconstruire le client. Le fichier de configuration du relais est toujours créé sur Vercel, sans inclure les valeurs de déploiement dans l’archive.
+Le fichier `apps/minprof-web.tgz` contient les ressources Flutter et les deux versions du programme principal. La commande vérifie l’empreinte des sources, des dépendances et de la révision Flutter avant réutilisation. En cas de changement, le SDK est utilisé pour reconstruire le client. Le fichier de configuration du relais est toujours créé sur Vercel, sans inclure les valeurs de déploiement dans l’archive.
 
 ## État
 

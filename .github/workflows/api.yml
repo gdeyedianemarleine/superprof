@@ -2,9 +2,9 @@ name: API et hébergement Web
 on:
   push:
     branches: [main]
-    paths: ['services/api/**', 'vercel.json', 'build-web.mjs', 'infra/vercel-*', '.github/workflows/api.yml']
+    paths: ['services/api/**', 'vercel.json', 'build-web.mjs', 'apps/build-web.mjs', 'apps/vercel.json', 'apps/minprof-web.tgz', 'infra/vercel-*', '.github/workflows/api.yml']
   pull_request:
-    paths: ['services/api/**', 'vercel.json', 'build-web.mjs', 'infra/vercel-*', '.github/workflows/api.yml']
+    paths: ['services/api/**', 'vercel.json', 'build-web.mjs', 'apps/build-web.mjs', 'apps/vercel.json', 'apps/minprof-web.tgz', 'infra/vercel-*', '.github/workflows/api.yml']
   workflow_dispatch:
 
 permissions:

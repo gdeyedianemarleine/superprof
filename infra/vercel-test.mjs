@@ -1,6 +1,6 @@
 import test from 'node:test';
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, mkdirSync } from 'node:fs';
+import { copyFileSync, cpSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -46,20 +46,36 @@ test('export Web dans un dossier isolé', () => {
   }
 });
 
-test('entrée Vercel exécutable depuis un export sans infra', () => {
-  const root = mkdtempSync(join(tmpdir(), 'minprof-root-'));
-  try {
-    const options = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url)));
-    assert.equal(options.buildCommand, 'node build-web.mjs');
-    copyFileSync(new URL('../build-web.mjs', import.meta.url), join(root, 'build-web.mjs'));
-    const app = join(root, 'apps', 'flutter');
-    mkdirSync(app, { recursive: true });
-    copyFileSync(new URL('../apps/flutter/pubspec.lock', import.meta.url), join(app, 'pubspec.lock'));
-    execFileSync(process.execPath, ['build-web.mjs', '--check'], { cwd: root, env });
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
+for (const nested of [true, false]) {
+  test('export complet depuis ' + (nested ? 'apps seul' : 'la racine'), () => {
+    const root = mkdtempSync(join(tmpdir(), 'minprof-root-'));
+    try {
+      const apps = nested ? root : join(root, 'apps');
+      mkdirSync(join(apps, 'flutter', 'assets'), { recursive: true });
+      for (const name of ['build-web.mjs', 'vercel.json', 'minprof-web.tgz']) {
+        copyFileSync(new URL('../apps/' + name, import.meta.url), join(apps, name));
+      }
+      for (const name of ['lib', 'web', 'assets/manrope.ttf', 'assets/OFL.txt', 'pubspec.yaml', 'pubspec.lock']) {
+        cpSync(new URL('../apps/flutter/' + name, import.meta.url), join(apps, 'flutter', name), {recursive: true});
+      }
+      if (!nested) {
+        for (const name of ['build-web.mjs', 'vercel.json']) {
+          copyFileSync(new URL('../' + name, import.meta.url), join(root, name));
+        }
+      }
+      const options = JSON.parse(readFileSync(join(root, 'vercel.json')));
+      assert.equal(options.buildCommand, 'node build-web.mjs');
+      const settings = {PATH: process.env.PATH, FLUTTER_ROOT: join(root,'no-sdk'), ...(nested ? {} : env)};
+      execFileSync(process.execPath, ['build-web.mjs'], { cwd: root, env: settings });
+      const output = join(root, '.vercel', 'output');
+      const routes = JSON.parse(readFileSync(join(output, 'config.json'))).routes;
+      assert.equal(routes.some(r => r.status === 503), nested);
+      assert.ok(statSync(join(output, 'static', 'main.dart.js')).size > 0);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+}
 
 test('sans API, aucun relais et aucune collecte de compte', () => {
   const rules = config({}).routes;
