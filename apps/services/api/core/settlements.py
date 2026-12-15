@@ -7,7 +7,7 @@ from uuid import UUID
 
 from django.conf import settings
 from django.db import transaction, IntegrityError
-from django.db.models import BigIntegerField, Exists, OuterRef, Sum, Subquery
+from django.db.models import BigIntegerField, Count, Exists, OuterRef, Sum, Subquery
 from django.db.models.functions import Cast, Coalesce
 
 from .common import Failure, audit, limit, now, one, open_box, require, seal
@@ -118,20 +118,29 @@ def serialize(item, admin=False):
 
 def queue(params, fixture):
     page = params.get("page", "1")
+    state = params.get("state", "pending")
     require(
-        set(params) <= {"page"}
-        and len(params.getlist("page")) <= 1
+        set(params) <= {"page", "state"}
+        and all(len(params.getlist(key)) == 1 for key in params)
+        and state in {"pending", "confirmed", "declined"}
         and re.fullmatch("[1-9][0-9]{0,7}", page)
     )
     rows = Refund.objects.filter(
-        checkout__in=verified(fixture), state="pending"
-    ).order_by("created", "pk")
-    count = rows.count()
+        checkout__in=verified(fixture), state=state
+    )
+    if state == "pending":
+        rows = rows.order_by("created", "pk")
+    else:
+        rows = rows.order_by("-created", "-pk")
+    metrics = rows.aggregate(total=Count("pk"), amount=Sum("amount", default=0))
+    count = metrics["total"]
     pages = max(1, (count + PAGE_SIZE - 1) // PAGE_SIZE)
     page = min(pages, int(page))
     offset = (page - 1) * PAGE_SIZE
     return dict(
         total=count,
+        amount=metrics["amount"],
+        state=state,
         page=page,
         pages=pages,
         items=[serialize(r, True) for r in rows[offset : offset + PAGE_SIZE]],

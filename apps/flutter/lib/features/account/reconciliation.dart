@@ -110,6 +110,7 @@ class _ReconciliationPanelState extends State<ReconciliationPanel> {
   String? csv, error;
   bool busy = false;
   int page = 0;
+  String? filter;
   final scroll = ScrollController();
   @override
   void initState() {
@@ -207,7 +208,14 @@ class _ReconciliationPanelState extends State<ReconciliationPanel> {
   @override
   Widget build(BuildContext context) {
     final data = report;
-    final items = data?['items'] as List? ?? [];
+    final all = data?['items'] as List? ?? [];
+    final counts = <String, int>{};
+    for (final row in all) {
+      counts.update(row['issue'], (n) => n + 1, ifAbsent: () => 1);
+    }
+    final items = filter == null
+        ? all
+        : all.where((r) => r['issue'] == filter).toList();
     return SafeArea(
       child: FractionallySizedBox(
         heightFactor: 0.92,
@@ -292,14 +300,42 @@ class _ReconciliationPanelState extends State<ReconciliationPanel> {
                 15,
               ),
               space,
+              if (counts.length > 1) ...[
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    for (final key in [null, ...counts.keys])
+                      ChoiceChip(
+                        selected: filter == key,
+                        label: Text(
+                          key == null
+                              ? 'Tous (${all.length})'
+                              : '${_issues[key]} (${counts[key]})',
+                        ),
+                        onSelected: busy
+                            ? null
+                            : (selected) {
+                                setState(() {
+                                  filter = selected ? key : null;
+                                  page = 0;
+                                });
+                              },
+                      ),
+                  ],
+                ),
+                gap,
+              ],
               if (items.isNotEmpty) ...[
                 button(
-                  'Exporter les écarts',
+                  filter == null
+                      ? 'Exporter les écarts'
+                      : 'Exporter les écarts filtrés',
                   busy
                       ? null
                       : () => run(
                           () => widget.download(
-                            'ecarts-jeko-${widget.start}-${widget.end}.csv',
+                            'ecarts-jeko-${widget.start}-${widget.end}-${filter ?? 'tous'}.csv',
                             differencesCsv(items),
                           ),
                         ),
@@ -313,6 +349,7 @@ class _ReconciliationPanelState extends State<ReconciliationPanel> {
                     ? null
                     : () => setState(() {
                         report = null;
+                        filter = null;
                         error = null;
                       }),
                 secondary: true,
@@ -346,6 +383,102 @@ class _ReconciliationPanelState extends State<ReconciliationPanel> {
           ],
         ),
       ),
+    );
+  }
+}
+
+const _categories = {
+  'due': 'Reste à régler',
+  'declared': 'Déclaré par la famille',
+  'confirmed': 'Reçu selon l’enseignant',
+  'jeko': 'Confirmé par Jèko',
+  'pending': 'Jèko en cours',
+  'disputed': 'En litige ou suspendu',
+  'review': 'À rapprocher',
+};
+
+String periodSummaryCsv(Data data) {
+  if (data['fixture'] != false || data['currency'] != 'XOF')
+    throw const FormatException();
+  final lines = ['debut,fin,categorie,seances,montant_brut_xof'];
+  final totals = data['totals'] as Data;
+  for (final date in [data['start'], data['end']]) {
+    if (date is! String || !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(date))
+      throw const FormatException();
+  }
+  for (final entry in _categories.entries) {
+    final row = totals[entry.key];
+    final count = row?['count'], amount = row?['amount'];
+    if (count is! int || count < 0 || amount is! int || amount < 0)
+      throw const FormatException();
+    lines.add(
+      [data['start'], data['end'], entry.value, count, amount].join(','),
+    );
+  }
+  return '\uFEFF${lines.join('\r\n')}\r\n';
+}
+
+class FinanceSummary extends StatelessWidget {
+  const FinanceSummary({super.key, required this.data});
+  final Data data;
+
+  @override
+  Widget build(BuildContext context) {
+    if (data['fixture'] != false || data['currency'] != 'XOF')
+      return const SizedBox.shrink();
+    final totals = data['totals'] as Data;
+    int sum(Iterable<String> keys) => keys.fold<int>(
+      0,
+      (value, key) => value + (totals[key]['amount'] as int),
+    );
+    final gross = sum(_categories.keys);
+    final review = sum(['disputed', 'review']);
+    return panel(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          txt('Volume brut de la période · tous statuts', 14, green),
+          bold(money(gross), 26),
+          gap,
+          txt('Litiges et rapprochements · ${money(review)}'),
+          if (gross > 0) ...[
+            gap,
+            LinearProgressIndicator(
+              value: review / gross,
+              semanticsLabel: 'Part du brut en litige ou à rapprocher',
+              minHeight: 8,
+              color: const Color(0xffab5200),
+              backgroundColor: Colors.white,
+            ),
+          ],
+          gap,
+          button(
+            'Exporter la synthèse CSV',
+            () async {
+              try {
+                final content = periodSummaryCsv(data);
+                await _download(
+                  'seances-${data['start']}-${data['end']}.csv',
+                  content,
+                );
+              } catch (_) {
+                if (context.mounted)
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Export impossible. Actualisez la synthèse et réessayez.',
+                      ),
+                    ),
+                  );
+              }
+            },
+            icon: Icons.download,
+            secondary: true,
+          ),
+        ],
+      ),
+      color: mint,
+      padding: 16,
     );
   }
 }

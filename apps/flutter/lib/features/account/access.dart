@@ -59,15 +59,48 @@ extension _Access on _OperationsPanelState {
           ),
         ),
         gap,
-        selector('Rôle', role, _roles, (v) {
-          role = v;
-          page = 1;
-        }),
-        gap,
-        selector('Statut', status, _accountStates, (v) {
-          status = v;
-          page = 1;
-        }),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            final columns =
+                width >= MediaQuery.textScalerOf(context).scale(760);
+            final filters = [
+              selector('Rôle', role, _roles, (v) {
+                accountScope = null;
+                role = v;
+                page = 1;
+              }),
+              selector(
+                'Validation des enseignants',
+                accountScope,
+                const {
+                  'approved': 'Profils validés',
+                  'applications': 'Candidatures à vérifier',
+                },
+                (v) {
+                  accountScope = v;
+                  if (v != null) role = 'teacher';
+                  page = 1;
+                },
+              ),
+              selector('Statut', status, _accountStates, (v) {
+                status = v;
+                page = 1;
+              }),
+            ];
+            return Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                for (final filter in filters)
+                  SizedBox(
+                    width: columns ? (width - 24) / 3 : width,
+                    child: filter,
+                  ),
+              ],
+            );
+          },
+        ),
         gap,
         Wrap(
           spacing: 10,
@@ -78,7 +111,7 @@ extension _Access on _OperationsPanelState {
               onPressed: working
                   ? null
                   : () {
-                      role = status = null;
+                      accountScope = role = status = null;
                       prefix.clear();
                       search();
                     },
@@ -144,6 +177,12 @@ extension _Access on _OperationsPanelState {
             spacing: 8,
             runSpacing: 8,
             children: [
+              button(
+                'Historique des accès',
+                () => history(item),
+                secondary: true,
+                icon: Icons.history,
+              ),
               if (active)
                 command('Suspendre', 'suspend')
               else

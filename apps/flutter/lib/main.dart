@@ -18,6 +18,7 @@ import 'features/account/application.dart';
 import 'features/account/offer_preview.dart';
 import 'ui.dart';
 import 'features/account/location_picker.dart';
+import 'features/account/grade_field.dart';
 import 'features/discovery/feed.dart';
 import 'features/discovery/national.dart';
 import 'features/discovery/map.dart';
@@ -25,6 +26,8 @@ import 'features/account/privacy_export.dart';
 part 'features/discovery/shortlist.dart';
 part 'features/discovery/explorer.dart';
 part 'features/account/account.dart';
+part 'features/account/parent_home.dart';
+part 'features/account/teacher_home.dart';
 part 'features/account/language.dart';
 part 'features/account/verification.dart';
 part 'features/account/privacy.dart';
@@ -179,6 +182,7 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
     inbox.stop();
     refresh?.cancel();
     feed.stop();
+    feed.selectedSubjects.clear();
     final stopping = stopGps();
     me = child = home = null;
     tab = 0;
@@ -218,7 +222,9 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
       api.clearIdentity();
       throw 'Espace du personnel disponible sur le Web uniquement.';
     }
+    final firstLoad = me == null;
     me = profile;
+    if (firstLoad && !staff) tab = 5;
     if (parent) {
       final subjects = me!['subjects'] as List;
       if (subjects.isNotEmpty && !subjects.contains(subject))
@@ -247,7 +253,9 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
       if (fetching || busy || id != generation) return;
       if (timer.tick % 6 == 0) await verifySession();
       if (id != generation || !mounted) return;
-      if (!staff && (tab == 1 || tab == 2 || tab == 4 || teacher) && !busy) {
+      if (!staff &&
+          (tab == 1 || tab == 2 || tab == 4 || tab == 5 || teacher) &&
+          !busy) {
         try {
           fetching = true;
           final list = await api.call('bookings');
@@ -270,16 +278,18 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
   }
 
   Future<void> visit(int i) async {
-    if (i == tab) return;
+    if (i == tab || i < 0 || i > (staff ? 1 : 5)) return;
+    final session = generation;
     if (i != 0) {
       feed.stop();
       if (gps != null && i != 1) await stopGps();
     }
+    if (!mounted || generation != session) return;
     change(() => tab = i);
     if (i == 0 && parent && child != null && home != null) search();
-    if (!staff && (i == 1 || i == 2 || i == 4)) {
+    if (!staff && (i == 1 || i == 2 || i == 4 || i == 5)) {
       final list = await api.call('bookings');
-      change(() => bookings = list);
+      if (generation == session) change(() => bookings = list);
     }
   }
 
@@ -354,6 +364,8 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
                 initial: data[k],
                 onSelected: (v) => data[k] = v,
               )
+            else if (k == 'grade')
+              GradeField(initial: data[k], onSelected: (v) => data[k] = v)
             else
               TextFormField(
                 initialValue: data[k],
@@ -370,7 +382,24 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
               ),
             space,
           ],
-          button(action, () => Navigator.pop(ctx, data)),
+          button(action, () {
+            if (fields.containsKey('grade') && data['grade'].trim().isEmpty) {
+              showDialog<void>(
+                context: ctx,
+                builder: (dialog) => AlertDialog(
+                  content: const Text('Choisissez le niveau scolaire.'),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(dialog),
+                      child: const Text('Compris'),
+                    ),
+                  ],
+                ),
+              );
+              return;
+            }
+            Navigator.pop(ctx, data);
+          }),
         ],
       ),
     );
@@ -393,6 +422,7 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
           'Messages',
           tr('Compte', 'Account'),
           tr('Bilan', 'Overview'),
+          tr('Accueil', 'Home'),
         ];
   List<IconData> get icons => staff
       ? [Icons.folder_outlined, Icons.person_outline]
@@ -402,6 +432,7 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
           Icons.chat_bubble_outline_rounded,
           Icons.person_outline,
           Icons.dashboard_outlined,
+          Icons.home_outlined,
         ];
   Widget get brand => Row(
     mainAxisSize: MainAxisSize.min,
@@ -449,12 +480,12 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
                 ),
               if (desktop) const Spacer(),
               if (desktop)
-                for (final i in staff ? [0] : [0, 1, 2, 4])
+                for (final i in staff ? [0] : [5, 0, 1, 2, 4])
                   InkWell(
                     onTap: () => run(() => visit(i)),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
+                        horizontal: 10,
                         vertical: 24,
                       ),
                       decoration: BoxDecoration(
@@ -531,13 +562,14 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
                     CircleAvatar(
                       backgroundColor: mint,
                       child: bold(
-                        me!['name'].toString().substring(0, 1),
+                        (me!['name'] as String? ?? '').characters.firstOrNull ??
+                            '?',
                         18,
                         green,
                       ),
                     ),
                     if (desktop &&
-                        MediaQuery.sizeOf(context).width >= 1320 &&
+                        MediaQuery.sizeOf(context).width >= 1460 &&
                         MediaQuery.textScalerOf(context).scale(16) <= 17) ...[
                       gap,
                       ConstrainedBox(
@@ -642,14 +674,14 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
           builder: (context, c) {
             final desktop =
                 c.maxWidth >=
-                    1152 *
+                    1220 *
                         MediaQuery.textScalerOf(
                           context,
                         ).scale(16).clamp(16, 21) /
                         16 &&
                 MediaQuery.textScalerOf(context).scale(16) < 21;
-            final rail = !desktop && c.maxWidth >= 600;
-            final order = staff ? [0, 1] : [0, 1, 2, 4, 3];
+            final rail = !desktop && c.maxWidth >= 600 && c.maxHeight >= 480;
+            final order = staff ? [0, 1] : [5, 0, 1, 2, 4, 3];
             final content = tab == (staff ? 1 : 3)
                 ? account()
                 : role == 'admin'
@@ -661,6 +693,8 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
                   )
                 : staff
                 ? operations()
+                : tab == 5
+                ? (parent ? parentHome() : teacherHome())
                 : tab == 0
                 ? (parent ? explorer(desktop) : availability())
                 : tab == 4
@@ -700,6 +734,9 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
                 ),
                 if (!desktop && !rail)
                   NavigationBar(
+                    labelBehavior: !staff && c.maxWidth < 620
+                        ? NavigationDestinationLabelBehavior.onlyShowSelected
+                        : NavigationDestinationLabelBehavior.alwaysShow,
                     selectedIndex: order.indexOf(tab),
                     onDestinationSelected: (i) => run(() => visit(order[i])),
                     indicatorColor: mint,

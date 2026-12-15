@@ -89,6 +89,15 @@ class _Api extends Api {
                   'tutor': i == 0 ? 't' : 't$i',
                   'area': 'Cocody',
                   'name': i == 0 ? 'Awa K.' : 'Nom $i',
+                  if (body['subjects'] != null)
+                    'matches': [
+                      {
+                        'id': 'offer',
+                        'subject': 'Physique-chimie',
+                        'price': price,
+                      },
+                      {'id': 'en', 'subject': 'Anglais', 'price': price},
+                    ],
                   'subject': 'Physique-chimie',
                   'grade': '3e',
                   'age': 3,
@@ -190,7 +199,18 @@ void main() {
       ..addFont(rootBundle.load('assets/manrope.ttf'));
     await font.load();
   });
-  Future<_Api> setup(WidgetTester tester, Size size) async {
+  Future<void> tap(WidgetTester tester, String label) async {
+    await tester.ensureVisible(find.text(label).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(label).first);
+    await tester.pumpAndSettle();
+  }
+
+  Future<_Api> setup(
+    WidgetTester tester,
+    Size size, {
+    bool multi = false,
+  }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -203,15 +223,32 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.state<AppState>(find.byType(Shell)).visit(0);
+    await tester.pumpAndSettle();
+    expect(api.searches, isEmpty);
+    await tap(tester, 'Choisir les matières');
+    await tap(tester, 'Physique-chimie');
+    if (multi) await tap(tester, 'Anglais');
+    await tap(tester, 'Rechercher');
     return api;
   }
 
-  Future<void> tap(WidgetTester tester, String label) async {
-    await tester.ensureVisible(find.text(label).first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(label).first);
-    await tester.pumpAndSettle();
-  }
+  testWidgets('Classe, domicile, deux matières et choix du second devis', (
+    tester,
+  ) async {
+    final api = await setup(tester, const Size(390, 900), multi: true);
+    final criteria = api.searches.single;
+    expect(criteria['subjects'], ['Physique-chimie', 'Anglais']);
+    expect(criteria['home'], 'home');
+    expect(criteria['grade'], '3e');
+    expect(find.textContaining('2/2 matières'), findsOneWidget);
+    expect(find.text('Le plus proche'), findsNothing);
+    await tap(tester, 'Anglais · 5 000 F →');
+    await tap(tester, 'Consulter le devis');
+    await tap(tester, 'À préciser avec le répétiteur');
+    expect(api.quote?['offer'], 'en');
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets(
     'Enregistrement du profil et retrait depuis Favoris après expiration',
@@ -328,7 +365,9 @@ void main() {
       expect(api.searches.last, {...filters, 'radius': 10000});
       expect(find.text('Élargir à 10 km'), findsNothing);
       await tap(tester, 'Changer de matière');
+      await tap(tester, 'Physique-chimie');
       await tap(tester, 'Anglais');
+      await tap(tester, 'Rechercher');
       expect(api.searches.last, {
         ...filters,
         'radius': 10000,

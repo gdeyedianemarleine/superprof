@@ -8,6 +8,7 @@ import 'refund_requests.dart';
 part 'dashboard.dart';
 part 'coverage.dart';
 part 'access.dart';
+part 'personnel.dart';
 part 'service_zones.dart';
 
 class OperationsPanel extends StatefulWidget {
@@ -26,7 +27,8 @@ enum _Section {
   users('Utilisateurs'),
   subjects('Catalogue'),
   journal('Journal'),
-  education('Éducation');
+  education('Éducation'),
+  team('Équipe');
 
   const _Section(this.label);
   final String label;
@@ -39,6 +41,15 @@ class _OperationsPanelState extends State<OperationsPanel> {
   String? status, role, financialStatus;
   String? coverageArea, coverageSubject;
   String query = '';
+  String? accountScope, teamRole, teamStatus;
+  bool dual = false;
+  bool get team => section == _Section.team;
+  void filterSubjects(String value, bool? active) => setState(() {
+    subjectQuery = value;
+    subjectActive = active;
+  });
+  String subjectQuery = '';
+  bool? subjectActive;
   DateTimeRange? range;
   final prefix = TextEditingController();
   final scroll = ScrollController();
@@ -61,9 +72,16 @@ class _OperationsPanelState extends State<OperationsPanel> {
     path: 'admin/accounts',
     queryParameters: {
       'page': '$page',
-      if (role != null) 'role': role!,
-      if (status != null) 'status': status!,
-      if (query.isNotEmpty) 'q': query,
+      if (team) ...{
+        'scope': dual ? 'dual' : 'staff',
+        if (teamRole != null) 'role': teamRole!,
+        if (teamStatus != null) 'status': teamStatus!,
+      } else ...{
+        if (accountScope != null) 'scope': accountScope!,
+        if (role != null) 'role': role!,
+        if (status != null) 'status': status!,
+        if (query.isNotEmpty) 'q': query,
+      },
     },
   ).toString();
 
@@ -139,7 +157,7 @@ class _OperationsPanelState extends State<OperationsPanel> {
       }
       final response = await widget.api.call(switch (section) {
         _Section.overview || _Section.finance => financeUrl,
-        _Section.users => accountsUrl,
+        _Section.users || _Section.team => accountsUrl,
         _Section.coverage => coverageUrl,
         _Section.zones => 'admin/zones',
         _Section.journal => auditUrl,
@@ -154,6 +172,7 @@ class _OperationsPanelState extends State<OperationsPanel> {
         _Section.finance,
         _Section.coverage,
         _Section.users,
+        _Section.team,
       ].contains(section)) {
         if (response['fixture'] == true ||
             (response['items'] is List &&
@@ -163,6 +182,7 @@ class _OperationsPanelState extends State<OperationsPanel> {
           throw const FormatException();
         }
         snapshot = response as Data;
+        if (snapshot!['page'] is int) page = snapshot!['page'];
       } else if (journal) {
         rows = response['items'];
         agents = response['agents'];
@@ -469,6 +489,7 @@ class _OperationsPanelState extends State<OperationsPanel> {
             ],
             if (journal) ...[filters(), space],
             if (section == _Section.users) ...[userFilters(), space],
+            if (team) ...[teamFilters(), space],
             if (section == _Section.finance ||
                 section == _Section.coverage ||
                 section == _Section.overview) ...[
@@ -493,7 +514,7 @@ class _OperationsPanelState extends State<OperationsPanel> {
                 for (final item in rows) ...[subjectCard(item), gap],
               ],
             ] else if (snapshot != null) ...[
-              if (section == _Section.users)
+              if (team || section == _Section.users)
                 ...userList(snapshot!)
               else if (section == _Section.overview)
                 ...overview(snapshot!)
@@ -510,6 +531,8 @@ class _OperationsPanelState extends State<OperationsPanel> {
                 onRefresh: () => refresh(),
                 onExpired: widget.onExpired,
               )
+            else if (section == _Section.subjects)
+              ...catalogue()
             else if (rows.isEmpty)
               txt(
                 journal

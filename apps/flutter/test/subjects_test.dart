@@ -43,7 +43,10 @@ void main() {
     expect(api.rows, isEmpty);
     for (int i = 0; i < 2; i++) {
       await tap('Ajouter une matière');
-      await t.enterText(find.byType(TextField), '  Français ');
+      await t.enterText(
+        find.widgetWithText(TextField, 'Nom de la matière'),
+        '  Français ',
+      );
       await t.pumpAndSettle();
       await tap('Publier');
       expect(api.rows.single['title'], 'Français');

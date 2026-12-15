@@ -8,7 +8,10 @@ Widget _alertCriteria(Data row) {
   return Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      bold("${row['subject']} · ${row['grade']}", 17),
+      bold(
+        "${row['subjects']?.join(' · ') ?? row['subject']} · ${row['grade']}",
+        17,
+      ),
       gap,
       txt(
         "${row['area']} · ${row['duration']} min${lang == '' ? '' : ' · $lang'}",
@@ -54,6 +57,7 @@ extension AvailabilityAlerts on AppState {
           panel(
             _alertCriteria({
               'subject': subject,
+              'subjects': requestedSubjects,
               'grade': child!['grade'],
               'area': home!['area'],
               'duration': duration,
@@ -66,7 +70,7 @@ extension AvailabilityAlerts on AppState {
           ),
           space,
           txt(
-            'Vous recevrez une notification dans MINPROF dès qu’une offre correspondra à cette recherche. Aucun créneau ne sera réservé.',
+            'Vous recevrez une notification dans MINPROF dès qu’une offre correspondra à au moins une matière de cette recherche. Aucun créneau ne sera réservé.',
           ),
           gap,
           txt(

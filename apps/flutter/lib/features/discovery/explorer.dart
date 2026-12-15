@@ -1,13 +1,121 @@
 part of '../../main.dart';
 
 extension Discovery on AppState {
-  Future<void> search() async {
-    if (home == null || child == null || me?['subjects']?.isEmpty == true)
+  List<String> get requestedSubjects {
+    final catalog = (me?['subjects'] as List? ?? const [])
+        .whereType<String>()
+        .toSet();
+    if (catalog.length == 1) return catalog.toList();
+    return feed.selectedSubjects.where(catalog.contains).toList();
+  }
+
+  String get subjectSummary => requestedSubjects.length > 2
+      ? '${requestedSubjects.length} matières'
+      : requestedSubjects.join(' · ');
+
+  Future<void> pickSubjects() async {
+    final choices = (me!['subjects'] as List).whereType<String>().toSet();
+    final draft = requestedSubjects.toSet();
+    var query = '';
+    final current = generation;
+    final learner = child!;
+    final result = await sheet<List<String>>(
+      tr('Matières recherchées', 'Requested subjects'),
+      (ctx) => StatefulBuilder(
+        builder: (ctx, set) {
+          final visible = choices.where((s) => s.toLowerCase().contains(query));
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              txt(
+                "Choisissez une ou plusieurs matières pour ${learner['nickname']} en ${learner['grade']}.",
+                15,
+                muted,
+              ),
+              space,
+              TextField(
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(Icons.search),
+                  labelText: 'Filtrer les matières',
+                ),
+                onChanged: (s) => set(() => query = s.trim().toLowerCase()),
+              ),
+              gap,
+              if (draft.isNotEmpty)
+                TextButton(
+                  onPressed: () => set(draft.clear),
+                  child: Text('Tout effacer · ${draft.length}/20'),
+                ),
+              if (visible.isEmpty)
+                txt('Aucune matière trouvée. Modifiez le filtre.'),
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(ctx).height * .38,
+                ),
+                child: SingleChildScrollView(
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      for (final name in visible)
+                        FilterChip(
+                          label: Text(name),
+                          selected: draft.contains(name),
+                          selectedColor: mint,
+                          onSelected:
+                              draft.length == 20 && !draft.contains(name)
+                              ? null
+                              : (checked) => set(() {
+                                  if (checked) {
+                                    draft.add(name);
+                                  } else {
+                                    draft.remove(name);
+                                  }
+                                }),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              space,
+              button(
+                tr('Rechercher', 'Search'),
+                draft.isEmpty ? null : () => Navigator.pop(ctx, draft.toList()),
+                icon: Icons.search,
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    if (result == null ||
+        !mounted ||
+        generation != current ||
+        learner['id'] != child?['id'] ||
+        tab != 0)
       return;
+    change(() {
+      feed.selectedSubjects
+        ..clear()
+        ..addAll(result);
+    });
+    await search();
+  }
+
+  Future<void> search() async {
+    final subjects = requestedSubjects;
+    if (home?['id'] == null ||
+        child?['id'] == null ||
+        (child?['grade'] as String? ?? '').trim().isEmpty ||
+        subjects.isEmpty) {
+      feed.stop();
+      return;
+    }
+    subject = subjects.first;
     await feed.search({
       'home': home!['id'],
       'grade': child!['grade'],
-      'subject': subject,
+      if (subjects.length == 1) 'subject': subject else 'subjects': subjects,
       'duration': duration,
       'radius': radius,
       'budget': budget,
@@ -127,38 +235,77 @@ extension Discovery on AppState {
   }
 
   Future<void> select(int i) async {
+    if (i == 1) return pickSubjects();
     final values = [
       homes.map((h) => "${h['label']} · ${h['area']}").toList(),
       me!['subjects'],
       children.map((x) => "${x['nickname']} · ${x['grade']}").toList(),
       ['60 min', '90 min', '120 min'],
     ];
-    final v = await choose(
-      ['Où aura lieu le cours ?', 'Matière', 'Élève et classe', 'Durée'][i],
-      values[i],
-    );
-    if (v == null) return;
-    final n = values[i].indexOf(v);
-    change(() {
-      switch (i) {
-        case 0:
-          home = homes[n];
-        case 1:
-          subject = v;
-        case 2:
-          child = children[n];
-        case 3:
-          duration = int.parse(v.split(' ').first);
+    if (i == 0 || i == 2) {
+      final index = await sheet<int>(
+        i == 0 ? 'Où aura lieu le cours ?' : 'Élève et classe',
+        (ctx) => Column(
+          children: [
+            for (int j = 0; j < values[i].length; j++)
+              ListTile(
+                title: txt(values[i][j]),
+                subtitle: i == 0
+                    ? txt(
+                        homes[j]['confirmed'] == true
+                            ? 'Point confirmé'
+                            : 'Zone approximative',
+                        13,
+                        muted,
+                      )
+                    : null,
+                selected: i == 0
+                    ? (home?['id'] == homes[j]['id'])
+                    : (child?['id'] == children[j]['id']),
+                onTap: () => Navigator.pop(ctx, j),
+              ),
+            if (i == 0)
+              TextButton.icon(
+                icon: const Icon(Icons.gps_fixed),
+                label: const Text('Utiliser ma position GPS'),
+                onPressed: () => Navigator.pop(ctx, -1),
+              ),
+          ],
+        ),
+      );
+      if (index == null || !mounted || tab != 0) return;
+      if (index == -1) {
+        await run(
+          () => newAddress(
+            preferred: serviceAreas.contains(home?['area'])
+                ? home!['area']
+                : null,
+            preferGps: true,
+          ),
+        );
+        return;
       }
-    });
-    search();
+      change(() {
+        if (i == 0) {
+          home = homes[index];
+        } else {
+          child = children[index];
+        }
+      });
+      await search();
+      return;
+    }
+    final v = await choose('Durée', values[3]);
+    if (v == null || !mounted || tab != 0) return;
+    change(() => duration = int.parse(v.split(' ').first));
+    await search();
   }
 
   Widget selector(int i, {VoidCallback? onTap}) {
-    final label = ['Lieu du cours', 'Matière', 'Élève · Classe', 'Durée'][i];
+    final label = ['Lieu du cours', 'Matières', 'Élève · Classe', 'Durée'][i];
     final value = [
       "${home!['label']} · ${home!['area']}",
-      subject,
+      subjectSummary,
       "${child!['nickname']} · ${child!['grade']}",
       "$duration min",
     ][i];
@@ -258,6 +405,21 @@ extension Discovery on AppState {
     icon: const Icon(Icons.my_location_outlined),
     label: Text(tr('Me situer', 'Locate me')),
   );
+  Widget useCurrentLocation() => TextButton.icon(
+    onPressed: busy
+        ? null
+        : () => run(
+            () => newAddress(
+              preferred: serviceAreas.contains(home?['area'])
+                  ? home!['area']
+                  : null,
+              preferGps: true,
+            ),
+          ),
+    icon: const Icon(Icons.gps_fixed),
+    label: Text(tr('Utiliser ma position GPS', 'Use my GPS position')),
+  );
+
   Widget explorer(bool desktop) {
     final watchList = IconButton(
       onPressed: showWaitlist,
@@ -289,10 +451,42 @@ extension Discovery on AppState {
               : tr('Ajouter un lieu', 'Add a location'),
           () => run(child == null ? newChild : newAddress),
         ),
+        if (child != null) useCurrentLocation(),
         locateNational(),
         favorites,
         watchList,
       ]);
+    if (requestedSubjects.isEmpty) {
+      return page(tr('Trouver un répétiteur', 'Find a tutor'), [
+        panel(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              selector(2),
+              const Divider(color: line),
+              selector(0),
+              useCurrentLocation(),
+              locateNational(),
+              const Divider(color: line),
+              selector(3),
+            ],
+          ),
+        ),
+        space,
+        txt(
+          'Vérifiez la classe et le lieu du cours. Nous classons les répétiteurs par nombre de matières enseignées à ce niveau, puis par proximité pour les cours immédiats.',
+          15,
+          muted,
+        ),
+        space,
+        button(
+          tr('Choisir les matières', 'Select subjects'),
+          pickSubjects,
+          icon: Icons.menu_book_outlined,
+        ),
+        Wrap(children: [favorites, watchList]),
+      ]);
+    }
     final filtered =
         budget != 1000000 ||
         language.isNotEmpty ||
@@ -401,7 +595,7 @@ extension Discovery on AppState {
                           children: [
                             bold("${home!['label']} · ${home!['area']}"),
                             txt(
-                              "$subject · ${child!['grade']} · $duration min",
+                              "$subjectSummary · ${child!['grade']} · $duration min",
                               14,
                               muted,
                             ),
@@ -459,6 +653,7 @@ extension Discovery on AppState {
           14,
           muted,
         ),
+        useCurrentLocation(),
       ],
       SizedBox(height: desktop ? 24 : 16),
     ];
@@ -527,6 +722,21 @@ extension Discovery on AppState {
                   ],
                 ),
               ),
+              if (requestedSubjects.length > 1) ...[
+                gap,
+                txt(
+                  'Priorité au nombre de matières enseignées en ${child!['grade']}, ${start == null ? 'puis à la proximité' : 'dans votre secteur'}. Chaque devis concerne une seule matière.',
+                  14,
+                  muted,
+                ),
+                Wrap(
+                  spacing: 6,
+                  children: [
+                    for (final name in requestedSubjects)
+                      ActionChip(label: Text(name), onPressed: pickSubjects),
+                  ],
+                ),
+              ],
               if (selected != null)
                 Semantics(
                   liveRegion: true,
@@ -778,7 +988,7 @@ extension Discovery on AppState {
                   ],
                 ),
               ),
-              if (first && live && roomy)
+              if (first && live && roomy && requestedSubjects.length == 1)
                 badge(
                   'Le plus proche',
                   bg: warm,
@@ -788,6 +998,20 @@ extension Discovery on AppState {
             ],
           ),
           space,
+          if (requestedSubjects.length > 1) ...[
+            badge(
+              '${_matched(r).length}/${requestedSubjects.length} matières · ${_matched(r).map((x) => x['subject']).join(' · ')}',
+              icon: Icons.school_outlined,
+            ),
+            gap,
+            for (final match in _matched(r))
+              TextButton(
+                onPressed: () => detail({...r, ...match}),
+                child: Text(
+                  "${match['subject']} · ${money(match['price']['total'])} →",
+                ),
+              ),
+          ],
           if (highlighted) ...[
             badge(
               'Zone sélectionnée',
@@ -797,7 +1021,7 @@ extension Discovery on AppState {
             ),
             gap,
           ],
-          if (first && live && !roomy) ...[
+          if (first && live && !roomy && requestedSubjects.length == 1) ...[
             badge(
               'Le plus proche',
               bg: warm,
@@ -862,6 +1086,8 @@ extension Discovery on AppState {
                       excludeSemantics: true,
                       child: bold(money(r['price']['total']), 23),
                     ),
+                    if (requestedSubjects.length > 1)
+                      txt(r['subject'], 14, green),
                     txt('$duration min · Trajet inclus', 13, muted),
                   ],
                 ),
@@ -882,6 +1108,19 @@ extension Discovery on AppState {
     );
   }
 
+  List<Data> _matched(Data row) =>
+      (row['matches'] as List?)?.whereType<Data>().toList() ?? [row];
+
+  Data? _currentOffer(String id) {
+    for (final row in feed.items.whereType<Data>()) {
+      if (row['id'] == id) return row;
+      for (final match in _matched(row)) {
+        if (match['id'] == id) return {...row, ...match};
+      }
+    }
+    return null;
+  }
+
   Future<void> detail(Data r) async {
     final id = r['id'];
     final searchId = feed.id;
@@ -891,7 +1130,7 @@ extension Discovery on AppState {
       (ctx) => ListenableBuilder(
         listenable: feed,
         builder: (_, childWidget) {
-          final current = feed.items.where((e) => e['id'] == id).firstOrNull;
+          final current = _currentOffer(id);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -968,14 +1207,9 @@ extension Discovery on AppState {
           start != selected)
         return;
       if (feed.error.isNotEmpty) return;
-      final match = feed.items
-          .where(
-            (item) =>
-                item['id'] == id &&
-                DateTime.tryParse(item['start'] ?? '')?.toUtc() == selected,
-          )
-          .firstOrNull;
-      if (match == null) {
+      final match = _currentOffer(id);
+      if (match == null ||
+          DateTime.tryParse(match['start'] ?? '')?.toUtc() != selected) {
         say(
           'Cette offre n’est plus disponible sur ce créneau. Aucune demande envoyée.',
         );
@@ -999,7 +1233,7 @@ extension Discovery on AppState {
       if (objective == null || !mounted) return;
       if (searchId != feed.id ||
           child?['id'] != learner ||
-          !feed.items.any((e) => e['id'] == id)) {
+          _currentOffer(id) == null) {
         say('Cette offre n’est plus disponible. Vérifiez votre recherche.');
         return;
       }
@@ -1053,7 +1287,7 @@ extension Discovery on AppState {
           mounted &&
           searchId == feed.id &&
           child?['id'] == learner) {
-        if (!feed.items.any((e) => e['id'] == id)) {
+        if (_currentOffer(id) == null) {
           say('Cette offre n’est plus disponible. Relancez la recherche.');
           return;
         }

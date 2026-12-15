@@ -72,6 +72,19 @@ void main() {
     expect(api.change, {'version': 6, 'active': false});
     expect(find.text('Réactiver'), findsOneWidget);
   });
+  testWidgets('Recherche et état du catalogue sans mutation', (t) async {
+    final api = await launch(t);
+    await tap(t, 'Catalogue');
+    await t.enterText(find.byType(TextFormField), 'PHYSIQUE');
+    await t.pumpAndSettle();
+    expect(find.text('Mathématiques'), findsNothing);
+    await t.enterText(find.byType(TextFormField), 'Math');
+    await t.pumpAndSettle();
+    expect(find.text('Mathématiques'), findsOneWidget);
+    await tap(t, 'Inactives');
+    expect(find.text('Aucune matière pour ces critères.'), findsOneWidget);
+    expect(api.change, isNull);
+  });
   testWidgets('Journal mobile · filtrer par agent puis réinitialiser', (
     t,
   ) async {

@@ -106,6 +106,13 @@ class SettlementFlows(TransactionTestCase):
         response = tests.api(self.p, self.path)
         self.assertEqual(response["available"], 5000)
         self.assertEqual(response["items"][0]["decision"], payload["decision"])
+        history = tests.api(self.admin, "admin/refunds?state=declined")
+        self.assertEqual(history["amount"], 3000)
+        self.assertEqual(history["items"][0]["decision"], payload["decision"])
+        self.assertEqual(tests.api(self.admin, "admin/refunds")["amount"], 0)
+        tests.api(self.p, "admin/refunds?state=declined", status=403)
+        tests.api(self.admin, "admin/refunds?state=all", status=422)
+        tests.api(self.admin, "admin/refunds?state=pending&state=declined", status=422)
         self.assertFalse(Settlement.objects.exists())
         with self.assertRaises(Failure):
             self.post(
@@ -161,6 +168,10 @@ class SettlementFlows(TransactionTestCase):
         with self.assertRaises(Failure):
             self.post(**(proof | dict(amount=2000)))
         entry = self.post(**proof)
+        self.enable_admin()
+        history = tests.api(self.admin, "admin/refunds?state=confirmed")
+        self.assertEqual(history["amount"], 3000)
+        self.assertEqual(history["state"], "confirmed")
         self.assertEqual(entry.pk, self.post(**proof).pk)
         with self.assertRaises(Failure):
             self.post(external_id="refund-1")

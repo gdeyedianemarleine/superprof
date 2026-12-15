@@ -1,3 +1,4 @@
+from itertools import groupby
 from django.contrib.gis.db.models.functions import Distance
 from django.contrib.gis.measure import D
 from django.db.models import BigIntegerField, F, Count, Window
@@ -78,13 +79,15 @@ def candidates(a, h, f, start, t, skip=None, *, page_size=None, offer_id=None):
     )
     if start <= t or (live and start > t + mins(60)):
         return []
+    subjects = f.get("subjects") or [f["subject"]]
     offers = (
         Offer.objects.select_related("subject", "tutor")
         .filter(
-            subject__title=f["subject"],
+            subject__title__in=subjects,
             active=True,
             grade=f["grade"],
             area=h.area,
+            tutor__roles__contains=["teacher"],
             tutor__approved=True,
             tutor__fixture=a.fixture,
             tutor__active=True,
@@ -142,6 +145,13 @@ def candidates(a, h, f, start, t, skip=None, *, page_size=None, offer_id=None):
             .filter(distance__lte=F("radius"))
         )
         order.insert(0, "distance")
+    if len(subjects) > 1:
+        # Unique active offer per tutor, grade, area and subject. Calendar and
+        # language are shared by every offer in a group. Count after filtering.
+        offers = offers.annotate(
+            matched_count=Window(Count("id"), partition_by=F("tutor_id"))
+        )
+        order = ["-matched_count"] + (["distance"] if live else []) + ["tutor_id"]
     rows = []
     # Do not LIMIT before checking calendar exceptions. Fetch ordered batches.
     offers = offers.only(
@@ -156,7 +166,10 @@ def candidates(a, h, f, start, t, skip=None, *, page_size=None, offer_id=None):
         "tutor__bio",
         "tutor__language",
     )
-    for o in offers.order_by(*order).iterator(chunk_size=32):
+    ranked = offers.order_by(*order).iterator(chunk_size=32)
+    for _, group in groupby(ranked, key=lambda offer: offer.tutor_id):
+        choices = sorted(group, key=lambda offer: subjects.index(offer.subject.title))
+        o = choices[0]
         if has_contact(o.grade) or (
             f.get("language") and has_contact(o.tutor.language)
         ):
@@ -179,6 +192,15 @@ def candidates(a, h, f, start, t, skip=None, *, page_size=None, offer_id=None):
             reviews=[],
             count=0,
         )
+        if len(subjects) > 1:
+            item["matches"] = [
+                dict(
+                    id=str(choice.pk),
+                    subject=choice.subject.title,
+                    price=cost(choice, duration),
+                )
+                for choice in choices
+            ]
         if live:
             dist = o.distance.m
             item.update(
@@ -191,6 +213,15 @@ def candidates(a, h, f, start, t, skip=None, *, page_size=None, offer_id=None):
         if page_size and len(rows) >= page_size:
             break
     return rows
+
+
+def visible_offer(items, offer_id):
+    """Locate a subject-specific offer within the ranked tutor page."""
+    for item in items:
+        for choice in item.get("matches", [item]):
+            if choice["id"] == offer_id:
+                return item | choice
+    return None
 
 
 def group_zones(items, area):
@@ -264,7 +295,11 @@ def snapshot(s, *, renew=True):
         item["reviews"].append(dict(rating=rating, review=display_public(text)))
     zones = group_zones(items, s.home.area)
     if s.version == 2 and renew:
-        coverage.record(s, bool(items))
+        found = {
+            match["subject"] for item in items for match in item.get("matches", [item])
+        }
+        for title in sorted(s.filters.get("subjects") or [s.filters["subject"]]):
+            coverage.record(s, title in found, subject=title)
     return dict(
         type="search.snapshot",
         zones=zones,

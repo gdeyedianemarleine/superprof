@@ -105,6 +105,8 @@ Future<_AgendaApi> _open(WidgetTester tester) async {
     ),
   );
   await tester.pumpAndSettle();
+  await tester.state<AppState>(find.byType(Shell)).visit(0);
+  await tester.pumpAndSettle();
   await _tap(tester, 'Voir le profil');
   expect(api.reads, 0);
   return api;

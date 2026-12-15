@@ -10,10 +10,12 @@ from django.db.models import Count, Q
 
 from .common import audit, clean, limit, now, one, require, seal
 from .lessons import BEFORE, CHECK, OPEN, RUN
+from .operations import OPERATIONS
 from .models import Account, Booking, Event, Session
 
 ROUTES = {
     "admin/accounts": "GET",
+    "admin/accounts/<uuid:id>/history": "GET",
     "admin/accounts/<uuid:id>/actions": "POST",
 }
 STAFF = {"support", "verifier"}
@@ -45,12 +47,25 @@ def _row(account, sessions):
 
 
 def _listing(actor, params):
-    require(set(params) <= {"page", "role", "status", "q"})
+    require(set(params) <= {"page", "role", "status", "q", "scope"})
     require(all(len(params.getlist(key)) == 1 for key in params))
     page = params.get("page", "1")
     require(re.fullmatch(r"[1-9][0-9]{0,7}", page), "Page invalide.")
     page = int(page)
     accounts = _visible(actor)
+    if "scope" in params:
+        scopes = {
+            "staff": Q(roles__contained_by=sorted(STAFF)) & ~Q(roles=[]),
+            "dual": Q(roles__contains=sorted(STAFF)),
+            "approved": Q(roles__contains=["teacher"], approved=True),
+            "applications": Q(
+                roles__contains=["teacher"],
+                approved=False,
+                reason__in=["En vérification", "Nouvelle pièce en vérification"],
+            ),
+        }
+        require(params["scope"] in scopes, "Périmètre inconnu.")
+        accounts = accounts.filter(scopes[params["scope"]])
     if role := params.get("role"):
         require(role in ROLES, "Rôle inconnu.")
         accounts = accounts.filter(roles__contains=[role])
@@ -142,6 +157,30 @@ def handle(r, p, id, s, d):
         "Administration interdite.",
         403,
     )
+    if p == "admin/accounts/<uuid:id>/history":
+        limit(f"account-history:{actor.pk}", 120, 60)
+        target = one(_visible(actor), pk=id)
+        labels = set(LABELS.values()) | {
+            f"Rôle {role} {verb}" for role in STAFF for verb in ("attribué", "retiré")
+        }
+        events = (
+            Event.objects.filter(
+                resource=target.pk,
+                actor__fixture=actor.fixture,
+                actor__roles=["admin"],
+                action__in=labels,
+            )
+            .order_by("-created", "-id")
+            .values_list("created", "actor_id", "action")[:20]
+        )
+        return [
+            dict(
+                created=t,
+                agent=f"Administration · {uid.hex[:8]}",
+                operation=OPERATIONS[action],
+            )
+            for t, uid, action in events
+        ]
     if p == "admin/accounts":
         limit(f"account-list:{actor.pk}", 120, 60)
         return _listing(actor, r.query_params)

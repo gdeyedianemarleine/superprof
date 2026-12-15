@@ -5,7 +5,7 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from .common import date, limit, mins, now, one, require
-from .geo import available, candidates
+from .geo import available, candidates, visible_offer
 from .models import Account, Allocation
 
 ROUTES = {"searches/<uuid:id>/slots": "GET"}
@@ -79,7 +79,7 @@ def handle(r, route, identifier, s, data):
     # Réappliquer le classement entier avant d'identifier l'offre, afin
     # qu'une offre hors des 20 résultats ne rende pas son agenda accessible.
     results = candidates(s.owner, search.home, filters, start, instant, page_size=20)
-    selected = next((item for item in results if item["id"] == offer), None)
+    selected = visible_offer(results, offer)
     require(selected is not None, "Offre indisponible.", 404)
     tutor = one(
         Account.objects.only("calendar"),

@@ -29,6 +29,7 @@ def view(row):
         radius=f["radius"],
         start=f.get("start"),
         expires=row.expires.isoformat(),
+        **({"subjects": f["subjects"]} if "subjects" in f else {}),
     )
 
 
@@ -73,6 +74,8 @@ def handle(r, p, id, s, d):
         k: search.filters[k]
         for k in ("subject", "grade", "duration", "budget", "radius")
     }
+    if "subjects" in search.filters:
+        filters["subjects"] = search.filters["subjects"]
     if search.filters.get("language"):
         language = search.filters["language"]
         require(len(language) <= 100 and not has_contact(language), "Langue invalide.")

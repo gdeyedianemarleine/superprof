@@ -15,6 +15,7 @@ class Feed extends ChangeNotifier {
   }
 
   final Api api;
+  final selectedSubjects = <String>[];
   final int Function() _now;
   final Random _random;
   String id = '', error = '';

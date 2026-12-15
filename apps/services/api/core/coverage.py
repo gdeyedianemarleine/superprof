@@ -19,7 +19,7 @@ from .zones import communes
 
 
 @transaction.atomic
-def record(search, matched):
+def record(search, matched, *, subject=None):
     actor = search.session.owner
     area = (
         settings.CITY.communes.get(search.home.area)
@@ -34,7 +34,7 @@ def record(search, matched):
     ):
         return
     day = timezone.localdate(search.created)
-    subject = search.filters["subject"]
+    subject = subject or search.filters["subject"]
     key = dict(day=day, fixture=actor.fixture, area=area, subject=subject)
     # Après le seuil, incrément atomique sans empreinte ni lecture de la ligne.
     if SearchCoverage.objects.filter(**key, eligible=True).update(

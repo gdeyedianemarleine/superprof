@@ -208,7 +208,26 @@ extension _Dashboard on _OperationsPanelState {
         'moderation': 'Modération',
       }),
       space,
-      bold('Comptes actifs aujourd’hui', 20),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          button(
+            'Candidatures à vérifier',
+            () => openAccounts('applications'),
+            secondary: true,
+            icon: Icons.fact_check_outlined,
+          ),
+          button(
+            'Gérer l’équipe',
+            () => navigate(_Section.team),
+            secondary: true,
+            icon: Icons.group_outlined,
+          ),
+        ],
+      ),
+      space,
+      bold('Comptes actifs', 20),
       gap,
       metrics(stats, const {
         'parents': 'Parents',
@@ -220,6 +239,11 @@ extension _Dashboard on _OperationsPanelState {
         spacing: 8,
         runSpacing: 8,
         children: [
+          button(
+            'Enseignants validés actifs',
+            () => openAccounts('approved'),
+            secondary: true,
+          ),
           button(
             'Gérer les accès',
             () => navigate(_Section.users),
@@ -245,6 +269,8 @@ extension _Dashboard on _OperationsPanelState {
         ).difference(DateTime.parse(data['start'])).inDays +
         1;
     return [
+      FinanceSummary(data: data),
+      gap,
       bold('Règlements des séances terminées', 21),
       gap,
       txt(

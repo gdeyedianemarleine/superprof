@@ -41,6 +41,28 @@ class AccountDashboard(TransactionTestCase):
         self.support = Account.objects.get(roles=["support"])
         self.real = Account.objects.create(phone="+2250100000100", roles=["parent"])
 
+    def test_personnel_and_redacted_history(self):
+        path = f"{BASE}/{self.support.pk}/history"
+        for client in (self.p, tests.login(3, "support")):
+            tests.api(client, path, status=403)
+        for target in (self.real, self.actor):
+            tests.api(self.admin, f"{BASE}/{target.pk}/history", status=404)
+        tests.api(self.admin, BASE + "?scope=bad", status=422)
+        staff = tests.api(self.admin, BASE + "?scope=staff")["items"]
+        self.assertIn(str(self.support.pk), [a["id"] for a in staff])
+        self.assertTrue(all(set(a["roles"]) <= {"support", "verifier"} for a in staff))
+        Event.objects.create(actor=self.actor, resource=self.support.pk, action=REASON)
+        self.assertEqual(tests.api(self.admin, path), [])
+        tests.api(self.admin, route(self.support), action("grant", role="verifier"))
+        dual = tests.api(self.admin, BASE + "?scope=dual")["items"]
+        self.assertIn(str(self.support.pk), [a["id"] for a in dual])
+        history = tests.api(self.admin, path)
+        self.assertEqual(
+            [e["operation"] for e in history], ["Accès vérification accordé"]
+        )
+        self.assertNotIn(REASON, str(history))
+        self.assertNotIn(self.actor.phone, str(history))
+
     def test_pagination_filters_no_personal_data(self):
         Account.objects.bulk_create(
             [

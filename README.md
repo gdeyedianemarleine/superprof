@@ -1,6 +1,6 @@
 # MINPROF · Cours à domicile en Côte d’Ivoire
 
-[Configurer le lancement](docs/production.md) · [API OpenAPI](docs/openapi.json) · [Données géographiques](docs/catalogues-civ.md) · [Compilations](https://github.com/gdeyedianemarleine/superprof/actions)
+[Tableaux de bord et recherche](docs/tableaux-de-bord.md) · [Configurer le lancement](docs/production.md) · [API OpenAPI](docs/openapi.json) · [Données géographiques](docs/catalogues-civ.md) · [Compilations](https://github.com/gdeyedianemarleine/superprof/actions)
 
 Les familles et les répétiteurs accèdent au service par téléphone vérifié. Les équipes d’administration, de vérification et d’assistance disposent d’un accès Web dédié. Les offres, disponibilités, évaluations, paiements et réservations proviennent des opérations enregistrées dans la base de l’instance. Une installation neuve commence sans comptes et sans annonces.
 

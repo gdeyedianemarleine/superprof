@@ -31,8 +31,8 @@ class _TourState extends State<GuidedTour> {
           0,
           tr('Trouver un répétiteur', 'Find a tutor'),
           tr(
-            'Dans Explorer, choisissez la matière et la distance. Ouvrez un profil et vérifiez le prix avant d’envoyer la demande.',
-            'Choose a subject and distance, open a profile and check the price before requesting a lesson.',
+            'Dans Explorer, choisissez l’enfant, sa classe, le lieu et les matières. Les profils couvrant le plus de matières passent en premier, puis les plus proches en direct.',
+            'Choose a learner, grade, location and subjects. Tutors covering more subjects come first, then the nearest available tutors.',
           ),
         ),
         (

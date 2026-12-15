@@ -1,3 +1,4 @@
+from django.utils.crypto import salted_hmac
 from .ticket_assignment import initial_agent
 from .profiles import public_name
 from .public_text import clean_public, display_public
@@ -114,6 +115,17 @@ def teacher_contact(s, b):
     return dict(name=b.tutor.name, phone=b.tutor.phone)
 
 
+def learner_ref(booking, role, blocked):
+    """Group a teacher's accepted lessons without exposing a global child ID."""
+    if role != "teacher" or blocked or booking.state not in BEFORE + [RUN, CHECK, DONE]:
+        return None
+    return salted_hmac(
+        "minprof.teacher.learner.v1",
+        f"{booking.tutor_id}:{booking.child_id}",
+        algorithm="sha256",
+    ).hexdigest()
+
+
 def summary(b, role="teacher"):
     from . import reschedule
 
@@ -145,6 +157,7 @@ def summary(b, role="teacher"):
         can_request_online=parent and upcoming and not b.online_request,
         can_reply_online=not parent and upcoming and b.online_request == "requested",
         child=b.child_id if parent else None,
+        learner_ref=learner_ref(b, role, blocked),
         blocked=blocked,
         nickname=(
             b.child.nickname

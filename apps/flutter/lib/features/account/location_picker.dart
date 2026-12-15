@@ -7,6 +7,7 @@ import '../../ui.dart';
 Future<Data?> pickHome(
   BuildContext context, {
   List places = const [],
+  bool preferGps = false,
   required List<String> areas,
 }) => showModalBottomSheet<Data>(
   context: context,
@@ -14,13 +15,14 @@ Future<Data?> pickHome(
   isScrollControlled: true,
   backgroundColor: Colors.white,
   constraints: const BoxConstraints(maxWidth: 540),
-  builder: (_) => _LocationPicker(places, areas),
+  builder: (_) => _LocationPicker(places, areas, preferGps),
 );
 
 enum _Method { approximate, nearby, manual, gps }
 
 class _LocationPicker extends StatefulWidget {
-  const _LocationPicker(this.places, this.areas);
+  const _LocationPicker(this.places, this.areas, this.preferGps);
+  final bool preferGps;
   final List<String> areas;
   final List places;
   @override
@@ -32,7 +34,7 @@ class _LocationPickerState extends State<_LocationPicker> {
   String label = 'Maison', instructions = '', lat = '', lon = '';
   late String area = widget.areas.first;
   String? landmark, error;
-  _Method method = _Method.approximate;
+  late _Method method = widget.preferGps ? _Method.gps : _Method.approximate;
   Position? fix;
   bool waiting = false;
   int request = 0;

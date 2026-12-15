@@ -40,6 +40,11 @@ class _RefundRequestsState extends State<RefundRequests> {
   bool get admin => widget.booking == null;
   String get route => 'payments/${widget.booking}/refunds';
   int page = 1;
+  String state = 'pending';
+  String get historyUrl => Uri(
+    path: 'admin/refunds',
+    queryParameters: {'page': '$page', if (state != 'pending') 'state': state},
+  ).toString();
   Data? data, selected;
   String? error;
   bool working = false, review = false;
@@ -102,12 +107,15 @@ class _RefundRequestsState extends State<RefundRequests> {
         if (admin) page = 1;
       }
       if (admin || !submit) {
-        final result = await widget.api.call(
-          admin ? 'admin/refunds?page=$page' : route,
-        );
+        final result = await widget.api.call(admin ? historyUrl : route);
         verify();
         data = result as Data;
-        if (admin) page = data!['page'];
+        if (admin) {
+          if ((data!['state'] ?? 'pending') != state) {
+            throw const FormatException();
+          }
+          page = data!['page'];
+        }
       }
     } on SessionExpired {
       if (mounted && ModalRoute.of(context)?.isCurrent == true)
@@ -233,10 +241,46 @@ class _RefundRequestsState extends State<RefundRequests> {
     final rows = result['items'] as List;
     return [
       if (admin) ...[
-        bold("Demandes en attente · ${result['total']}", 18),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            for (final entry in const {
+              'pending': 'En attente',
+              'confirmed': 'Confirmées',
+              'declined': 'Refusées',
+            }.entries)
+              ChoiceChip(
+                label: Text(entry.value),
+                selected: state == entry.key,
+                onSelected: working
+                    ? null
+                    : (select) {
+                        if (!select || entry.key == state) return;
+                        state = entry.key;
+                        page = 1;
+                        data = null;
+                        load();
+                      },
+              ),
+          ],
+        ),
+        gap,
+        bold(
+          "${switch (state) {
+            'confirmed' => 'Demandes confirmées',
+            'declined' => 'Demandes refusées',
+            _ => 'Demandes en attente',
+          }} · ${result['total']}",
+          18,
+        ),
+        if (result['amount'] != null)
+          bold("Montant cumulé · ${money(result['amount'])}", 16, green),
         gap,
         txt(
-          'Toutes périodes. Seul le refus motivé est possible ici. Un remboursement exige une confirmation externe.',
+          state != 'pending'
+              ? 'Toutes périodes. Les demandes les plus récentes apparaissent en premier.'
+              : 'Toutes périodes. Seul le refus motivé est possible ici. Un remboursement exige une confirmation externe.',
           14,
           muted,
         ),
@@ -261,7 +305,9 @@ class _RefundRequestsState extends State<RefundRequests> {
       if (rows.isEmpty)
         txt(
           admin
-              ? 'Aucune demande à traiter.'
+              ? (state == 'pending'
+                    ? 'Aucune demande à traiter.'
+                    : 'Aucune demande pour cet état.')
               : 'Aucune demande pour ce paiement.',
         ),
       for (final row in rows) ...[
@@ -270,7 +316,11 @@ class _RefundRequestsState extends State<RefundRequests> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               bold(money(row['amount']), 19, green),
-              txt(dateStr(row['created']), 14, muted),
+              txt(
+                "${dateStr(row['created'])} · ${DateTime.parse(row['created']).toUtc().year}",
+                14,
+                muted,
+              ),
               if (admin) SelectableText(row['reference']),
               gap,
               badge(

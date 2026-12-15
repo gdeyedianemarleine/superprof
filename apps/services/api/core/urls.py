@@ -52,6 +52,7 @@ routes = {
     "me": "GET",
     "consents": "GET POST",
     "household/learners": "GET POST",
+    "household/learners/<uuid:id>": "PUT",
     "addresses": "GET POST",
     "addresses/<uuid:id>": "DELETE",
     **applications.ROUTES,
@@ -265,6 +266,16 @@ def dispatch(r, p, id, s, d):
         or p.startswith("searches")
     ):
         only("parent")
+    if p == "household/learners/<uuid:id>":
+        only("parent")
+        learner = one(a.child_set.select_for_update(), pk=id)
+        require(set(d) == {"nickname", "grade", "goal"})
+        learner.nickname = clean(d["nickname"], 24)
+        learner.grade = clean(d["grade"], 20)
+        require(isinstance(d["goal"], str) and len(d["goal"]) <= 300)
+        learner.goal = d["goal"].strip()
+        learner.save(update_fields=["nickname", "grade", "goal"])
+        return dict(id=learner.pk)
     if p == "household/learners":
         if get:
             return list(a.child_set.values("id", "nickname", "grade", "goal"))
@@ -504,16 +515,31 @@ def dispatch(r, p, id, s, d):
             and type(f["radius"]) is int
             and type(f["duration"]) is int
         )
-        f["subject"] = clean(f["subject"])
+        require(("subjects" in d) != ("subject" in d), "Choisissez les matières.")
+        requested = d.get("subjects", [d.get("subject")])
+        require(isinstance(requested, list) and 1 <= len(requested) <= 20)
+        titles = [clean(title) for title in requested]
+        require(len(set(titles)) == len(titles), "Une matière apparaît plusieurs fois.")
+        f["subject"] = titles[0]
+        if len(titles) > 1:
+            # Keep partial matches possible when a discipline is in the catalogue
+            # but temporarily has no tutor for this grade.
+            require(
+                Subject.objects.filter(active=True, title__in=titles).count()
+                == len(titles),
+                "Cette matière n’est pas proposée. Vérifiez votre sélection.",
+            )
+            f["subjects"] = titles
         f["grade"] = clean(f["grade"], 20)
         require(
             Offer.objects.filter(
-                subject__title=f["subject"],
+                subject__title__in=titles,
                 subject__active=True,
                 active=True,
                 grade=f["grade"],
                 durations__contains=[f["duration"]],
                 tutor__active=True,
+                tutor__roles__contains=["teacher"],
                 tutor__approved=True,
                 tutor__fixture=a.fixture,
             ).exists(),
@@ -537,12 +563,19 @@ def dispatch(r, p, id, s, d):
     if p == "quotes":
         search = one(s.search_set, pk=d["search"], expires__gt=t, home__archived=False)
         require(search.home.confirmed, "Confirmez un point précis avant la demande.")
-        o = one(Offer.objects, pk=d["offer"])
+        o = one(Offer.objects.select_related("subject"), pk=d["offer"])
+        filters = search.filters.copy()
+        if "subjects" in filters:
+            # Une séance, un tarif et un suivi pédagogique pour la matière choisie.
+            require(
+                o.subject.title in filters.pop("subjects"), "Offre hors recherche.", 409
+            )
+            filters["subject"] = o.subject.title
         q = Quote(
             parent=a,
             home=search.home,
             offer=o,
-            filters=search.filters,
+            filters=filters,
             origin=search.pk,
             start=(
                 date(search.filters["start"])

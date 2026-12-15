@@ -74,6 +74,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      await tester.state<AppState>(find.byType(Shell)).visit(0);
+      await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
         find.text('Voir le profil'),
         200,

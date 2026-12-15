@@ -12,7 +12,11 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  Future<void> open(WidgetTester t, {List places = const []}) async {
+  Future<void> open(
+    WidgetTester t, {
+    List places = const [],
+    bool preferGps = false,
+  }) async {
     result = null;
     await t.pumpWidget(
       MaterialApp(
@@ -23,6 +27,7 @@ void main() {
                 result = await pickHome(
                   ctx,
                   places: places,
+                  preferGps: preferGps,
                   areas: const ['Cocody', 'Angré'],
                 );
               },
@@ -35,6 +40,19 @@ void main() {
     await tap(t, 'Lieu');
   }
 
+  testWidgets(
+    'Le raccourci GPS demande un geste avant de relever la position',
+    (t) async {
+      await open(t, preferGps: true);
+      expect(find.text('Je suis sur le lieu du cours'), findsOneWidget);
+      expect(find.text('Recherche en cours…'), findsNothing);
+      expect(result, isNull);
+      await tap(t, 'Quartier seul');
+      await tap(t, 'Enregistrer le quartier');
+      expect(result!['confirmed'], false);
+      expect(result!.containsKey('lat'), false);
+    },
+  );
   testWidgets('Centre approximatif sans permission ni coordonnées', (t) async {
     await open(t);
     await tap(t, 'Enregistrer le quartier');

@@ -127,7 +127,7 @@ def handle(r, route, identifier, s, data):
 
 def searched_profile(s, identifier, offer_id):
     """Apply the same session, expiry and visibility checks before saving."""
-    from .geo import candidates
+    from .geo import candidates, visible_offer
 
     limit("profile:" + str(s.owner_id), 60, 600)
     search = one(
@@ -140,7 +140,7 @@ def searched_profile(s, identifier, offer_id):
     )
     # Respect the same privacy boundary as the results and the slots endpoint.
     ranked = candidates(s.owner, search.home, search.filters, start, t, page_size=20)
-    selected = next((row for row in ranked if row["id"] == offer_id), None)
+    selected = visible_offer(ranked, offer_id)
     require(selected is not None, "Offre indisponible.", 404)
     profile = public_catalog(s.owner, [selected["tutor"]]).get(selected["tutor"])
     require(

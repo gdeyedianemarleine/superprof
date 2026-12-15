@@ -372,7 +372,9 @@ class _ComparisonState extends State<_Comparison> {
               }
             }),
       title: Text(b['name']),
-      subtitle: Text("${money(b['price']['total'])} · ${b['language']}"),
+      subtitle: Text(
+        "${b['subject']} · ${money(b['price']['total'])} · ${b['language']}",
+      ),
     );
   }
 
@@ -390,6 +392,7 @@ class _ComparisonState extends State<_Comparison> {
             children: [bold(b['name'], 18), bold(money(p['total']), 20, green)],
           ),
           gap,
+          bold(b['subject'], 14, green),
           txt(
             "Cours ${money(p['course'])} · Déplacement ${money(p['travel'])}",
             14,
@@ -422,8 +425,7 @@ class _ComparisonState extends State<_Comparison> {
           icon: Icons.place_outlined,
         ),
         gap,
-        if (list.isNotEmpty)
-          bold("${list.first['subject']} · ${list.first['grade']}"),
+        if (list.isNotEmpty) bold("Classe · ${list.first['grade']}"),
         txt(
           'Même lieu et même durée. Déplacement inclus dans les totaux.',
           14,

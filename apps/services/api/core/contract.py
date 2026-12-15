@@ -161,7 +161,9 @@ COVERAGE_METRICS = dict(
     searches=NUMBER, empty=NUMBER, matched=NUMBER, coverage=dict(NUMBER, maximum=100)
 )
 ADMIN_FILTERS = {
-    "admin/refunds": dict(page=VERSION),
+    "admin/refunds": dict(
+        page=VERSION, state=dict(TEXT, enum=["pending", "confirmed", "declined"])
+    ),
     "admin/coverage": dict(
         start=dict(TEXT, format="date"),
         end=dict(TEXT, format="date"),
@@ -171,6 +173,7 @@ ADMIN_FILTERS = {
     "admin/accounts": dict(
         page=VERSION,
         role=dict(TEXT, enum=ADMIN_ROLES),
+        scope=dict(TEXT, enum=["staff", "dual", "approved", "applications"]),
         q=dict(TEXT, minLength=4, maxLength=36),
         status=dict(TEXT, enum=["active", "suspended"]),
     ),
@@ -183,10 +186,12 @@ ADMIN_FILTERS = {
 }
 
 
+SUBJECTS = dict(many(TEXT), minItems=1, maxItems=20, uniqueItems=True)
 WAIT_ENTRY = obj(
     dict(
         id=UUID,
         subject=TEXT,
+        subjects=SUBJECTS,
         grade=TEXT,
         area=TEXT,
         language=TEXT,
@@ -195,7 +200,8 @@ WAIT_ENTRY = obj(
         radius=RADIUS,
         start=dict(STAMP, nullable=True),
         expires=STAMP,
-    )
+    ),
+    optional=("subjects",),
 )
 PERIOD = dict(start=dict(TEXT, format="date"), end=dict(TEXT, format="date"))
 DIFFERENCE = obj(
@@ -280,6 +286,12 @@ def schemas():
             id=UUID,
             child=dict(
                 UUID, nullable=True, description="Identifiant réservé au parent."
+            ),
+            learner_ref=dict(
+                TEXT,
+                nullable=True,
+                pattern="^[a-f0-9]{64}$",
+                description="Référence propre au répétiteur après accord.",
             ),
             blocked=BOOL,
             nickname=TEXT,
@@ -384,10 +396,18 @@ def schemas():
         ),
         "ReviewReason": obj(dict(reason=REVIEW_TEXT, version=VERSION)),
         "ReviewDecision": obj(dict(decision=REVIEW_TEXT, hide=BOOL, version=VERSION)),
+        "LearnerUpdate": obj(
+            dict(
+                nickname=dict(TEXT, minLength=1, maxLength=24),
+                grade=dict(TEXT, minLength=1, maxLength=20),
+                goal=dict(TEXT, maxLength=300),
+            )
+        ),
         "SearchFilters": obj(
             dict(
                 home=UUID,
                 subject=TEXT,
+                subjects=SUBJECTS,
                 grade=TEXT,
                 duration={"type": "integer", "enum": [60, 90, 120]},
                 radius=RADIUS,
@@ -395,8 +415,9 @@ def schemas():
                 language=TEXT,
                 start=dict(STAMP, nullable=True),
             ),
-            optional=("language", "start"),
-        ),
+            optional=("subject", "subjects", "language", "start"),
+        )
+        | {"oneOf": [{"required": ["subject"]}, {"required": ["subjects"]}]},
         "SearchSnapshot": obj(
             dict(
                 id=UUID,
@@ -404,7 +425,21 @@ def schemas():
                 time=STAMP,
                 zones=many(obj(dict(id=TEXT, label=TEXT, count=VERSION))),
                 items=many(
-                    obj(dict(id=UUID, zone=TEXT, name=TEXT, price=ref("Price")))
+                    obj(
+                        dict(
+                            id=UUID,
+                            zone=TEXT,
+                            name=TEXT,
+                            price=ref("Price"),
+                            subject=TEXT,
+                            grade=TEXT,
+                            tutor=UUID,
+                            matches=many(
+                                obj(dict(id=UUID, subject=TEXT, price=ref("Price")))
+                            ),
+                        ),
+                        optional=("matches",),
+                    )
                 ),
             )
         ),
@@ -780,13 +815,15 @@ OPERATIONS = {
         REFUND_VIEW,
     ),
     ("admin/refunds", "get"): (
-        "Lister les demandes en attente",
+        "Lister les remboursements par état et totaliser les montants",
         None,
         obj(
             dict(
                 page=VERSION,
                 pages=VERSION,
                 total=NUMBER,
+                amount=NUMBER,
+                state=dict(TEXT, enum=["pending", "confirmed", "declined"]),
                 items=many(obj(dict(**REFUND_FIELDS, reference=TEXT, version=VERSION))),
             )
         ),
@@ -951,6 +988,15 @@ OPERATIONS = {
             )
         ),
     ),
+    ("admin/accounts/{id}/history", "get"): (
+        "Consulter les 20 dernières interventions sur les accès du compte",
+        None,
+        many(
+            obj(
+                dict(created=dict(TEXT, format="date-time"), agent=TEXT, operation=TEXT)
+            )
+        ),
+    ),
     ("admin/accounts/{id}/actions", "post"): (
         "Gérer les accès et révoquer les sessions",
         "AccountAction",
@@ -1112,6 +1158,11 @@ OPERATIONS = {
                 )
             )
         ),
+    ),
+    ("household/learners/{id}", "put"): (
+        "Modifier le niveau et la fiche d’un enfant de son foyer",
+        "LearnerUpdate",
+        obj(dict(id=UUID)),
     ),
     ("searches", "post"): (
         "Chercher une combinaison enseignée",

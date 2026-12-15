@@ -51,22 +51,32 @@ class _Admin extends Api {
         'page': 1,
         'pages': 1,
         'items': [
-          {
-            'id': 'abcdef01-1234',
-            'roles': ['parent'],
-            'active': true,
-            'sessions': 0,
-            'version': 5,
-          },
+          if (!route.contains('scope='))
+            {
+              'id': 'abcdef01-1234',
+              'roles': ['parent'],
+              'active': true,
+              'sessions': 0,
+              'version': 5,
+            },
           {
             'id': 'abcdef02-1234',
-            'roles': ['support'],
+            'roles': ['support', if (route.contains('scope=dual')) 'verifier'],
             'active': true,
             'sessions': 1,
             'version': 2,
           },
         ],
       };
+    if (route.endsWith('/history')) {
+      return [
+        {
+          'agent': 'Administration · abcdef09',
+          'created': '2026-01-24T11:30:00Z',
+          'operation': 'Accès vérification accordé',
+        },
+      ];
+    }
     if (route.endsWith('/actions')) {
       commands.add({'path': route, ...body!});
       if (refuse) throw 'Compte modifié. Actualisez la liste.';
@@ -112,6 +122,19 @@ Future<void> tap(WidgetTester t, String label) async {
 }
 
 void main() {
+  testWidgets('Équipe, cumul de rôles et historique en lecture seule', (
+    t,
+  ) async {
+    final api = await _open(t);
+    await tap(t, 'Équipe');
+    expect(api.path, 'admin/accounts?page=1&scope=staff');
+    await tap(t, 'Deux rôles');
+    expect(api.path, 'admin/accounts?page=1&scope=dual');
+    await tap(t, 'Historique des accès');
+    expect(find.text('Accès vérification accordé'), findsOneWidget);
+    expect(api.commands, isEmpty);
+    await tap(t, 'Fermer');
+  });
   testWidgets('Les statistiques de simulation restent invisibles', (t) async {
     final api = await _open(t);
     api.fake = true;

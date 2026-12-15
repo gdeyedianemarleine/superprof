@@ -100,6 +100,8 @@ Future<void> _open(WidgetTester t, _Api api, {double scale = 1}) async {
     ),
   );
   await t.pumpAndSettle();
+  await t.state<AppState>(find.byType(Shell)).visit(0);
+  await t.pumpAndSettle();
 }
 
 Future<void> tap(WidgetTester t, Finder f) async {

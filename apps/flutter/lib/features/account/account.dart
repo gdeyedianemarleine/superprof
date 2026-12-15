@@ -138,15 +138,18 @@ extension AccountView on AppState {
       'goal': 'Objectif facultatif',
     });
     if (d != null) {
-      await api.call('household/learners', d);
+      final created = await api.call('household/learners', d);
+      child = {'id': created['id']};
+      feed.selectedSubjects.clear();
       await load();
     }
   }
 
-  Future<void> newAddress({String? preferred}) async {
+  Future<void> newAddress({String? preferred, bool preferGps = false}) async {
     if (serviceAreas.isEmpty) throw 'Aucun secteur disponible pour le moment.';
     final data = await pickHome(
       context,
+      preferGps: preferGps,
       places: me?['public_places'] ?? const [],
       areas: [
         if (preferred != null) preferred,
