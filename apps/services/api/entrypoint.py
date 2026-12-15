@@ -15,7 +15,27 @@ except Exception as error:
             else "dependency"
         )
     elif isinstance(error, (ImportError, OSError, StopIteration)):
-        reason = "native"
+        reason = type(error).__name__
+        for lib in (
+            "libexpat",
+            "libstdc++",
+            "libgdal",
+            "libproj",
+            "libgeos",
+            "libsqlite",
+            "libcrypto",
+            "libcurl",
+            "libssl",
+            "libgcc",
+            "libz",
+            "proj.db",
+            "civ_places",
+            "fiona",
+            "GLIBC",
+        ):
+            if lib in str(error):
+                reason = lib
+                break
     elif isinstance(error, RuntimeError):
         reason = "initialization"
     else:
