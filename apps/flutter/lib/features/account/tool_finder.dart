@@ -18,6 +18,22 @@ String _simplify(String input) => input
     .trim();
 
 extension ToolFinder on AppState {
+  Future<void> openPlanRefunds() async {
+    if (!parent) return;
+    await _page(
+      tr('Remboursements', 'Refunds'),
+      PlanRefundDesk(api: api, history: true),
+    );
+  }
+
+  Future<void> openAllowance() async {
+    if (!parent) return;
+    await _page(
+      tr('Heures incluses', 'Included hours'),
+      AllowanceDesk(api: api),
+    );
+  }
+
   Future<void> openBilling() async {
     if (!parent && role != 'admin') return;
     await _page(
@@ -106,6 +122,18 @@ extension ToolFinder on AppState {
           keywords: 'cours',
           icon: Icons.inventory_2_outlined,
           open: packages,
+        ),
+        (
+          label: tr('Remboursements des abonnements', 'Subscription refunds'),
+          keywords: 'versement avoir suivi demande',
+          icon: Icons.currency_exchange,
+          open: openPlanRefunds,
+        ),
+        (
+          label: tr('Heures incluses', 'Included hours'),
+          keywords: 'solde minutes abonnement forfait décompte',
+          icon: Icons.timer_outlined,
+          open: openAllowance,
         ),
         (
           label: tr('Reçus et avoirs', 'Receipts and credits'),

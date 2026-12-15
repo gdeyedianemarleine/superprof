@@ -460,7 +460,11 @@ extension BookingView on AppState {
             ],
             if ((b['payment'] ?? '') != '')
               txt(
-                b['payment'] == 'Confirmé par Jèko'
+                b['payment'] == 'Couvert par abonnement'
+                    ? (parent
+                          ? 'Séance décomptée de votre abonnement'
+                          : 'Couvert par abonnement · versement à vérifier')
+                    : b['payment'] == 'Confirmé par Jèko'
                     ? 'Paiement confirmé par Jèko'
                     : "${b['payment']} · Paiement direct, sans preuve bancaire",
               ),

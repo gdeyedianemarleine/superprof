@@ -96,7 +96,7 @@ class Finance(TransactionTestCase):
         self.assertEqual(data["overview"]["open_tickets"], 2)
         self.assertEqual(data["overview"]["unassigned"], 2)
         for status, total in data["totals"].items():
-            n = 2 if status == "review" else 1
+            n = {"review": 2, "allowance": 0}.get(status, 1)
             self.assertEqual(total, dict(amount=n * 5000, count=n))
         filtered = self.read("?status=review")
         self.assertEqual(filtered["totals"], data["totals"])

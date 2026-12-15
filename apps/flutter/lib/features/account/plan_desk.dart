@@ -3,6 +3,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../booking/checkout_choice.dart';
 import '../../network.dart';
 import '../../ui.dart' show money;
+import 'plan_refund_desk.dart';
+import 'renewal_desk.dart';
 
 class PlanDesk extends StatefulWidget {
   const PlanDesk({super.key, required this.api, required this.admin});
@@ -171,7 +173,7 @@ class _PlanState extends State<PlanDesk> {
             children: [
               heading(item['name']),
               Text(
-                "${item['days']} jours à compter de la validation du paiement. Sans renouvellement automatique.",
+                "${item['days']} jours à compter de la validation du paiement. Aucun débit automatique.",
               ),
               const SizedBox(height: 12),
               CheckoutChoice(methods: methods, amount: item['quote']),
@@ -319,7 +321,7 @@ class _PlanState extends State<PlanDesk> {
             : "Nouvelle version de la formule",
       ),
       const Text(
-        'Les abonnements existants conservent leurs conditions. Les heures et le sponsoring sont descriptifs.',
+        'Les abonnements existants conservent leurs conditions. Le décompte des heures et la limite d’enfants concernent les formules payées. Le sponsoring est descriptif.',
       ),
       DropdownButtonFormField<String>(
         initialValue: row['tier'],
@@ -379,6 +381,25 @@ class _PlanState extends State<PlanDesk> {
     ];
   }
 
+  Future<void> manage(String title, Widget desk) async {
+    final current = widget.api.sessionId;
+    final expired = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: Text(title)),
+          body: SafeArea(child: desk),
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (expired == true || current != widget.api.sessionId) {
+      Navigator.pop(context, true);
+      return;
+    }
+    await load(number: page);
+  }
+
   List<Widget> dashboard(Data data) {
     final stats = data['stats'];
     final history = List<Data>.from(data['history'] ?? []);
@@ -403,7 +424,18 @@ class _PlanState extends State<PlanDesk> {
         ),
       ] else ...[
         const Text(
-          'Aucun renouvellement automatique. Pour une formule payante, demandez un devis puis confirmez le montant avant de payer.',
+          'Pour une formule payante, confirmez chaque règlement. Aucun débit automatique.',
+        ),
+        Wrap(
+          spacing: 8,
+          children: [
+            TextButton.icon(
+              onPressed: () =>
+                  manage('Renouvellement', RenewalDesk(api: widget.api)),
+              icon: const Icon(Icons.autorenew),
+              label: const Text('Renouvellement'),
+            ),
+          ],
         ),
         if (history.isNotEmpty) heading('Mes 10 dernières demandes'),
         for (final item in history)
@@ -414,6 +446,15 @@ class _PlanState extends State<PlanDesk> {
               "Échéance prévue le ${item['expires'].toString().substring(0, 10)}",
             ),
             ...paymentActions(item, data['methods'] ?? []),
+            if (item['payment'] == 'paid')
+              TextButton.icon(
+                onPressed: () => manage(
+                  'Remboursements',
+                  PlanRefundDesk(api: widget.api, enrollment: item['id']),
+                ),
+                icon: const Icon(Icons.currency_exchange),
+                label: const Text('Remboursements'),
+              ),
           ]),
       ],
       const SizedBox(height: 16),
@@ -425,7 +466,12 @@ class _PlanState extends State<PlanDesk> {
           Text("${row['tier']} · v${row['version']}"),
           Text("${row['price']} F CFA pour ${row['days']} jours"),
           Text("Enfants couverts · ${row['children']}"),
-          if (row['hours'] > 0) Text("Forfait de ${row['hours']} h"),
+          if (row['hours'] > 0 && row['price'] > 0) ...[
+            Text("Forfait de ${row['hours']} h"),
+            const Text(
+              'Après paiement, utilisez vos heures pour les séances terminées et non réglées pendant la période. Le remboursement intégral peut être demandé avant la première utilisation.',
+            ),
+          ],
           if (row['sponsor'] != '') Text("Sponsor · ${row['sponsor']}"),
           if (row['discount'] > 0)
             Text("Réduction avec coupon · ${row['discount']} %"),

@@ -60,7 +60,7 @@ A058,Parents — réservations,À examiner,,,
 A059,Parents — paiements,À examiner,,,
 A060,Parents — abonnements,Travaux à valider,"Encaissements vérifiés sur 30 jours, échéances et reprise des demandes. Pas de prélèvement récurrent.",apps/services/api/core/test_paid_plans.py,apps/flutter/test/subscription_monitor_test.dart
 A061,Parents — réclamations,À examiner,,,
-A062,Parents — remboursements,À examiner,,,
+A062,Parents — remboursements,Travaux à valider,"Demande, décision et preuve signée de versement externe pour abonnement. Avoir et solde après confirmation.",apps/services/api/core/test_plan_refunds.py,apps/flutter/test/renewal_refund_test.dart
 A063,Parents — fidélité,À examiner,,,
 A064,Parents — recommandations,À examiner,,,
 A065,Parents — suspension,À examiner,,,
@@ -150,15 +150,15 @@ A148,Finances — sommes à reverser,À examiner,,,
 A149,Finances — demandes retrait,À examiner,,,
 A150,Finances — validation reversement,À examiner,,,
 A151,Finances — historique reversements,À examiner,,,
-A152,Finances — remboursements,À examiner,,,
+A152,Finances — remboursements,Travaux à valider,"Demande, décision et preuve signée de versement externe pour abonnement. Avoir et solde après confirmation.",apps/services/api/core/test_plan_refunds.py,apps/flutter/test/renewal_refund_test.dart
 A153,Finances — échecs,Travaux à valider,"Contrôle des demandes Jèko sur 7, 30 ou 90 jours, références internes et commissions vérifiées. Lecture journalisée, sans interrogation du prestataire.",apps/services/api/core/test_payment_review.py,apps/flutter/test/payment_review_test.dart
 A154,Finances — attente,Travaux à valider,"Contrôle des demandes Jèko sur 7, 30 ou 90 jours, références internes et commissions vérifiées. Lecture journalisée, sans interrogation du prestataire.",apps/services/api/core/test_payment_review.py,apps/flutter/test/payment_review_test.dart
 A155,Finances — références,Travaux à valider,"Contrôle des demandes Jèko sur 7, 30 ou 90 jours, références internes et commissions vérifiées. Lecture journalisée, sans interrogation du prestataire.",apps/services/api/core/test_payment_review.py,apps/flutter/test/payment_review_test.dart
 A156,Finances — doubles paiements,À examiner,,,
 A157,Finances — rapprochement,Travaux à valider,"Contrôle des demandes Jèko sur 7, 30 ou 90 jours, références internes et commissions vérifiées. Lecture journalisée, sans interrogation du prestataire.",apps/services/api/core/test_payment_review.py,apps/flutter/test/payment_review_test.dart
-A158,Finances — factures,Travaux à valider,"Registre mensuel, justificatifs PDF non fiscaux, avoirs liés aux reçus et export CSV. Facturation normalisée à traiter.",apps/services/api/core/test_billing.py,apps/flutter/test/billing_desk_test.dart
+A158,Finances — factures,Travaux à valider,Rattachement manuel à un mouvement vérifié d’une pièce déjà certifiée. Consultation par le parent concerné. Émission automatique à qualifier auprès de la DGI.,apps/services/api/core/test_fne.py,apps/flutter/test/fne_desk_test.dart
 A159,Finances — reçus PDF,Travaux à valider,"Registre mensuel, justificatifs PDF non fiscaux, avoirs liés aux reçus et export CSV. Facturation normalisée à traiter.",apps/services/api/core/test_billing.py,apps/flutter/test/billing_desk_test.dart
-A160,Finances — avoirs,Travaux à valider,"Registre mensuel, justificatifs PDF non fiscaux, avoirs liés aux reçus et export CSV. Facturation normalisée à traiter.",apps/services/api/core/test_billing.py,apps/flutter/test/billing_desk_test.dart
+A160,Finances — avoirs,Travaux à valider,"Demande, décision et preuve signée de versement externe pour abonnement. Avoir et solde après confirmation.",apps/services/api/core/test_plan_refunds.py,apps/flutter/test/renewal_refund_test.dart
 A161,Finances — journal recettes,Travaux à valider,"Registre mensuel, justificatifs PDF non fiscaux, avoirs liés aux reçus et export CSV. Facturation normalisée à traiter.",apps/services/api/core/test_billing.py,apps/flutter/test/billing_desk_test.dart
 A162,Finances — journal dépenses,À examiner,,,
 A163,Finances — charges,À examiner,,,
@@ -175,13 +175,13 @@ A173,Abonnements — professionnel,Travaux à valider,"Devis versionné avec rem
 A174,Abonnements — tarifs,Travaux à valider,"Devis versionné avec remise éventuelle, paiement Jèko et activation après vérification serveur. Renouvellement manuel.",apps/services/api/core/test_paid_plans.py,apps/flutter/test/paid_plan_test.dart
 A175,Abonnements — durées,Travaux à valider,"Devis versionné avec remise éventuelle, paiement Jèko et activation après vérification serveur. Renouvellement manuel.",apps/services/api/core/test_paid_plans.py,apps/flutter/test/paid_plan_test.dart
 A176,Abonnements — essai,Travaux à valider,"Gratuit et essais, devis sans débit pour les offres payantes.",apps/services/api/core/test_plans.py,apps/flutter/test/plan_desk_test.dart
-A177,Abonnements — renouvellement,Travaux à valider,Renouvellement ou changement manuel après expiration ou annulation.,apps/services/api/core/test_plans.py,apps/flutter/test/plan_desk_test.dart
+A177,Abonnements — renouvellement,Travaux à valider,"Consentement révocable, reconduction gratuite ou préparation automatique du devis à payer. Les coupons ne sont pas renouvelés.",apps/services/api/core/test_renewal.py,apps/flutter/test/renewal_refund_test.dart
 A178,Abonnements — expiration,Travaux à valider,"Devis versionné avec remise éventuelle, paiement Jèko et activation après vérification serveur. Renouvellement manuel.",apps/services/api/core/test_paid_plans.py,apps/flutter/test/paid_plan_test.dart
 A179,Abonnements — changement formule,Travaux à valider,Renouvellement ou changement manuel après expiration ou annulation.,apps/services/api/core/test_plans.py,apps/flutter/test/plan_desk_test.dart
 A180,Abonnements — coupons,Travaux à valider,"Devis versionné avec remise éventuelle, paiement Jèko et activation après vérification serveur. Renouvellement manuel.",apps/services/api/core/test_paid_plans.py,apps/flutter/test/paid_plan_test.dart
 A181,Abonnements — réductions,Travaux à valider,"Devis versionné avec remise éventuelle, paiement Jèko et activation après vérification serveur. Renouvellement manuel.",apps/services/api/core/test_paid_plans.py,apps/flutter/test/paid_plan_test.dart
-A182,Abonnements — forfaits horaires,Travaux à valider,Paramètres descriptifs. Aucun quota ni avantage automatisé.,apps/services/api/core/test_plans.py,apps/flutter/test/plan_desk_test.dart
-A183,Abonnements — offres familiales,Travaux à valider,Paramètres descriptifs. Aucun quota ni avantage automatisé.,apps/services/api/core/test_plans.py,apps/flutter/test/plan_desk_test.dart
+A182,Abonnements — forfaits horaires,Travaux à valider,"Minutes réservées imputées à la demande du parent après séance, solde et nombre d’enfants distincts contrôlés. Rémunération du répétiteur à rapprocher.",apps/services/api/core/test_allowance.py,apps/flutter/test/allowance_desk_test.dart
+A183,Abonnements — offres familiales,Travaux à valider,"Minutes réservées imputées à la demande du parent après séance, solde et nombre d’enfants distincts contrôlés. Rémunération du répétiteur à rapprocher.",apps/services/api/core/test_allowance.py,apps/flutter/test/allowance_desk_test.dart
 A184,Abonnements — sponsoring,Travaux à valider,Paramètres descriptifs. Aucun quota ni avantage automatisé.,apps/services/api/core/test_plans.py,apps/flutter/test/plan_desk_test.dart
 A185,Abonnements — revenus récurrents,Travaux à valider,"Encaissements vérifiés sur 30 jours, échéances et reprise des demandes. Pas de prélèvement récurrent.",apps/services/api/core/test_paid_plans.py,apps/flutter/test/subscription_monitor_test.dart
 A186,Marketing — push,À examiner,,,
@@ -626,20 +626,20 @@ P134,Paiements — Moov Money,À examiner,,,
 P135,Paiements — carte,À examiner,,,
 P136,Paiements — espèces autorisées,À examiner,,,
 P137,Paiements — séance,À examiner,,,
-P138,Paiements — forfait,À examiner,,,
+P138,Paiements — forfait,Travaux à valider,"Minutes réservées imputées à la demande du parent après séance, solde et nombre d’enfants distincts contrôlés. Rémunération du répétiteur à rapprocher.",apps/services/api/core/test_allowance.py,apps/flutter/test/allowance_desk_test.dart
 P139,Paiements — abonnement,Travaux à valider,"Devis versionné avec remise éventuelle, paiement Jèko et activation après vérification serveur. Renouvellement manuel.",apps/services/api/core/test_paid_plans.py,apps/flutter/test/paid_plan_test.dart
 P140,Paiements — récapitulatif,Travaux à valider,"Dépenses confirmées, remboursements et alerte interne. Reçu texte.",apps/services/api/core/test_family_budget.py,apps/flutter/test/family_budget_test.dart
 P141,Paiements — statut,Travaux à valider,"Dépenses confirmées, remboursements et alerte interne. Reçu texte.",apps/services/api/core/test_family_budget.py,apps/flutter/test/family_budget_test.dart
 P142,Paiements — relance échec,À examiner,,,
 P143,Paiements — reçu,Travaux à valider,"Registre mensuel, justificatifs PDF non fiscaux, avoirs liés aux reçus et export CSV. Facturation normalisée à traiter.",apps/services/api/core/test_billing.py,apps/flutter/test/billing_desk_test.dart
-P144,Paiements — facture,Travaux à valider,"Registre mensuel, justificatifs PDF non fiscaux, avoirs liés aux reçus et export CSV. Facturation normalisée à traiter.",apps/services/api/core/test_billing.py,apps/flutter/test/billing_desk_test.dart
+P144,Paiements — facture,Travaux à valider,Rattachement manuel à un mouvement vérifié d’une pièce déjà certifiée. Consultation par le parent concerné. Émission automatique à qualifier auprès de la DGI.,apps/services/api/core/test_fne.py,apps/flutter/test/fne_desk_test.dart
 P145,Paiements — historique,Travaux à valider,"Registre mensuel, justificatifs PDF non fiscaux, avoirs liés aux reçus et export CSV. Facturation normalisée à traiter.",apps/services/api/core/test_billing.py,apps/flutter/test/billing_desk_test.dart
 P146,Paiements — dépenses enfant,Travaux à valider,"Dépenses confirmées, remboursements et alerte interne. Reçu texte.",apps/services/api/core/test_family_budget.py,apps/flutter/test/family_budget_test.dart
 P147,Paiements — dépenses matière,Travaux à valider,"Dépenses confirmées, remboursements et alerte interne. Reçu texte.",apps/services/api/core/test_family_budget.py,apps/flutter/test/family_budget_test.dart
 P148,Paiements — budget,Travaux à valider,"Dépenses confirmées, remboursements et alerte interne. Reçu texte.",apps/services/api/core/test_family_budget.py,apps/flutter/test/family_budget_test.dart
 P149,Paiements — alerte budget,Travaux à valider,"Dépenses confirmées, remboursements et alerte interne. Reçu texte.",apps/services/api/core/test_family_budget.py,apps/flutter/test/family_budget_test.dart
-P150,Paiements — remboursement,À examiner,,,
-P151,Paiements — suivi remboursement,À examiner,,,
+P150,Paiements — remboursement,Travaux à valider,"Demande, décision et preuve signée de versement externe pour abonnement. Avoir et solde après confirmation.",apps/services/api/core/test_plan_refunds.py,apps/flutter/test/renewal_refund_test.dart
+P151,Paiements — suivi remboursement,Travaux à valider,"Demande, décision et preuve signée de versement externe pour abonnement. Avoir et solde après confirmation.",apps/services/api/core/test_plan_refunds.py,apps/flutter/test/renewal_refund_test.dart
 P152,Paiements — réductions,À examiner,,,
 P153,Paiements — fidélité,À examiner,,,
 P154,Paiements — offres famille,À examiner,,,
@@ -662,7 +662,7 @@ P170,Suivi cours — retard,À examiner,,,
 P171,Suivi cours — absence,À examiner,,,
 P172,Suivi cours — contestation,À examiner,,,
 P173,Suivi cours — évaluation,À examiner,,,
-P174,Suivi cours — heures consommées,Travaux à valider,Agenda des réservations. Durées prévues des séances terminées. Rappel par import ICS ponctuel.,,apps/flutter/test/agenda_desk_test.dart
+P174,Suivi cours — heures consommées,Travaux à valider,"Minutes réservées imputées à la demande du parent après séance, solde et nombre d’enfants distincts contrôlés. Rémunération du répétiteur à rapprocher.",apps/services/api/core/test_allowance.py,apps/flutter/test/allowance_desk_test.dart
 P175,Suivi cours — historique,Travaux à valider,Agenda des réservations. Durées prévues des séances terminées. Rappel par import ICS ponctuel.,,apps/flutter/test/agenda_desk_test.dart
 P176,Résultats — dashboard enfant,Travaux à valider,"Sources séparées, import CSV et bilans. Alerte visuelle et pagination locale.",apps/services/api/core/test_school.py,apps/flutter/test/school_test.dart
 P177,Résultats — notes,Travaux à valider,"Sources séparées, import CSV et bilans. Alerte visuelle et pagination locale.",apps/services/api/core/test_school.py,apps/flutter/test/school_test.dart

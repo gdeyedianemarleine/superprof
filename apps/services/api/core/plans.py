@@ -164,6 +164,10 @@ def listing(admin, actor, q):
         and len(q.getlist("page")) <= 1
         and re.fullmatch("[1-9][0-9]{0,5}", q.get("page", "1"))
     )
+    if not admin:
+        from .renewal import process_owner
+
+        process_owner(actor.pk)
     offset = (int(q.get("page", "1")) - 1) * 20
     rows = PlanRevision.objects.select_related("plan").filter(
         version=F("plan__version")

@@ -584,9 +584,19 @@ extension ParentHome on AppState {
               openPlans,
             ),
             (
+              Icons.timer_outlined,
+              tr('Heures incluses', 'Included hours'),
+              openAllowance,
+            ),
+            (
               Icons.receipt_long_outlined,
               tr('Reçus et avoirs', 'Receipts and credits'),
               openBilling,
+            ),
+            (
+              Icons.currency_exchange,
+              tr('Remboursements des abonnements', 'Subscription refunds'),
+              openPlanRefunds,
             ),
             (
               Icons.savings_outlined,

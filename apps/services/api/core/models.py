@@ -353,3 +353,7 @@ from .guardian_models import GuardianGrant
 from .professional_models import ProfessionalProfile
 from .homework_models import HomeworkRevision
 from .price_models import PriceRevision
+from .renewal_models import RenewalPolicy
+from .refund_models import PlanRefund
+from .allowance_models import AllowanceUse
+from .fne_models import FiscalLink

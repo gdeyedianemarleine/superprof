@@ -8,6 +8,7 @@ const _states = {
   'declared': 'Déclaré par la famille',
   'confirmed': 'Reçu selon l’enseignant',
   'jeko': 'Confirmé par Jèko',
+  'allowance': 'Couvert par abonnement · valeur des cours',
   'pending': 'Jèko en cours',
   'disputed': 'En litige ou suspendu',
   'review': 'À rapprocher',
@@ -351,18 +352,19 @@ extension _Dashboard on _OperationsPanelState {
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final item in _states.entries) ...[
-              if (item.key != _states.keys.first) const Divider(height: 24),
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                spacing: 12,
-                runSpacing: 6,
-                children: [
-                  txt("${item.value} (${totals[item.key]['count']})"),
-                  bold(money(totals[item.key]['amount']), 17, green),
-                ],
-              ),
-            ],
+            for (final item in _states.entries)
+              if (totals.containsKey(item.key)) ...[
+                if (item.key != _states.keys.first) const Divider(height: 24),
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  spacing: 12,
+                  runSpacing: 6,
+                  children: [
+                    txt("${item.value} (${totals[item.key]['count']})"),
+                    bold(money(totals[item.key]['amount']), 17, green),
+                  ],
+                ),
+              ],
           ],
         ),
         padding: 16,

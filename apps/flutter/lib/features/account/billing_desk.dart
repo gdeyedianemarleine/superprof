@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../../network.dart';
+import 'fne_desk.dart';
 import '../../ui.dart';
 
 Future<void> _save(String name, Uint8List bytes) async {
@@ -163,6 +164,27 @@ class _BillingState extends State<BillingDesk> {
     load();
   }
 
+  Future<void> openFne(Data row) async {
+    if (busy) return;
+    if (widget.api.sessionId != session) {
+      Navigator.pop(context, true);
+      return;
+    }
+    final expired = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => FneDesk(
+          api: widget.api,
+          admin: widget.admin,
+          month: month,
+          document: row,
+          session: session,
+        ),
+      ),
+    );
+    if (mounted && (expired == true || widget.api.sessionId != session))
+      Navigator.pop(context, true);
+  }
+
   Widget piece(Data row) {
     final credit = row['kind'] == 'credit';
     final d = DateTime.parse(row['created']).toUtc();
@@ -203,6 +225,11 @@ class _BillingState extends State<BillingDesk> {
               onPressed: busy ? null : () => download(row['number']),
               icon: const Icon(Icons.picture_as_pdf_outlined),
               label: const Text('Enregistrer en PDF'),
+            ),
+            OutlinedButton.icon(
+              onPressed: busy ? null : () => openFne(row),
+              icon: const Icon(Icons.verified_outlined),
+              label: Text(credit ? 'Avoir normalisé' : 'Facture normalisée'),
             ),
           ],
         ),

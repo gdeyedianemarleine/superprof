@@ -12,9 +12,9 @@ Les liens de la rubrique [Parcours](parcours.csv) correspondent aux chemins prop
 
 ## Lire les tableaux de suivi
 
-- [715 exigences](exigences.csv) dont 224 rattachées aux travaux de cette branche. Les colonnes de tests indiquent les suites du module. Une référence à une suite ne garantit pas la couverture de chaque scénario du cahier.
-- [165 écrans proposés](parcours.csv) dont 76 chemins ouvrent un parcours Flutter. Plusieurs chemins aboutissent au même tableau, à un menu ou à un sélecteur. Les détails se choisissent après authentification. Les autres chemins restent à rapprocher des écrans existants.
-- [Contrat API](openapi.json) avec 66 opérations ajoutées. Certaines réponses sont encore décrites comme des objets génériques.
+- [715 exigences](exigences.csv) dont 229 rattachées aux travaux de cette branche. Les colonnes de tests indiquent les suites du module. Une référence à une suite ne garantit pas la couverture de chaque scénario du cahier.
+- [165 écrans proposés](parcours.csv) dont 80 chemins ouvrent un parcours Flutter. Plusieurs chemins aboutissent au même tableau, à un menu ou à un sélecteur. Les détails se choisissent après authentification. Les autres chemins restent à rapprocher des écrans existants.
+- [Contrat API](openapi.json) avec 79 opérations ajoutées. Certaines réponses sont encore décrites comme des objets génériques.
 
 La mention « À examiner » indique qu’il faut comparer le comportement actuel aux critères du cahier. Aucune ligne ne vaut validation de production. Pour la recette, vérifier par ID le cas nominal, la saisie invalide, le refus d’accès, l’interruption réseau et les conflits éventuels.
 
@@ -51,6 +51,15 @@ La mention « À examiner » indique qu’il faut comparer le comportement actue
 
 Consulter le [guide de configuration et de recette](recette-finance-droits.md). Vérifier les paiements sans contacter Jèko avec les tests isolés. Les nouvelles pages couvrent le suivi administratif des abonnements, les justificatifs mensuels pour les parents et l’administration, et les restrictions individuelles des agents. Les justificatifs ne sont pas des factures normalisées.
 
+### Services liés aux abonnements
+
+| Fonction | Parcours et contrôles |
+|---|---|
+| Renouvellement | Activer puis révoquer dans les formules. Une échéance ne peut produire qu’une seule adhésion gratuite ou un seul devis. Chaque paiement reste soumis à la confirmation du parent. |
+| Heures incluses | Ouvrir `/parent/paiements/heures`, contrôler le solde avant et après imputation. Vérifier le refus d’une double utilisation et d’une séance déjà réglée. |
+| Remboursement | Vérifier [la procédure et le format de preuve](remboursement-abonnement.md). Les liens de remboursement du catalogue ouvrent le suivi des abonnements. Les remboursements de cours restent accessibles depuis les séances. |
+| Facturation | Contrôler la correspondance entre la pièce certifiée, le reçu initial et ses avoirs, selon le [guide FNE](fne.md). Les liens fiscaux sont destinés uniquement au parent concerné et à l’administration habilitée. |
+
 ## Vérifications complémentaires
 
 - **Parent** · Sur une séance annulée, choisir « Chercher un remplaçant ». Confirmer l’élève et un domicile validé. Contrôler la matière, le niveau et la durée. L’ancien répétiteur est exclu de cette recherche et de ses actualisations. Un changement manuel des critères lance une recherche ordinaire. Le parent doit accepter un nouveau devis. Aucun accord ni paiement antérieur n’est transféré.
@@ -60,11 +69,11 @@ Consulter le [guide de configuration et de recette](recette-finance-droits.md). 
 
 ## Environnement de recette
 
-1. Utiliser une base PostGIS isolée et Redis. Vérifier la cible avant toute migration. Les migrations additives `0023_school` à `0037_subscription_permissions` ne chargent aucun contenu de démonstration.
+1. Utiliser une base PostGIS isolée et Redis. Vérifier la cible avant toute migration. Les migrations additives `0023_school` à `0038_subscription_services` ne chargent aucun contenu de démonstration.
 2. Depuis `apps/services/api`, lancer `python manage.py makemigrations --check --dry-run`, puis `python manage.py test core --noinput --parallel 2`. Les tests créent des données temporaires isolées. Sur une base de recette dédiée, vérifier le plan avec `python manage.py migrate --plan` avant application.
 3. Depuis `apps/flutter`, lancer `flutter analyze` et `flutter test`. À la racine, lancer `python tests/requirements_catalog.py` pour vérifier les ID, les chemins déclarés et les références aux suites de tests, puis `node --test infra/vercel-test.mjs`. Vérifier les liens directs avec une session du bon rôle et du mauvais rôle. Les tests navigateur locaux simulent uniquement la réponse anonyme du serveur.
 4. Valider manuellement sur de vrais appareils, mesurer la latence et vérifier la restauration. Faire examiner les durées de conservation, les transferts de données de mineurs et le traitement des demandes de droits. Valider les conditions financières, les intégrations externes et les textes légaux avant toute mise en service.
 
 ## Travaux encore ouverts
 
-Le catalogue inclut notamment les droits étendus du second responsable, les cours collectifs et la gestion administrative des remplacements, la facturation normalisée, les avantages à décompter et les remboursements d’abonnements, les campagnes externes, les fonctions IA, les médias et le SEO, le registre des écoles, les permissions supplémentaires pour les autres services et la reprise hors connexion. Les liens directs ne constituent pas une navigation Web complète avec historique et pages individuelles. Les essais locaux ne valident ni les engagements de disponibilité, ni la conformité juridique, ni les paiements réels, ni les publications sur les boutiques mobiles.
+Le catalogue inclut notamment les droits étendus du second responsable, les cours collectifs et la gestion administrative des remplacements, la certification automatique auprès de la DGI, le paiement des répétiteurs pour les heures couvertes et les virements de remboursement, les campagnes externes, les fonctions IA, les médias et le SEO, le registre des écoles, les permissions supplémentaires pour les autres services et la reprise hors connexion. Les liens directs ne constituent pas une navigation Web complète avec historique et pages individuelles. Les essais locaux ne valident ni les engagements de disponibilité, ni la conformité juridique, ni les paiements réels, ni les publications sur les boutiques mobiles.

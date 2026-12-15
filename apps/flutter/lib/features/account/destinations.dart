@@ -193,6 +193,13 @@ extension Destinations on AppState {
           () => _page('État de la plateforme', PlatformStatus(api: api)),
           guarded: false,
         );
+      if (path == '/admin/parents/remboursements' ||
+          path == '/admin/finances/remboursements')
+        _afterLoad(
+          () =>
+              _page('Remboursements des abonnements', PlanRefundDesk(api: api)),
+          guarded: false,
+        );
       if (path == '/admin/abonnements') _afterLoad(openPlans, guarded: false);
       if (path == '/admin/marketing' ||
           path == '/admin/marketing/calendrier-editorial')
@@ -234,6 +241,9 @@ extension Destinations on AppState {
       '/parent/recherche/historique': searchHistory,
       '/parent/recherche/favoris': savedTutors,
       '/parent/paiements/abonnement': openPlans,
+      '/parent/paiements/heures': openAllowance,
+      '/parent/paiements/remboursement': openPlanRefunds,
+      '/parent/paiements/suivi-remboursement': openPlanRefunds,
       '/parent/paiements/facture': openBilling,
       '/parent/paiements/historique': openBilling,
       '/parent/paiements': openBilling,

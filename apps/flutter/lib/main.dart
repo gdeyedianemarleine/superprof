@@ -13,6 +13,8 @@ import 'features/account/price_history.dart';
 import 'features/account/platform_status.dart';
 import 'features/account/payment_review.dart';
 import 'features/account/billing_desk.dart';
+import 'features/account/plan_refund_desk.dart';
+import 'features/account/allowance_desk.dart';
 import 'features/account/subscription_monitor.dart';
 import 'features/account/alert_center.dart';
 import 'features/account/campaign_desk.dart';

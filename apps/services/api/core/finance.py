@@ -32,7 +32,16 @@ from .models import (
 )
 
 ROUTES = {"admin/finance": "GET"}
-STATUSES = ("due", "declared", "confirmed", "jeko", "disputed", "pending", "review")
+STATUSES = (
+    "due",
+    "declared",
+    "confirmed",
+    "jeko",
+    "disputed",
+    "pending",
+    "review",
+    "allowance",
+)
 PAGE_SIZE = 20
 DAY = timedelta(days=1)
 
@@ -146,6 +155,12 @@ def classified(bookings, fixture):
                 ),
                 When(
                     normal & Q(payment="Réception confirmée"), then=Value("confirmed")
+                ),
+                When(
+                    payment="Couvert par abonnement",
+                    allowanceuse__isnull=False,
+                    checkout__isnull=True,
+                    then=Value("allowance"),
                 ),
                 When(normal & Q(payment="Déclaré payé"), then=Value("declared")),
                 When(normal & Q(payment=""), then=Value("due")),

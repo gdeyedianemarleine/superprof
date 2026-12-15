@@ -15,7 +15,7 @@ E013,Administration,Parents — recherche,/admin/parents/recherche,"Lien vers un
 E014,Administration,Parents — profil familial,/admin/parents/profil-familial,À rapprocher des parcours existants
 E015,Administration,Parents — paiements,/admin/parents/paiements,"Lien vers un parcours, recette requise"
 E016,Administration,Parents — abonnements,/admin/parents/abonnements,"Lien vers un parcours, recette requise"
-E017,Administration,Parents — remboursements,/admin/parents/remboursements,À rapprocher des parcours existants
+E017,Administration,Parents — remboursements,/admin/parents/remboursements,"Lien vers un parcours, recette requise"
 E018,Administration,Pédagogie,/admin/pedagogie,"Lien vers un parcours, recette requise"
 E019,Administration,Pédagogie — dossiers,/admin/pedagogie/dossiers,À rapprocher des parcours existants
 E020,Administration,Pédagogie — diagnostics,/admin/pedagogie/diagnostics,À rapprocher des parcours existants
@@ -37,7 +37,7 @@ E035,Administration,Finances — carte bancaire,/admin/finances/carte-bancaire,�
 E036,Administration,Finances — demandes retrait,/admin/finances/demandes-retrait,À rapprocher des parcours existants
 E037,Administration,Finances — validation reversement,/admin/finances/validation-reversement,À rapprocher des parcours existants
 E038,Administration,Finances — historique reversements,/admin/finances/historique-reversements,À rapprocher des parcours existants
-E039,Administration,Finances — remboursements,/admin/finances/remboursements,À rapprocher des parcours existants
+E039,Administration,Finances — remboursements,/admin/finances/remboursements,"Lien vers un parcours, recette requise"
 E040,Administration,Finances — doubles paiements,/admin/finances/doubles-paiements,À rapprocher des parcours existants
 E041,Administration,Finances — factures,/admin/finances/factures,"Lien vers un parcours, recette requise"
 E042,Administration,Finances — budgets,/admin/finances/budgets,À rapprocher des parcours existants
@@ -133,8 +133,8 @@ E131,Parent,Paiements — facture,/parent/paiements/facture,"Lien vers un parcou
 E132,Parent,Paiements — historique,/parent/paiements/historique,"Lien vers un parcours, recette requise"
 E133,Parent,Paiements — budget,/parent/paiements/budget,"Lien vers un parcours, recette requise"
 E134,Parent,Paiements — alerte budget,/parent/paiements/alerte-budget,"Lien vers un parcours, recette requise"
-E135,Parent,Paiements — remboursement,/parent/paiements/remboursement,À rapprocher des parcours existants
-E136,Parent,Paiements — suivi remboursement,/parent/paiements/suivi-remboursement,À rapprocher des parcours existants
+E135,Parent,Paiements — remboursement,/parent/paiements/remboursement,"Lien vers un parcours, recette requise"
+E136,Parent,Paiements — suivi remboursement,/parent/paiements/suivi-remboursement,"Lien vers un parcours, recette requise"
 E137,Parent,Suivi cours,/parent/suivi-cours,"Lien vers un parcours, recette requise"
 E138,Parent,Suivi cours — calendrier,/parent/suivi-cours/calendrier,"Lien vers un parcours, recette requise"
 E139,Parent,Suivi cours — prochaines séances,/parent/suivi-cours/prochaines-seances,"Lien vers un parcours, recette requise"

@@ -10,7 +10,7 @@ from django.db.models import F, OuterRef, Subquery, Value
 
 from .common import audit, limit, now, require
 from .family_budget import period
-from .models import Event, Settlement
+from .models import Event, Settlement, PlanRefund
 from .settlements import verified
 
 ADMIN = "admin/billing"
@@ -67,32 +67,49 @@ def _entries(owner, start, end, kind):
     receipt = lines(lessons, Subquery(evidence), "method", "lesson")
     subscription = lines(plans, F("paid_at"), "method", "subscription")
     credit = lines(returns, F("created"), "checkout__method", "credit", "checkout_id")
+    plan_returns = (
+        PlanRefund.objects.filter(
+            state="confirmed",
+            payment__in=plans,
+            confirmed_at__isnull=False,
+            amount__gt=0,
+            amount__lte=F("payment__amount"),
+            external_hash__isnull=False,
+            evidence_hash__isnull=False,
+        )
+        .exclude(external_hash="")
+        .exclude(evidence_hash="")
+    )
+    plan_credit = lines(
+        plan_returns, F("confirmed_at"), "payment__method", "plan_credit", "payment_id"
+    )
     if kind == "all":
-        rows = receipt.union(subscription, credit, all=True)
+        rows = receipt.union(subscription, credit, plan_credit, all=True)
     elif kind == "receipt":
         rows = receipt.union(subscription, all=True)
     else:
-        rows = credit
+        rows = credit.union(plan_credit, all=True)
     return rows.order_by("-issued", "category", "id").iterator(chunk_size=500)
 
 
 def _number(category, pk):
     # Stable across key rotations. Never used as authorization to fetch a row.
     fingerprint = sha256(f"minprof/{category}/{pk}".encode()).hexdigest()[:24].upper()
-    return ("A-" if category == "credit" else "R-") + fingerprint
+    return ("A-" if category in ("credit", "plan_credit") else "R-") + fingerprint
 
 
 def _document(row):
     category = row["category"]
-    credit = category == "credit"
+    credit = category in ("credit", "plan_credit")
+    source = "subscription" if category in ("subscription", "plan_credit") else "lesson"
     return dict(
         number=_number(category, row["id"]),
         kind="credit" if credit else "receipt",
-        source="lesson" if credit else category,
+        source=source,
         created=row["issued"],
         amount=row["amount"],
         method=row["channel"],
-        original=_number("lesson", row["origin"]) if credit else "",
+        original=_number(source, row["origin"]) if credit else "",
     )
 
 
@@ -155,7 +172,7 @@ def handle(r, p, id, s, d):
     selected = None
     for row in _entries(None if admin else s.owner, start, end, kind):
         totals["count"] += 1
-        credit = row["category"] == "credit"
+        credit = row["category"] in ("credit", "plan_credit")
         totals["credits" if credit else "receipts"] += row["amount"]
         visible = offset < totals["count"] <= offset + PAGE
         if not (visible or export):

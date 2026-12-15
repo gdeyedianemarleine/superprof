@@ -151,6 +151,7 @@ FINANCE_STATUSES = [
     "declared",
     "confirmed",
     "jeko",
+    "allowance",
     "disputed",
     "pending",
     "review",
@@ -2251,6 +2252,191 @@ for endpoint in ("admin/billing", "me/billing"):
         ),
     )
 
+RENEWAL_DETAILS = obj(
+    dict(
+        enabled=BOOL,
+        eligible=BOOL,
+        version=NUMBER,
+        enrollment=dict(UUID, nullable=True),
+        amount=NUMBER,
+        days=NUMBER,
+        name=TEXT,
+        expires=dict(STAMP, nullable=True),
+        reason=TEXT,
+    )
+)
+NEW_SCHEMAS["RenewalChoice"] = {
+    "oneOf": [
+        dict(
+            obj(
+                dict(
+                    enabled=dict(BOOL, enum=[True]),
+                    version=NUMBER,
+                    enrollment=UUID,
+                    amount=NUMBER,
+                    days=VERSION,
+                )
+            ),
+            additionalProperties=False,
+        ),
+        dict(
+            obj(dict(enabled=dict(BOOL, enum=[False]), version=NUMBER)),
+            additionalProperties=False,
+        ),
+    ]
+}
+NEW_OPERATIONS["me/renewal", "get"] = (
+    "Consentement au renouvellement",
+    None,
+    RENEWAL_DETAILS,
+)
+NEW_OPERATIONS["me/renewal", "post"] = (
+    "Activer ou retirer le renouvellement sans prélèvement",
+    "RenewalChoice",
+    RENEWAL_DETAILS,
+)
+NEW_SCHEMAS["HourUse"] = obj(
+    dict(enrollment=UUID, booking=UUID, version=VERSION, minutes=VERSION)
+)
+NEW_OPERATIONS["me/allowance", "get"] = (
+    "Crédit horaire et séances éligibles",
+    None,
+    obj(
+        dict(
+            active=BOOL,
+            enrollment=dict(UUID, nullable=True),
+            total=NUMBER,
+            used=NUMBER,
+            remaining=NUMBER,
+            expires=dict(STAMP, nullable=True),
+            items=many(
+                obj(
+                    dict(
+                        booking=UUID,
+                        version=VERSION,
+                        minutes=VERSION,
+                        subject=TEXT,
+                        start=STAMP,
+                        learner=TEXT,
+                        applied=BOOL,
+                    )
+                )
+            ),
+        )
+    ),
+)
+NEW_OPERATIONS["me/allowance", "post"] = (
+    "Imputer une séance terminée au forfait",
+    "HourUse",
+    obj(dict(used=NUMBER, remaining=NUMBER)),
+)
+REFUND_LINE = obj(
+    dict(
+        id=UUID,
+        version=VERSION,
+        created=STAMP,
+        state=dict(TEXT, enum=["pending", "approved", "declined", "confirmed"]),
+        amount=NUMBER,
+        reason=TEXT,
+        decision=TEXT,
+        name=TEXT,
+    )
+)
+REFUND_STATUS = obj(
+    dict(
+        amount=NUMBER,
+        available=NUMBER,
+        version=VERSION,
+        fullOnly=BOOL,
+        items=many(REFUND_LINE),
+    )
+)
+NEW_SCHEMAS["PlanRefundRequest"] = obj(
+    dict(amount=VERSION, reason=TEXT, version=VERSION)
+)
+NEW_SCHEMAS["PlanRefundDecision"] = obj(
+    dict(action=dict(TEXT, enum=["approve", "decline"]), decision=TEXT, version=VERSION)
+)
+NEW_OPERATIONS["me/plans/{id}/refunds", "get"] = (
+    "Solde et demandes de remboursement de la formule",
+    None,
+    REFUND_STATUS,
+)
+NEW_OPERATIONS["me/plans/{id}/refunds", "post"] = (
+    "Demander un remboursement de formule",
+    "PlanRefundRequest",
+    REFUND_STATUS,
+)
+READ_FILTERS["me/plan-payments"] = dict(page=VERSION)
+READ_FILTERS["admin/plan-refunds"] = dict(page=VERSION)
+NEW_OPERATIONS["me/plan-payments", "get"] = (
+    "Abonnements réglés",
+    None,
+    obj(
+        dict(
+            page=VERSION,
+            more=BOOL,
+            items=many(
+                obj(dict(enrollment=UUID, name=TEXT, paid=STAMP, amount=NUMBER))
+            ),
+        )
+    ),
+)
+NEW_OPERATIONS["admin/plan-refunds", "get"] = (
+    "Demandes de remboursement des abonnements",
+    None,
+    obj(dict(page=VERSION, more=BOOL, items=many(REFUND_LINE))),
+)
+NEW_OPERATIONS["admin/plan-refunds/{id}/decision", "post"] = (
+    "Statuer sur un remboursement sans ordre de virement",
+    "PlanRefundDecision",
+    obj(dict(state=TEXT)),
+)
+NEW_OPERATIONS["admin/plan-refunds/{id}/references", "get"] = (
+    "Consulter les références après approbation",
+    None,
+    obj(
+        dict(
+            refund_id=UUID,
+            request_id=UUID,
+            beneficiary=UUID,
+            amount=VERSION,
+            currency=dict(TEXT, enum=["XOF"]),
+        )
+    ),
+)
+FISCAL_FIELDS = dict(
+    number=dict(TEXT, pattern="^[RA]-[A-F0-9]{24}$"),
+    amount=VERSION,
+    reference=TEXT,
+    url=TEXT,
+)
+FISCAL_LINK = obj(
+    dict(
+        **FISCAL_FIELDS,
+        kind=TEXT,
+        source=TEXT,
+        original=TEXT,
+        linked=BOOL,
+        originalReference=TEXT
+    )
+)
+NEW_SCHEMAS["FiscalAttachment"] = obj(
+    dict(**FISCAL_FIELDS, month=MONTH, checked=dict(BOOL, enum=[True]))
+)
+for endpoint in ("me/fne", "admin/fne"):
+    READ_FILTERS[endpoint] = dict(month=MONTH, number=FISCAL_FIELDS["number"])
+    NEW_OPERATIONS[endpoint, "get"] = (
+        "Vérifier le rattachement d’une pièce FNE",
+        None,
+        FISCAL_LINK,
+    )
+NEW_OPERATIONS["admin/fne", "post"] = (
+    "Rattacher une pièce FNE après contrôle manuel",
+    "FiscalAttachment",
+    FISCAL_LINK,
+)
+
 OPERATIONS.update(NEW_OPERATIONS)
 
 
@@ -2301,7 +2487,16 @@ def enrich(schema: dict) -> dict:
             if method == "get":
                 for key, kind in READ_FILTERS.get(route, {}).items():
                     op["parameters"].append(
-                        {"in": "query", "name": key, "schema": kind}
+                        {
+                            "in": "query",
+                            "name": key,
+                            "schema": kind,
+                            **(
+                                {"required": True}
+                                if route in ("me/fne", "admin/fne")
+                                else {}
+                            ),
+                        }
                     )
             if method == "put" and route == "me/budget":
                 op["parameters"].append(

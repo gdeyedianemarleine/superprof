@@ -78,6 +78,19 @@ def cleanup():
 
 
 @app.task
+def renew_subscriptions():
+    from .renewal import process_due
+
+    process_due()
+
+
+app.conf.beat_schedule["renewals"] = {
+    "task": "core.tasks.renew_subscriptions",
+    "schedule": 300.0,
+}
+
+
+@app.task
 def check_payments():
     from .checkout import reconcile
     from .paid_plans import reconcile as reconcile_plans

@@ -4,6 +4,7 @@ import 'cms_desk.dart';
 import 'platform_status.dart';
 import 'payment_review.dart';
 import 'billing_desk.dart';
+import 'plan_refund_desk.dart';
 import 'subscription_monitor.dart';
 import 'campaign_desk.dart';
 import 'plan_desk.dart';
@@ -488,6 +489,7 @@ class _OperationsPanelState extends State<OperationsPanel> {
       return;
     }
     final screen = switch (name) {
+      'planRefunds' => PlanRefundDesk(api: widget.api),
       'billing' => BillingDesk(api: widget.api, admin: true),
       'subscriptions' => SubscriptionMonitor(api: widget.api),
       'paymentReview' => PaymentReview(api: widget.api),
@@ -840,6 +842,7 @@ const _toolGroups = {
     'finance',
     'paymentReview',
     'billing',
+    'planRefunds',
     'reservations',
   ],
   'Personnes et accès': ['users', 'team', 'journal', 'jobs'],
@@ -862,6 +865,11 @@ final Map<String, _Tool> _tools = {
   ..._desks,
 };
 const Map<String, _Tool> _desks = {
+  'planRefunds': (
+    label: 'Remboursements des abonnements',
+    icon: Icons.currency_exchange_outlined,
+    hint: 'Demandes, décisions et suivi des versements',
+  ),
   'billing': (
     label: 'Facturation',
     icon: Icons.receipt_long_outlined,

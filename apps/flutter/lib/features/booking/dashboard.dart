@@ -344,10 +344,16 @@ class _DashboardState extends State<_Dashboard> {
           'Réception confirmée' => 'confirmed',
           'Déclaré payé' => 'declared',
           'Confirmé par Jèko' => 'jeko',
+          'Couvert par abonnement' => 'allowance',
           _ => 'due',
         };
     int subtotal(String kind) => total(done.where((b) => category(b) == kind));
-    final gross = total(done);
+    final covered = done
+        .where((b) => b['payment'] == 'Couvert par abonnement')
+        .length;
+    final gross = total(
+      done.where((b) => b['payment'] != 'Couvert par abonnement'),
+    );
     Widget lineItem(String label, int amount) => Padding(
       padding: const EdgeInsets.only(top: 10),
       child: Wrap(
@@ -375,6 +381,12 @@ class _DashboardState extends State<_Dashboard> {
             muted,
           ),
           bold(money(gross), 28, green),
+          if (covered > 0)
+            txt(
+              'Séances couvertes par abonnement hors total · $covered',
+              14,
+              muted,
+            ),
           const Divider(),
           lineItem('Réception directe confirmée', subtotal('confirmed')),
           lineItem('Confirmé par Jèko', subtotal('jeko')),

@@ -125,9 +125,7 @@ def queue(params, fixture):
         and state in {"pending", "confirmed", "declined"}
         and re.fullmatch("[1-9][0-9]{0,7}", page)
     )
-    rows = Refund.objects.filter(
-        checkout__in=verified(fixture), state=state
-    )
+    rows = Refund.objects.filter(checkout__in=verified(fixture), state=state)
     if state == "pending":
         rows = rows.order_by("created", "pk")
     else:
@@ -305,6 +303,23 @@ def record_confirmation(evidence, *, verify):
         raise Failure("Preuve déjà affectée.", 409) from None
 
 
+def reserve_proof(external_hash, evidence_hash, other):
+    """Sérialiser la consommation des preuves entre les deux registres."""
+    from django.db import connection
+    from django.db.models import Q
+
+    with connection.cursor() as cursor:
+        for key in sorted({int(v[:15], 16) for v in (external_hash, evidence_hash)}):
+            cursor.execute("SELECT pg_advisory_xact_lock(%s)", [key])
+    require(
+        not other.objects.filter(
+            Q(external_hash=external_hash) | Q(evidence_hash=evidence_hash)
+        ).exists(),
+        "Preuve déjà affectée.",
+        409,
+    )
+
+
 @transaction.atomic
 def _post(proof, fingerprint):
     checkout = one(verified(False), request_id=proof.request_id)
@@ -323,6 +338,9 @@ def _post(proof, fingerprint):
         external_hash=sha256(proof.external_id.encode()).hexdigest(),
         evidence_hash=fingerprint,
     )
+    from .refund_models import PlanRefund
+
+    reserve_proof(fields["external_hash"], fingerprint, PlanRefund)
     prior = Settlement.objects.filter(external_hash=fields["external_hash"]).first()
     if prior:
         require(
