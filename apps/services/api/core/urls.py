@@ -12,6 +12,7 @@ from . import (
     professional,
     homework,
     price_history,
+    payment_review,
     platform_status,
     school,
     campaigns,
@@ -56,6 +57,7 @@ routes = {
     **professional.ROUTES,
     **homework.ROUTES,
     **price_history.ROUTES,
+    **payment_review.ROUTES,
     **platform_status.ROUTES,
     **school.ROUTES,
     **campaigns.ROUTES,
@@ -198,6 +200,7 @@ def dispatch(r, p, id, s, d):
         professional,
         homework,
         price_history,
+        payment_review,
         platform_status,
         school,
         campaigns,
@@ -589,6 +592,24 @@ def dispatch(r, p, id, s, d):
             )
             f["subjects"] = titles
         f["grade"] = clean(f["grade"], 20)
+        if "replacement" in d:
+            only("parent")
+            require(isinstance(d["replacement"], str))
+            previous = one(
+                Booking.objects.select_related("quote", "tutor"),
+                pk=d["replacement"],
+                quote__parent=a,
+                state="Annulée",
+            )
+            require(not banned(a, previous.tutor), "Remplacement indisponible.", 403)
+            require(
+                h.confirmed
+                and titles == [previous.quote.filters["subject"]]
+                and f["grade"] == previous.quote.filters["grade"]
+                and f["duration"] == previous.quote.price["duration"],
+                "Vérifiez le lieu, la matière, la classe et la durée du cours.",
+            )
+            f["excludeTutor"] = str(previous.tutor_id)
         require(
             Offer.objects.filter(
                 subject__title__in=titles,
@@ -626,6 +647,11 @@ def dispatch(r, p, id, s, d):
         require(search.home.confirmed, "Confirmez un point précis avant la demande.")
         o = one(Offer.objects.select_related("subject"), pk=d["offer"])
         filters = search.filters.copy()
+        require(
+            filters.pop("excludeTutor", None) != str(o.tutor_id),
+            "Choisissez un autre répétiteur.",
+            409,
+        )
         for key in ("sort", "weights", "minRating", "publicName"):
             filters.pop(key, None)
         if "subjects" in filters:

@@ -12,6 +12,7 @@ class Inbox extends ChangeNotifier {
   List<Data> rows = [];
   final Set<String> _seen = {};
   int get unread => rows.where((e) => !_seen.contains(_key(e))).length;
+  bool isUnread(Data row) => !_seen.contains(_key(row));
   String _key(Data e) => e['id'] ?? jsonEncode(e);
   String _id = '';
   int _generation = 0, _attempt = 0;

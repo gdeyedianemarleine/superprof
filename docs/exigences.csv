@@ -134,15 +134,15 @@ A132,Géolocalisation — consentements GPS,À examiner,,,
 A133,Géolocalisation — durée partage,À examiner,,,
 A134,Géolocalisation — positions incohérentes,À examiner,,,
 A135,Géolocalisation — rapports anonymisés,À examiner,,,
-A136,Finances — dashboard,À examiner,,,
-A137,Finances — transactions,À examiner,,,
+A136,Finances — dashboard,Travaux à valider,"Contrôle des demandes Jèko sur 7, 30 ou 90 jours, références internes et commissions vérifiées. Lecture journalisée, sans interrogation du prestataire.",apps/services/api/core/test_payment_review.py,apps/flutter/test/payment_review_test.dart
+A137,Finances — transactions,Travaux à valider,"Contrôle des demandes Jèko sur 7, 30 ou 90 jours, références internes et commissions vérifiées. Lecture journalisée, sans interrogation du prestataire.",apps/services/api/core/test_payment_review.py,apps/flutter/test/payment_review_test.dart
 A138,Finances — Wave,À examiner,,,
 A139,Finances — Orange Money,À examiner,,,
 A140,Finances — MTN Money,À examiner,,,
 A141,Finances — Moov Money,À examiner,,,
 A142,Finances — carte bancaire,À examiner,,,
 A143,Finances — espèces autorisées,À examiner,,,
-A144,Finances — commissions,À examiner,,,
+A144,Finances — commissions,Travaux à valider,"Contrôle des demandes Jèko sur 7, 30 ou 90 jours, références internes et commissions vérifiées. Lecture journalisée, sans interrogation du prestataire.",apps/services/api/core/test_payment_review.py,apps/flutter/test/payment_review_test.dart
 A145,Finances — commission catégorie,À examiner,,,
 A146,Finances — commission prestation,À examiner,,,
 A147,Finances — revenus nets,À examiner,,,
@@ -151,11 +151,11 @@ A149,Finances — demandes retrait,À examiner,,,
 A150,Finances — validation reversement,À examiner,,,
 A151,Finances — historique reversements,À examiner,,,
 A152,Finances — remboursements,À examiner,,,
-A153,Finances — échecs,À examiner,,,
-A154,Finances — attente,À examiner,,,
-A155,Finances — références,À examiner,,,
+A153,Finances — échecs,Travaux à valider,"Contrôle des demandes Jèko sur 7, 30 ou 90 jours, références internes et commissions vérifiées. Lecture journalisée, sans interrogation du prestataire.",apps/services/api/core/test_payment_review.py,apps/flutter/test/payment_review_test.dart
+A154,Finances — attente,Travaux à valider,"Contrôle des demandes Jèko sur 7, 30 ou 90 jours, références internes et commissions vérifiées. Lecture journalisée, sans interrogation du prestataire.",apps/services/api/core/test_payment_review.py,apps/flutter/test/payment_review_test.dart
+A155,Finances — références,Travaux à valider,"Contrôle des demandes Jèko sur 7, 30 ou 90 jours, références internes et commissions vérifiées. Lecture journalisée, sans interrogation du prestataire.",apps/services/api/core/test_payment_review.py,apps/flutter/test/payment_review_test.dart
 A156,Finances — doubles paiements,À examiner,,,
-A157,Finances — rapprochement,À examiner,,,
+A157,Finances — rapprochement,Travaux à valider,"Contrôle des demandes Jèko sur 7, 30 ou 90 jours, références internes et commissions vérifiées. Lecture journalisée, sans interrogation du prestataire.",apps/services/api/core/test_payment_review.py,apps/flutter/test/payment_review_test.dart
 A158,Finances — factures,À examiner,,,
 A159,Finances — reçus PDF,À examiner,,,
 A160,Finances — avoirs,À examiner,,,
@@ -168,7 +168,7 @@ A166,Finances — budgets,À examiner,,,
 A167,Finances — prévisions,À examiner,,,
 A168,Finances — export comptable,À examiner,,,
 A169,Finances — rapports,À examiner,,,
-A170,Finances — audit,À examiner,,,
+A170,Finances — audit,Travaux à valider,"Contrôle des demandes Jèko sur 7, 30 ou 90 jours, références internes et commissions vérifiées. Lecture journalisée, sans interrogation du prestataire.",apps/services/api/core/test_payment_review.py,apps/flutter/test/payment_review_test.dart
 A171,Abonnements — gratuit,Travaux à valider,"Gratuit et essais, devis sans débit pour les offres payantes.",apps/services/api/core/test_plans.py,apps/flutter/test/plan_desk_test.dart
 A172,Abonnements — Premium,Travaux à valider,"Gratuit et essais, devis sans débit pour les offres payantes.",apps/services/api/core/test_plans.py,apps/flutter/test/plan_desk_test.dart
 A173,Abonnements — professionnel,Travaux à valider,"Gratuit et essais, devis sans débit pour les offres payantes.",apps/services/api/core/test_plans.py,apps/flutter/test/plan_desk_test.dart
@@ -258,13 +258,13 @@ A256,Sécurité et support — médiation,À examiner,,,
 A257,Sécurité et support — incidents,À examiner,,,
 A258,Sécurité et support — signalements mineurs,À examiner,,,
 A259,Sécurité et support — administrateurs,À examiner,,,
-A260,Sécurité et support — rôles,À examiner,,,
-A261,Sécurité et support — permissions,À examiner,,,
+A260,Sécurité et support — rôles,Travaux à valider,"Rôles assistance et vérification. Attribution limitée au personnel, sans élévation au rôle administrateur.",apps/services/api/core/test_admin_dashboard.py,apps/flutter/test/admin_dashboard_test.dart
+A261,Sécurité et support — permissions,Travaux à valider,"Rôles assistance et vérification. Attribution limitée au personnel, sans élévation au rôle administrateur.",apps/services/api/core/test_admin_dashboard.py,apps/flutter/test/admin_dashboard_test.dart
 A262,Sécurité et support — MFA,À examiner,,,
-A263,Sécurité et support — connexions,À examiner,,,
-A264,Sécurité et support — sessions,À examiner,,,
-A265,Sécurité et support — révocation,À examiner,,,
-A266,Sécurité et support — audit,À examiner,,,
+A263,Sécurité et support — connexions,Travaux à valider,"Consultation des 50 dernières sessions actives hors administration. Révocation individuelle ou globale motivée, sans divulgation de jeton.",apps/services/api/core/test_admin_dashboard.py,apps/flutter/test/admin_dashboard_test.dart
+A264,Sécurité et support — sessions,Travaux à valider,"Consultation des 50 dernières sessions actives hors administration. Révocation individuelle ou globale motivée, sans divulgation de jeton.",apps/services/api/core/test_admin_dashboard.py,apps/flutter/test/admin_dashboard_test.dart
+A265,Sécurité et support — révocation,Travaux à valider,"Consultation des 50 dernières sessions actives hors administration. Révocation individuelle ou globale motivée, sans divulgation de jeton.",apps/services/api/core/test_admin_dashboard.py,apps/flutter/test/admin_dashboard_test.dart
+A266,Sécurité et support — audit,Travaux à valider,"Consultation des 50 dernières sessions actives hors administration. Révocation individuelle ou globale motivée, sans divulgation de jeton.",apps/services/api/core/test_admin_dashboard.py,apps/flutter/test/admin_dashboard_test.dart
 A267,Sécurité et support — erreurs,Travaux à valider,Diagnostic ponctuel en lecture seule. État local des configurations sans contrôle distant.,apps/services/api/core/test_platform_status.py,apps/flutter/test/platform_status_test.dart
 A268,Sécurité et support — surveillance API,Travaux à valider,Diagnostic ponctuel en lecture seule. État local des configurations sans contrôle distant.,apps/services/api/core/test_platform_status.py,apps/flutter/test/platform_status_test.dart
 A269,Sécurité et support — serveurs,Travaux à valider,Diagnostic ponctuel en lecture seule. État local des configurations sans contrôle distant.,apps/services/api/core/test_platform_status.py,apps/flutter/test/platform_status_test.dart
@@ -345,7 +345,7 @@ R068,Disponibilités — arrêt automatique,À examiner,,,
 R069,Disponibilités — conflit,À examiner,,,
 R070,Disponibilités — calendrier externe,Travaux à valider,Agenda des réservations. Durées prévues des séances terminées. Rappel par import ICS ponctuel.,,apps/flutter/test/agenda_desk_test.dart
 R071,Réservations — réception,À examiner,,,
-R072,Réservations — notification,À examiner,,,
+R072,Réservations — notification,Travaux à valider,"Centre privé de notifications, recherche et état de lecture limité à la session.",,apps/flutter/test/alert_center_test.dart
 R073,Réservations — besoin,À examiner,,,
 R074,Réservations — niveau,À examiner,,,
 R075,Réservations — zone,À examiner,,,
@@ -500,7 +500,7 @@ P008,Compte — photo,À examiner,,,
 P009,Compte — coordonnées,À examiner,,,
 P010,Compte — adresses,À examiner,,,
 P011,Compte — langue,À examiner,,,
-P012,Compte — notifications,À examiner,,,
+P012,Compte — notifications,Travaux à valider,"Centre privé de notifications, recherche et état de lecture limité à la session.",,apps/flutter/test/alert_center_test.dart
 P013,Compte — appareils,À examiner,,,
 P014,Compte — export données,À examiner,,,
 P015,Compte — suppression,À examiner,,,
@@ -614,7 +614,7 @@ P122,Réservation — contre-proposition,À examiner,,,
 P123,Réservation — modification,À examiner,,,
 P124,Réservation — report,À examiner,,,
 P125,Réservation — annulation,À examiner,,,
-P126,Réservation — remplacement,À examiner,,,
+P126,Réservation — remplacement,Travaux à valider,"Après annulation, recherche sur confirmation du parent avec exclusion du répétiteur précédent. Nouveau devis requis.",apps/services/api/core/tests.py,apps/flutter/test/replacement_test.dart
 P127,Réservation — renouvellement,À examiner,,,
 P128,Réservation — ancien répétiteur,À examiner,,,
 P129,Réservation — calendrier,Travaux à valider,Agenda des réservations. Durées prévues des séances terminées. Rappel par import ICS ponctuel.,,apps/flutter/test/agenda_desk_test.dart

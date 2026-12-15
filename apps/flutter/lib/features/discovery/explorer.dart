@@ -113,7 +113,7 @@ extension Discovery on AppState {
     await search();
   }
 
-  Future<void> search() async {
+  Future<void> search({String? replacement}) async {
     final subjects = requestedSubjects;
     if (home?['id'] == null ||
         child?['id'] == null ||
@@ -125,6 +125,7 @@ extension Discovery on AppState {
     subject = subjects.first;
     await feed.search({
       ...feed.preferences(planned: start != null),
+      if (replacement != null) 'replacement': replacement,
       'home': home!['id'],
       'grade': child!['grade'],
       if (subjects.length == 1) 'subject': subject else 'subjects': subjects,

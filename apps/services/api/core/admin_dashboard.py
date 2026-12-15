@@ -8,13 +8,14 @@ from django.core.management import call_command
 from django.db import transaction
 from django.db.models import Count, Q
 
-from .common import audit, clean, limit, now, one, require, seal
+from .common import audit, clean, digest, limit, now, one, require, seal
 from .lessons import BEFORE, CHECK, OPEN, RUN
 from .operations import OPERATIONS
 from .models import Account, Booking, Event, Session
 
 ROUTES = {
     "admin/accounts": "GET",
+    "admin/accounts/<uuid:id>/sessions": "GET",
     "admin/accounts/<uuid:id>/history": "GET",
     "admin/accounts/<uuid:id>/actions": "POST",
 }
@@ -24,8 +25,19 @@ PAGE_SIZE = 20
 LABELS = {
     "suspend": "Compte suspendu",
     "reactivate": "Compte réactivé",
+    "revoke_one": "Session individuelle révoquée",
     "revoke": "Sessions révoquées",
 }
+
+
+def _sessions(account):
+    return Session.objects.filter(owner=account, expires__gt=now()).order_by(
+        "-created", "-id"
+    )
+
+
+def _reference(session):
+    return digest(f"session-review/{session.owner_id}/{session.pk}")
 
 
 def _visible(actor):
@@ -157,6 +169,23 @@ def handle(r, p, id, s, d):
         "Administration interdite.",
         403,
     )
+    if p == "admin/accounts/<uuid:id>/sessions":
+        limit(f"account-sessions:{actor.pk}", 90, 60)
+        require(not r.query_params and not d)
+        target = one(_visible(actor), pk=id)
+        rows = list(_sessions(target)[:51])
+        return dict(
+            more=len(rows) > 50,
+            items=[
+                dict(
+                    reference=_reference(row),
+                    role=row.role,
+                    created=row.created,
+                    expires=row.expires,
+                )
+                for row in rows[:50]
+            ],
+        )
     if p == "admin/accounts/<uuid:id>/history":
         limit(f"account-history:{actor.pk}", 120, 60)
         target = one(_visible(actor), pk=id)
@@ -187,10 +216,14 @@ def handle(r, p, id, s, d):
 
     limit(f"account-action:{actor.pk}", 40, 60)
     action = d.get("action")
+    require(isinstance(action, str))
+    single = action == "revoke_one"
     role_action = action in ("grant", "remove")
     require(role_action or action in LABELS, "Action inconnue.")
     require(
-        set(d) == {"version", "action", "reason"} | ({"role"} if role_action else set())
+        set(d)
+        == {"version", "action", "reason"}
+        | ({"role"} if role_action else {"session"} if single else set())
     )
     require(type(d["version"]) is int)
     reason = clean(d["reason"], 300)
@@ -211,7 +244,26 @@ def handle(r, p, id, s, d):
         elif action == "reactivate":
             require(not account.active, "Compte déjà actif.", 409)
             account.active = True
-    Session.objects.filter(owner=account).delete()
+    if single:
+        require(
+            isinstance(d["session"], str) and re.fullmatch("[0-9a-f]{64}", d["session"])
+        )
+        target = next(
+            (
+                row
+                for row in _sessions(account).select_for_update()[:50]
+                if _reference(row) == d["session"]
+            ),
+            None,
+        )
+        require(
+            target is not None,
+            "Session terminée ou introuvable. Actualisez la liste.",
+            409,
+        )
+        target.delete()
+    else:
+        Session.objects.filter(owner=account).delete()
     account.version += 1
     account.save(update_fields=["active", "roles", "version"])
     # Seul le libellé normalisé apparaît dans le journal. La justification
@@ -219,7 +271,14 @@ def handle(r, p, id, s, d):
     event = Event.objects.create(actor=actor, resource=account.pk, action=label)
     audit(
         actor,
-        "Motif compte " + seal(dict(reason=reason, version=account.version)),
+        "Motif compte "
+        + seal(
+            dict(
+                reason=reason,
+                version=account.version,
+                **({"session": d["session"]} if single else {}),
+            )
+        ),
         event,
     )
-    return _row(account, 0)
+    return _row(account, _sessions(account).count() if single else 0)

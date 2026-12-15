@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'cms_desk.dart';
 import 'platform_status.dart';
+import 'payment_review.dart';
 import 'campaign_desk.dart';
 import 'plan_desk.dart';
 import 'recruitment_desk.dart';
@@ -484,6 +485,7 @@ class _OperationsPanelState extends State<OperationsPanel> {
       return;
     }
     final screen = switch (name) {
+      'paymentReview' => PaymentReview(api: widget.api),
       'status' => PlatformStatus(api: widget.api),
       'cms' => CmsDesk(api: widget.api),
       'jobs' => RecruitmentDesk(api: widget.api),
@@ -827,7 +829,13 @@ class _OperationsPanelState extends State<OperationsPanel> {
 }
 
 const _toolGroups = {
-  'Pilotage': ['overview', 'insights', 'finance', 'reservations'],
+  'Pilotage': [
+    'overview',
+    'insights',
+    'finance',
+    'paymentReview',
+    'reservations',
+  ],
   'Personnes et accès': ['users', 'team', 'journal', 'jobs'],
   'Offre et territoire': [
     'subjects',
@@ -847,6 +855,11 @@ final Map<String, _Tool> _tools = {
   ..._desks,
 };
 const Map<String, _Tool> _desks = {
+  'paymentReview': (
+    label: 'Contrôle des paiements',
+    icon: Icons.fact_check_outlined,
+    hint: 'Jèko, commissions, échecs et anomalies',
+  ),
   'status': (
     label: 'Supervision',
     icon: Icons.monitor_heart_outlined,

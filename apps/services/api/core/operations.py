@@ -46,6 +46,7 @@ OPERATIONS = {
     **{x: x for x in ("Secteur actif", "Secteur suspendu", "Secteur créé")},
     "Compte suspendu": "Compte suspendu",
     "Compte réactivé": "Compte réactivé",
+    "Session individuelle révoquée": "Session individuelle révoquée",
     "Sessions révoquées": "Sessions révoquées",
     "Rôle support attribué": "Accès assistance accordé",
     "Rôle support retiré": "Accès assistance retiré",

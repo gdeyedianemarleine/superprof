@@ -102,6 +102,38 @@ class Pilot(TransactionTestCase):
             with patch("core.geo.now", return_value=p.measured + sec(age)):
                 assert bool(self.search()["items"]) == (age == 89)
 
+    def test_parent_replacement(self):
+        previous = self.reserve()
+        ref = previous.split("/")[-1]
+        booking = Booking.objects.get(pk=ref)
+        api(self.p, "searches", dict(self.filters, replacement=ref), 404)
+        api(
+            self.p,
+            previous + "/actions",
+            dict(action="cancel", version=1, reason="Indisponible"),
+        )
+        other_home = api(self.other, "addresses")[0]["id"]
+        api(
+            self.other,
+            "searches",
+            dict(self.filters, home=other_home, replacement=ref),
+            404,
+        )
+        api(self.p, "searches", dict(self.filters, replacement=ref, duration=60), 422)
+        result = self.search(replacement=ref)
+        self.assertTrue(result["items"])
+        for response in (result, api(self.p, "searches/" + result["id"])):
+            self.assertNotIn(
+                str(booking.tutor_id), [row["tutor"] for row in response["items"]]
+            )
+        api(
+            self.p,
+            "quotes",
+            dict(search=result["id"], offer=str(booking.quote.offer_id)),
+            409,
+        )
+        api(self.p, "quotes", dict(search=result["id"], offer=result["items"][0]["id"]))
+
     def test_R06_R08_R10(self):
         Presence.objects.all().delete()
         start = (now() + mins(2880)).replace(hour=10)

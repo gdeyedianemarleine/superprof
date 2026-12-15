@@ -41,6 +41,27 @@ class AccountDashboard(TransactionTestCase):
         self.support = Account.objects.get(roles=["support"])
         self.real = Account.objects.create(phone="+2250100000100", roles=["parent"])
 
+    def test_selective_revocation(self):
+        tests.login(0, "parent")
+        path = f"{BASE}/{self.parent.pk}/sessions"
+        tests.api(self.p, path, status=403)
+        tests.api(self.admin, f"{BASE}/{self.actor.pk}/sessions", status=404)
+        rows = tests.api(self.admin, path)["items"]
+        self.assertGreaterEqual(len(rows), 2)
+        self.assertEqual(set(rows[0]), {"reference", "role", "created", "expires"})
+        for session in Session.objects.filter(owner=self.parent):
+            self.assertNotIn(str(session.pk), str(rows))
+            self.assertNotIn(session.digest, str(rows))
+        request = action("revoke_one", session=rows[0]["reference"])
+        tests.api(self.admin, route(self.awa), request, status=409)
+        result = tests.api(self.admin, route(self.parent), request)
+        self.assertEqual(result["sessions"], len(rows) - 1)
+        self.assertEqual(tests.api(self.admin, path)["items"], rows[1:])
+        tests.api(self.admin, route(self.parent), request, status=409)
+        history = tests.api(self.admin, f"{BASE}/{self.parent.pk}/history")
+        self.assertEqual(history[0]["operation"], "Session individuelle révoquée")
+        self.assertNotIn(request["session"], str(history))
+
     def test_personnel_and_redacted_history(self):
         path = f"{BASE}/{self.support.pk}/history"
         for client in (self.p, tests.login(3, "support")):

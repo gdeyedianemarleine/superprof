@@ -88,46 +88,9 @@ extension AccountView on AppState {
     final current = generation;
     await inbox.sync();
     if (!mounted || generation != current) return;
-    await sheet(
+    await _page(
       'Notifications',
-      (ctx) => ListenableBuilder(
-        listenable: inbox,
-        builder: (_, _) => Column(
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: txt(
-                    inbox.failed
-                        ? 'Actualisation impossible'
-                        : inbox.offline
-                        ? 'Actualisation toutes les 15 s'
-                        : 'En direct',
-                  ),
-                ),
-                IconButton(
-                  onPressed: inbox.sync,
-                  tooltip: 'Actualiser',
-                  icon: const Icon(Icons.refresh),
-                ),
-              ],
-            ),
-            if (inbox.unread > 0)
-              TextButton.icon(
-                onPressed: inbox.markRead,
-                icon: const Icon(Icons.done_all),
-                label: Text(tr('Tout marquer comme lu', 'Mark all as read')),
-              ),
-            if (inbox.rows.isEmpty && !inbox.failed)
-              txt('Aucune notification.'),
-            for (final e in inbox.rows)
-              ListTile(
-                title: txt(actionName(e['action'])),
-                subtitle: Text(dateStr(e['created'])),
-              ),
-          ],
-        ),
-      ),
+      AlertCenter(inbox: inbox, actionLabel: actionName, english: english),
     );
   }
 

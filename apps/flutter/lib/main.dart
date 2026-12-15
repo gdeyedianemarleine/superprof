@@ -10,6 +10,8 @@ import 'features/account/homework_desk.dart';
 import 'features/account/agenda_desk.dart';
 import 'features/account/price_history.dart';
 import 'features/account/platform_status.dart';
+import 'features/account/payment_review.dart';
+import 'features/account/alert_center.dart';
 import 'features/account/campaign_desk.dart';
 import 'features/account/neighbourhood.dart';
 import 'features/account/cms_desk.dart';
@@ -320,7 +322,7 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
     change(() {});
   }
 
-  Future<void> visit(int i) async {
+  Future<void> visit(int i, {String? replacement}) async {
     if (i == tab || i < 0 || i > (staff ? 1 : 5)) return;
     final session = generation;
     if (i != 0) {
@@ -329,7 +331,8 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
     }
     if (!mounted || generation != session) return;
     change(() => tab = i);
-    if (i == 0 && parent && child != null && home != null) search();
+    if (i == 0 && parent && child != null && home != null)
+      search(replacement: replacement);
     if (!staff && (i == 1 || i == 2 || i == 4 || i == 5)) {
       final list = await api.call('bookings');
       if (generation == session) change(() => bookings = list);

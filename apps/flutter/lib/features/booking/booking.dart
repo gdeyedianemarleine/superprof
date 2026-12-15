@@ -30,6 +30,33 @@ const actions = {
 String actionName(String x) => actions[x] ?? x;
 
 extension BookingView on AppState {
+  bool canReplace(Data b) =>
+      parent &&
+      b['state'] == 'Annulée' &&
+      b['blocked'] != true &&
+      b['id'] is String &&
+      b['child'] is String &&
+      b['subject'] is String &&
+      b['grade'] is String &&
+      b['price']?['duration'] is int;
+
+  Future<void> findReplacement(Data b) async {
+    if (!canReplace(b)) return;
+    // Never replay a quote, private notes, a teacher identity or a past consent.
+    await _replaySearch(
+      {
+        'subjects': [b['subject']],
+        'grade': b['grade'],
+        'duration': b['price']['duration'],
+        'radius': radius,
+        'budget': budget,
+        'planned': false,
+      },
+      replacementChild: b['child'],
+      replacement: b['id'],
+    );
+  }
+
   List<String> possible(Data b) {
     final s = b['state'];
     final pendingAbsence =
@@ -373,6 +400,14 @@ extension BookingView on AppState {
                 _ => 'Séance annulée',
               }),
               txt('Frais d’annulation · 0 F CFA', 15, green),
+              if (canReplace(b)) ...[
+                gap,
+                button(
+                  tr('Chercher un remplaçant', 'Find another tutor'),
+                  busy ? null : () => findReplacement(b),
+                  icon: Icons.person_search_outlined,
+                ),
+              ],
               if (!blocked &&
                   cancelledBy == role &&
                   (b['cancel_reason'] ?? '') != '')

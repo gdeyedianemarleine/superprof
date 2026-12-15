@@ -105,18 +105,42 @@ extension RecentSearches on AppState {
     }
   }
 
-  Future<void> _replaySearch(Data filters) async {
+  Future<void> _replaySearch(
+    Data filters, {
+    String? replacementChild,
+    String? replacement,
+  }) async {
+    final replacing = replacementChild != null;
+    final locations = homes
+        .where((h) => !replacing || h['confirmed'] == true)
+        .toList();
     final current = generation;
     bool active() => mounted && parent && current == generation;
     final eligible = children
-        .where((c) => c['grade'] == filters['grade'])
+        .where(
+          (c) =>
+              c['grade'] == filters['grade'] &&
+              (!replacing || c['id'] == replacementChild),
+        )
         .toList();
     final subjects = List<String>.from(filters['subjects']);
     if (!subjects.every((s) => me!['subjects'].contains(s))) {
       say('Une matière n’est plus proposée. Modifiez votre recherche.');
       return;
     }
-    if (eligible.isEmpty || homes.isEmpty) {
+    if (replacing && eligible.isEmpty) {
+      say(
+        'La classe de cet élève a changé ou sa fiche est indisponible. Lancez une nouvelle recherche.',
+      );
+      return;
+    }
+    if (replacing && locations.isEmpty) {
+      say(
+        'Confirmez un lieu de cours dans vos adresses avant de chercher un remplaçant.',
+      );
+      return;
+    }
+    if (eligible.isEmpty || locations.isEmpty) {
       say(
         'Ajoutez un lieu et un élève en ${filters["grade"]} avant de relancer cette recherche.',
       );
@@ -125,11 +149,25 @@ extension RecentSearches on AppState {
     Data? learner, address;
     DateTime? when;
     final ok = await sheet<bool>(
-      'Confirmer une nouvelle recherche',
+      replacing ? 'Trouver un remplaçant' : 'Confirmer une nouvelle recherche',
       (ctx) => StatefulBuilder(
         builder: (ctx, set) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (replacing) ...[
+              txt(
+                'Choisissez un autre répétiteur dans les résultats. Chaque demande nécessite un nouveau devis et un nouvel accord.',
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Planifier pour plus tard'),
+                value: filters['planned'],
+                onChanged: (value) => set(() {
+                  filters['planned'] = value;
+                  when = null;
+                }),
+              ),
+            ],
             _recentCriteria(filters),
             space,
             bold('Pour quel élève ?'),
@@ -141,7 +179,7 @@ extension RecentSearches on AppState {
                 onTap: () => set(() => learner = c),
               ),
             bold('Où aura lieu le cours ?'),
-            for (final h in homes)
+            for (final h in locations)
               ListTile(
                 title: Text("${h['label']} · ${h['area']}"),
                 selected: h == address,
@@ -220,9 +258,9 @@ extension RecentSearches on AppState {
       start = when;
     });
     if (tab == 0) {
-      await search();
+      await search(replacement: replacement);
     } else {
-      await visit(0);
+      await visit(0, replacement: replacement);
     }
   }
 }

@@ -12,9 +12,9 @@ Les liens de la rubrique [Parcours](parcours.csv) correspondent aux chemins prop
 
 ## Lire les tableaux de suivi
 
-- [715 exigences](exigences.csv) dont 199 rattachées aux travaux de cette branche. Les colonnes de tests indiquent les suites du module. Une référence à une suite ne garantit pas la couverture de chaque scénario du cahier.
+- [715 exigences](exigences.csv) dont 216 rattachées aux travaux de cette branche. Les colonnes de tests indiquent les suites du module. Une référence à une suite ne garantit pas la couverture de chaque scénario du cahier.
 - [165 écrans proposés](parcours.csv) dont 70 chemins ouvrent un parcours Flutter. Plusieurs chemins aboutissent au même tableau, à un menu ou à un sélecteur. Les détails se choisissent après authentification. Les autres chemins restent à rapprocher des écrans existants.
-- [Contrat API](openapi.json) avec 57 opérations ajoutées. Certaines réponses sont encore décrites comme des objets génériques.
+- [Contrat API](openapi.json) avec 59 opérations ajoutées. Certaines réponses sont encore décrites comme des objets génériques.
 
 La mention « À examiner » indique qu’il faut comparer le comportement actuel aux critères du cahier. Aucune ligne ne vaut validation de production. Pour la recette, vérifier par ID le cas nominal, la saisie invalide, le refus d’accès, l’interruption réseau et les conflits éventuels.
 
@@ -47,6 +47,13 @@ La mention « À examiner » indique qu’il faut comparer le comportement actue
 | Répétiteur | Profil professionnel et tarifs | Prévisualiser les qualifications déclarées, publier puis retirer. Contrôler le journal des tarifs à partir du premier changement enregistré. |
 | Administration Web | État de la plateforme | Vérifier les migrations, la latence SQL et la présence des paramètres. La présence de clés ne confirme pas le fonctionnement des services externes. |
 
+## Vérifications complémentaires
+
+- **Parent** · Sur une séance annulée, choisir « Chercher un remplaçant ». Confirmer l’élève et un domicile validé. Contrôler la matière, le niveau et la durée. L’ancien répétiteur est exclu de cette recherche et de ses actualisations. Un changement manuel des critères lance une recherche ordinaire. Le parent doit accepter un nouveau devis. Aucun accord ni paiement antérieur n’est transféré.
+- **Parents et répétiteurs** · Dans Notifications, rechercher avec et sans accents, filtrer les événements non lus et tester la perte de connexion. Le centre présente les 50 derniers événements. Le statut de lecture est local à la session.
+- **Administration Web** · Ouvrir « Contrôle des paiements » ou `/admin/finances/controle`. La période de 7, 30 ou 90 jours porte sur la création des demandes. Les montants tiennent compte des opérations confirmées jusqu’à la consultation. Le filtre par état s’applique à la liste. Les totaux portent sur toute la période. Les références sont internes. La lecture ne contacte pas Jèko et ne déclenche aucun mouvement de fonds. Tester les volumes avant déploiement, chaque consultation parcourt les demandes de la période.
+- **Administration Web** · Dans Utilisateurs, ouvrir « Sessions en cours ». Sélectionner une session de test, saisir un motif sans données personnelles et vérifier qu’une seconde session du même compte reste active. Contrôler l’historique et le refus d’une répétition périmée. La liste est limitée aux 50 sessions actives les plus récentes et exclut les comptes administrateurs.
+
 ## Environnement de recette
 
 1. Utiliser une base PostGIS isolée et Redis. Vérifier la cible avant toute migration. Les migrations additives `0023_school` à `0036_grade_change` ne chargent aucun contenu de démonstration.
@@ -56,4 +63,4 @@ La mention « À examiner » indique qu’il faut comparer le comportement actue
 
 ## Travaux encore ouverts
 
-Le catalogue inclut notamment les droits étendus du second responsable, les cours collectifs et remplacements, la facturation et les abonnements payants, les campagnes externes, les fonctions IA, les médias et le SEO, le registre des écoles, les permissions administratives fines et la reprise hors connexion. Les liens directs ne constituent pas une navigation Web complète avec historique et pages individuelles. Les essais locaux ne valident ni les engagements de disponibilité, ni la conformité juridique, ni les paiements réels, ni les publications sur les boutiques mobiles.
+Le catalogue inclut notamment les droits étendus du second responsable, les cours collectifs et la gestion administrative des remplacements, la facturation et les abonnements payants, les campagnes externes, les fonctions IA, les médias et le SEO, le registre des écoles, les permissions administratives fines et la reprise hors connexion. Les liens directs ne constituent pas une navigation Web complète avec historique et pages individuelles. Les essais locaux ne valident ni les engagements de disponibilité, ni la conformité juridique, ni les paiements réels, ni les publications sur les boutiques mobiles.

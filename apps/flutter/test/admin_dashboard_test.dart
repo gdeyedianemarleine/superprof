@@ -68,6 +68,18 @@ class _Admin extends Api {
           },
         ],
       };
+    if (route.endsWith('/sessions'))
+      return {
+        'items': <Data>[
+          {
+            'reference': 'session-ref',
+            'role': 'support',
+            'created': '2026-01-24T11:30:00Z',
+            'expires': '2026-01-25T11:30:00Z',
+          },
+        ],
+        'more': false,
+      };
     if (route.endsWith('/history')) {
       return [
         {
@@ -191,6 +203,24 @@ void main() {
       expect(api.path, 'admin/accounts?page=1');
     },
   );
+  testWidgets('Révocation individuelle motivée sans modifier les rôles', (
+    t,
+  ) async {
+    final api = await _open(t, width: 1100);
+    await tap(t, 'Utilisateurs');
+    await tap(t, 'Sessions en cours');
+    await tap(t, 'Fermer cette session');
+    expect(find.textContaining('Seule cette session'), findsOneWidget);
+    await t.enterText(find.byType(TextFormField), 'Appareil déclaré perdu');
+    await tap(t, 'Confirmer');
+    expect(api.commands.single, {
+      'path': 'admin/accounts/abcdef02-1234/actions',
+      'action': 'revoke_one',
+      'version': 2,
+      'session': 'session-ref',
+      'reason': 'Appareil déclaré perdu',
+    });
+  });
   testWidgets('Recherche par référence et échec de révocation sur mobile', (
     t,
   ) async {

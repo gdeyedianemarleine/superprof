@@ -188,6 +188,13 @@ extension _Access on _OperationsPanelState {
               else
                 command('Réactiver', 'reactivate'),
               if (item['sessions'] > 0)
+                button(
+                  'Sessions en cours',
+                  () => chooseSession(item),
+                  secondary: true,
+                  icon: Icons.devices,
+                ),
+              if (item['sessions'] > 0)
                 command('Révoquer les sessions', 'revoke'),
               if (staff)
                 for (final r in _staffRoles)
@@ -200,6 +207,76 @@ extension _Access on _OperationsPanelState {
         ],
       ),
       padding: 16,
+    );
+  }
+
+  Future<void> chooseSession(Data item) async {
+    final current = widget.api.sessionId;
+    final request = widget.api.call("admin/accounts/${item['id']}/sessions");
+    final selected = await showDialog<Data>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Sessions en cours · ${_accountLabel(item)}'),
+        scrollable: true,
+        content: SizedBox(
+          width: 460,
+          child: FutureBuilder<dynamic>(
+            future: request,
+            builder: (_, snapshot) {
+              if (snapshot.hasError) {
+                if (snapshot.error is SessionExpired) {
+                  return TextButton(
+                    onPressed: () => Navigator.pop(ctx, {'expired': true}),
+                    child: const Text('Session expirée. Se reconnecter'),
+                  );
+                }
+                return txt(
+                  'Impossible de charger les sessions. Fermez puis réessayez.',
+                );
+              }
+              if (!snapshot.hasData) return const LinearProgressIndicator();
+              final Data data = snapshot.data;
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (data['items'].isEmpty) txt('Aucune session en cours.'),
+                  if (data['more'] == true)
+                    txt('Les 50 sessions les plus récentes sont affichées.'),
+                  for (final Data row in data['items']) ...[
+                    bold(_roles[row['role']] ?? 'Autre rôle'),
+                    txt("Début le ${dateStr(row['created'])} GMT", 14),
+                    txt("Fin le ${dateStr(row['expires'])} GMT", 14, muted),
+                    TextButton.icon(
+                      onPressed: () => Navigator.pop(ctx, row),
+                      icon: const Icon(Icons.logout),
+                      label: const Text('Fermer cette session'),
+                    ),
+                    const Divider(),
+                  ],
+                ],
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Retour'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || current != widget.api.sessionId || selected == null) return;
+    if (selected['expired'] == true) {
+      widget.onExpired?.call();
+      return;
+    }
+    await changeAccount(
+      item,
+      "Fermer la session du ${dateStr(selected['created'])} GMT",
+      'revoke_one',
+      selected['reference'],
     );
   }
 
@@ -223,7 +300,10 @@ extension _Access on _OperationsPanelState {
           await widget.api.call("admin/accounts/${item['id']}/actions", {
             'version': item['version'],
             'action': action,
-            if (value != null) 'role': value,
+            if (action == 'revoke_one')
+              'session': value
+            else if (value != null)
+              'role': value,
             'reason': reason,
           });
         },
@@ -314,7 +394,9 @@ class _AccessDialogState extends State<_AccessDialog> {
                 'Le compte pourra se reconnecter avec ses rôles actuels. Les réservations annulées ne seront pas rétablies.',
               ),
             txt(
-              'Toutes les sessions de ce compte seront révoquées. Cette opération sera enregistrée.',
+              widget.action == 'revoke_one'
+                  ? 'Seule cette session sera fermée. Les autres resteront actives. Cette opération sera enregistrée.'
+                  : 'Toutes les sessions de ce compte seront révoquées. Cette opération sera enregistrée.',
             ),
             space,
             txt(

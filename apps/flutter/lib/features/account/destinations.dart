@@ -175,6 +175,11 @@ extension Destinations on AppState {
     entryPath = '/';
     if (role == 'admin') {
       adminSection = adminSections[path] ?? 'overview';
+      if (path == '/admin/finances/controle')
+        _afterLoad(
+          () => _page('Contrôle des paiements', PaymentReview(api: api)),
+          guarded: false,
+        );
       if (path == '/admin/securite-et-support/configuration')
         _afterLoad(
           () => _page('État de la plateforme', PlatformStatus(api: api)),

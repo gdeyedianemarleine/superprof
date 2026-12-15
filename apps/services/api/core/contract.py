@@ -410,6 +410,7 @@ def schemas():
         "SearchFilters": obj(
             dict(
                 home=UUID,
+                replacement=UUID,
                 subject=TEXT,
                 subjects=SUBJECTS,
                 sort=dict(
@@ -435,6 +436,7 @@ def schemas():
                 start=dict(STAMP, nullable=True),
             ),
             optional=(
+                "replacement",
                 "subject",
                 "subjects",
                 "language",
@@ -554,6 +556,16 @@ def schemas():
         ),
         "AccountAction": {
             "oneOf": [
+                dict(
+                    obj(
+                        dict(
+                            **ACCOUNT_FIELDS,
+                            action=dict(TEXT, enum=["revoke_one"]),
+                            session=dict(TEXT, pattern="^[0-9a-f]{64}$")
+                        )
+                    ),
+                    additionalProperties=False,
+                ),
                 dict(
                     obj(
                         dict(
@@ -1997,6 +2009,63 @@ NEW_OPERATIONS.update(
     }
 )
 
+NEW_OPERATIONS["admin/accounts/{id}/sessions", "get"] = (
+    "Sessions actives du compte, les 50 plus récentes",
+    None,
+    obj(
+        dict(
+            more=BOOL,
+            items=many(
+                obj(dict(reference=TEXT, role=TEXT, created=STAMP, expires=STAMP))
+            ),
+        )
+    ),
+)
+READ_FILTERS["admin/payment-review"] = dict(
+    page=VERSION,
+    days=dict(VERSION, enum=[7, 30, 90]),
+    status=dict(TEXT, enum=["all", "paid", "pending", "failed", "review", "cancelled"]),
+)
+NEW_OPERATIONS["admin/payment-review", "get"] = (
+    "Contrôle des paiements Jèko",
+    None,
+    obj(
+        dict(
+            days=VERSION,
+            page=VERSION,
+            more=BOOL,
+            updated=STAMP,
+            totals=obj(
+                {
+                    name: NUMBER
+                    for name in (
+                        "paid",
+                        "pending",
+                        "failed",
+                        "review",
+                        "cancelled",
+                        "gross",
+                        "commission",
+                        "transferred",
+                        "refunded",
+                    )
+                }
+            ),
+            items=many(
+                obj(
+                    dict(
+                        reference=TEXT,
+                        created=STAMP,
+                        amount=NUMBER,
+                        method=TEXT,
+                        status=TEXT,
+                        reason=TEXT,
+                    )
+                )
+            ),
+        )
+    ),
+)
 READ_FILTERS["public/subjects"] = dict(
     page=VERSION, area=TEXT, q=dict(TEXT, maxLength=80), grade=dict(TEXT, maxLength=20)
 )
