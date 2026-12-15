@@ -1,11 +1,12 @@
 from unittest.mock import patch
 
-from django.test import TransactionTestCase, Client
+from django.test import TransactionTestCase, Client, SimpleTestCase
 from .tests import api
 from . import tests
 from .models import Consent, Home, Presence
 from .territories import select
 from .gazetteer import nearest
+from .boundaries import build_grid, resolve, UNKNOWN
 
 CODE = "ci2288105"
 GPS = {"lat": 5.138251, "lon": -5.021231, "consent": True}
@@ -38,6 +39,10 @@ class NationalDirectory(TransactionTestCase):
         before = [model.objects.count() for model in (Consent, Home, Presence)]
         result = api(self.p, "locations/reverse", GPS)
         self.assertEqual(result["name"], "Grand-Lahou")
+        self.assertEqual(result["boundary"], "Lahou-Kpanda")
+        self.assertEqual(result["boundary_id"], 19619176)
+        self.assertTrue(result["boundary_uncertain"])
+        self.assertEqual(resolve(5.2, -5), ("Grand-Lahou", 19619172, True))
         self.assertNotEqual(result["lat"], GPS["lat"])
         self.assertEqual(result["distance_m"], 0)
         self.assertEqual(
@@ -77,3 +82,38 @@ class NationalDirectory(TransactionTestCase):
         )
         self.assertEqual(response["name"], place["name"])
         self.assertEqual(response["distance_m"], 0)
+        self.assertEqual(response["boundary"], "Cocody")
+        self.assertFalse(response["boundary_uncertain"])
+
+
+class Boundaries(SimpleTestCase):
+    outer = [[-5, 5], [-4, 5], [-4, 6], [-5, 6], [-5, 5]]
+    inner = [[-4.7, 5.3], [-4.7, 5.7], [-4.3, 5.7], [-4.3, 5.3], [-4.7, 5.3]]
+
+    def test_boundary_holes_and_rounding(self):
+        other = [[1, 1], [1, 2], [2, 2], [2, 1], [1, 1]]
+        geometry = dict(
+            type="MultiPolygon", coordinates=[[self.outer, self.inner], [other]]
+        )
+        with patch(
+            "core.boundaries.index",
+            return_value=build_grid([["A", 1, geometry, False]]),
+        ):
+            self.assertEqual(resolve(5.2, -4.9), ("A", 1, False))
+            self.assertEqual(resolve(1.5, 1.5), ("A", 1, False))
+            self.assertEqual(resolve(5.5, -4.5), UNKNOWN)
+            self.assertEqual(resolve(5.3, -4.5), UNKNOWN)
+            self.assertEqual(resolve(5.99, -4.9999), UNKNOWN)
+            self.assertEqual(resolve(5, -5), UNKNOWN)
+            self.assertEqual(resolve(0, 0), UNKNOWN)
+
+    def test_boundary_uncertain_and_overlap(self):
+        area = dict(type="Polygon", coordinates=[self.outer])
+        for items in [
+            [["A", 1, area, True]],
+            [["A", 1, area, False], ["B", 2, area, False]],
+        ]:
+            with patch("core.boundaries.index", return_value=build_grid(items)):
+                self.assertEqual(
+                    resolve(5.2, -4.9), ("A", 1, True) if len(items) == 1 else UNKNOWN
+                )

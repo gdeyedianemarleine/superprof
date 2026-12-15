@@ -1,5 +1,9 @@
 # Démonstration avec deux sessions
 
+### Trouver un lieu et ouvrir un secteur
+
+Dans Explorer ou Disponibilité, toucher Me situer. La recherche par nom fonctionne sans GPS. Le bouton de lecture en haut de l’écran ouvre le guide animé. L’administration dispose de la rubrique Secteurs. [Voir la V14 en images](supervision14.md).
+
 ### Suivre les séances et les reversements
 
 Dans Bilan, choisir Forfaits de suivi côté famille ou Reversements Jèko côté enseignant. Dans Compte, sélectionner English pour essayer la navigation bilingue. [Parcours et captures de la V13](supervision13.md).

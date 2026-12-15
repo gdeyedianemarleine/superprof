@@ -1,5 +1,6 @@
 """Recherche nationale distincte du partage de présence d’un répétiteur."""
 
+from .boundaries import resolve
 from .common import limit, require, clean
 from .gazetteer import nearest, normalize, search
 
@@ -19,4 +20,7 @@ def handle(request, path, session, data):
     require(-90 <= lat <= 90 and -180 <= lon <= 180)
     place = nearest(lat, lon)
     require(place, "Aucun repère répertorié à moins de 15 km.", 404)
+    place["boundary"], place["boundary_id"], place["boundary_uncertain"] = resolve(
+        lat, lon
+    )
     return place

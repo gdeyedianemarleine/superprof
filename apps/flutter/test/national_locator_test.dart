@@ -20,7 +20,13 @@ class LocationApi extends Api {
         ? {
             'items': [town],
           }
-        : {...town, 'distance_m': 36};
+        : {
+            ...town,
+            'distance_m': 36,
+            'boundary': 'Grand-Lahou',
+            'boundary_id': 19619172,
+            'boundary_uncertain': true,
+          };
   }
 }
 
@@ -92,6 +98,8 @@ void main() {
       expect(api.calls, ['locations/reverse']);
       expect(api.sent, {'lat': 5.138, 'lon': -5.021, 'consent': true});
       expect(find.text('Grand-Lahou'), findsOneWidget);
+      expect(find.text('Zone indicative · Grand-Lahou'), findsOneWidget);
+      expect(find.text('Limites à confirmer sur place.'), findsOneWidget);
       stream.add(fix(latitude: 5.139));
       stream.add(fix(latitude: 5.140));
       await tester.pump();
@@ -105,6 +113,24 @@ void main() {
       expect(find.text('Grand-Lahou'), findsNothing);
     },
   );
+  testWidgets('Les sources divergentes restent indicatives', (tester) async {
+    await start(tester);
+    api.delay = Completer<Data>();
+    stream.add(fix());
+    await tester.pump();
+    api.delay!.complete({
+      ...town,
+      'boundary': 'Lahou-Kpanda',
+      'boundary_uncertain': true,
+      'distance_m': 38,
+    });
+    await tester.pump();
+    expect(find.text('Grand-Lahou'), findsOneWidget);
+    expect(find.text('Zone indicative · Lahou-Kpanda'), findsOneWidget);
+    expect(find.textContaining('Vérifiez la commune'), findsOneWidget);
+    await tester.tap(find.text('Arrêter la localisation'));
+    await tester.pump();
+  });
   testWidgets('Une réponse tardive après mise en arrière-plan reste ignorée', (
     tester,
   ) async {

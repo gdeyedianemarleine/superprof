@@ -234,6 +234,7 @@ class _NationalLocatorState extends State<NationalLocator>
 
   Widget place(Data item) {
     final name = item['name'] as String;
+    final boundary = item['boundary'] as String? ?? '';
     final area = widget.areas
         .where((a) => a.toLowerCase() == name.toLowerCase())
         .firstOrNull;
@@ -252,6 +253,19 @@ class _NationalLocatorState extends State<NationalLocator>
           children: [
             bold(name, 18, green),
             txt(details, 14, muted),
+            if (boundary.isNotEmpty) ...[
+              gap,
+              txt('Zone indicative · $boundary', 14, green),
+              if (item['kind'] == 'ville' &&
+                  boundary.toLowerCase() != name.toLowerCase())
+                txt(
+                  'Les deux sources indiquent des noms différents. Vérifiez la commune avant de choisir votre lieu.',
+                  13,
+                  muted,
+                )
+              else if (item['boundary_uncertain'] == true)
+                txt('Limites à confirmer sur place.', 13, muted),
+            ],
             if (item['kind'] == 'ville' && item['distance_m'] != null)
               txt('Quartier à préciser', 14, muted),
             if (area != null && widget.allowAddress)

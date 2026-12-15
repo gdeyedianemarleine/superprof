@@ -1,8 +1,12 @@
-# MINPROF · Cours à domicile à Abidjan
+# MINPROF · Cours à domicile en Côte d’Ivoire
 
 Version de développement locale en français. Les données d’exemple, les comptes en accès direct, le GPS du simulateur, le code SMS affiché à l’écran et le schéma cartographique sont fictifs. Utiliser uniquement des données de test. Aucun envoi de SMS, encaissement, publication ou accès à une base réelle.
 
 ![Recherche à Cocody](docs/explorer.png)
+
+## Quatorzième itération
+
+Les familles et répétiteurs disposent d’une recherche nationale, du GPS sur accord et d’un guide animé. Les administrateurs Web peuvent ouvrir des secteurs et consulter les décisions dans le journal. Voir [la recette de Grand-Lahou](docs/supervision14.md), les [sources géographiques et leurs limites](docs/catalogues-civ.md) et la [préparation Vercel](docs/vercel.md).
 
 ## Treizième itération
 

@@ -368,6 +368,16 @@ def schemas():
         "NearestLocation": obj(
             dict(
                 nearby_city=TEXT,
+                boundary=dict(
+                    TEXT,
+                    description="Zone OSM indicative de niveau 8, vide si indéterminée.",
+                ),
+                boundary_uncertain=BOOL,
+                boundary_id={
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Relation OSM ou zéro si inconnue.",
+                },
                 distance_m={"type": "integer", "minimum": 0, "maximum": 15000},
                 **public
             )

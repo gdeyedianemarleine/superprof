@@ -4,8 +4,8 @@ Périmètre local, décembre 2026. « Testé » désigne le comportement couvert
 
 ## Exécutions
 
-- 263 tests Django, dont les contrôles de la [treizième itération](supervision13.md), sur PostgreSQL/PostGIS et Redis, tous réussis. Vérification de la concurrence par deux connexions et du flux par deux sessions sur le consommateur ASGI.
-- 138 tests Flutter réussis. Les tests responsive_test.dart utilisent une API injectée et une police de test. Largeurs 360 avec texte doublé, 390, 768, 1024, 1152, 1320, 1440 et 844 en paysage. widget_test.dart contrôle l’ordre des paquets et le format XOF.
+- 280 tests Django, dont les contrôles de la [quatorzième itération](supervision14.md), sur PostgreSQL/PostGIS et Redis, tous réussis. Vérification de la concurrence par deux connexions et du flux par deux sessions sur le consommateur ASGI.
+- 153 tests Flutter réussis. Les tests responsive_test.dart utilisent une API injectée et une police de test. Largeurs 360 avec texte doublé, 390, 768, 1024, 1152, 1320, 1440 et 844 en paysage. widget_test.dart contrôle l’ordre des paquets et le format XOF.
 - flutter analyze sans anomalie. dart format et Black exécutés. flutter build web réussi. Intégration app_test.dart avec Chromium et serveur de développement réussie sur une base isolée jusqu’à la [demande en attente](demande.png), objectif saisi au clavier, total de 5 000 F CFA et relecture après enregistrement. Captures tests/web.py en six dimensions.
 - Les compilations mobiles sont confiées à [GitHub Actions](ci.md). L’environnement Linux local ne dispose ni du SDK Android ni de Xcode. Voir les [contrôles mobiles](android.md). Lecteur d’écran, vérification clavier complète, tests physiques GPS, charge simultanée pendant 30 minutes et revue juridique non exécutés.
 
@@ -90,7 +90,7 @@ Validation de production en attente. F45 à F48, F53 à F57 sont accessibles dan
 | F56 P1 | Pilotage | [Testé localement](supervision10.md).  Suivre recherches sans résultat et couverture par commune, période et discipline, sans points individuels. |
 | F57 P2 | Liste d’attente | [V12](supervision12.md) · Testé avec notification interne unique. Alerter une famille sur une offre compatible sans lui réserver automatiquement le créneau. |
 | F58 P2 | Forfaits | [V13](supervision13.md) · Décompte après validation parentale et restitution après remboursement intégral testés. |
-| F59 P2 | Multi-ville | [V13](supervision13.md) · Pilote isolé de Bouaké testé localement. Validation terrain à faire. |
+| F59 P2 | Multi-ville | [V14](supervision14.md) · Recherche nationale, périmètres indicatifs et secteurs administrés testés. Validation terrain à faire. |
 | F60 P2 | Langues | [V13](supervision13.md) · Changement de langue et conservation de session testés. Traduction partielle. |
 
 ## Scénarios

@@ -1,5 +1,9 @@
 # Reprise du projet
 
+## Passage à la V14
+
+Appliquer la migration 0022, inclure les trois fichiers civ_*.json et redémarrer les processus ASGI et Celery. [Vérifier les parcours puis la séparation des secteurs](supervision14.md). Les [conditions de déploiement](vercel.md) restent à remplir.
+
 ## Passage à la V13
 
 Actualiser les dépendances API, appliquer les migrations 0020 et 0021 et contrôler la configuration du scanner. Voir la [recette V13 et la séparation des bases par ville](supervision13.md).
