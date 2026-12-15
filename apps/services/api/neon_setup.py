@@ -1,6 +1,7 @@
 """Initialisation explicite d'une base Neon vide, sans exposer le DSN."""
 
 import os
+import re
 import secrets
 import sys
 
@@ -8,10 +9,22 @@ import psycopg
 from core.production import neon_database
 
 
+class SetupError(ValueError):
+    """Messages fixes, sans identifiants ni URL."""
+
+
 def target(value):
-    db = neon_database(value)
-    if db["NAME"] != "neondb" or db["DISABLE_SERVER_SIDE_CURSORS"]:
-        raise ValueError("Connexion directe à neondb requise.")
+    db = neon_database(value.strip())
+    if db["NAME"] != "neondb":
+        raise SetupError("La base sélectionnée doit être neondb.")
+    if db["DISABLE_SERVER_SIDE_CURSORS"]:
+        label, domain = db["HOST"].split(".", 1)
+        if not re.fullmatch(r"ep-[a-z0-9-]+-pooler", label):
+            raise SetupError("Adresse directe Neon requise.")
+        # Même endpoint Neon et même branche, sans PgBouncer pour les DDL.
+        db["HOST"] = label.removesuffix("-pooler") + "." + domain
+        db["DISABLE_SERVER_SIDE_CURSORS"] = False
+        print("Diagnostic Neon - connexion directe dérivée du pooler.")
     return db
 
 
@@ -29,7 +42,7 @@ def prepare(db, initialize):
         with conn.cursor() as cur:
             cur.execute("SELECT current_database(), current_schema()")
             if cur.fetchone() != (db["NAME"], "public"):
-                raise ValueError("Base ou schéma inattendu.")
+                raise SetupError("Base ou schéma inattendu.")
             cur.execute("""
                 SELECT count(*) FROM pg_class c
                 WHERE c.relnamespace = 'public'::regnamespace
@@ -48,9 +61,30 @@ def prepare(db, initialize):
             for ext in ("postgis", "btree_gist"):
                 print(ext, "installée" if ext in installed else "absente")
             if not initialize:
+                cur.execute(
+                    "SELECT to_regclass('public.django_migrations') IS NOT NULL"
+                )
+                if cur.fetchone()[0]:
+                    cur.execute(
+                        "SELECT EXISTS (SELECT 1 FROM public.django_migrations WHERE app='core' AND name='0022_service_zones')"
+                    )
+                    if cur.fetchone()[0]:
+                        cur.execute(
+                            """SELECT
+                          (SELECT count(*) FROM public.core_subject WHERE active),
+                          EXISTS(SELECT FROM public.core_account WHERE fixture)
+                          OR EXISTS(SELECT FROM public.core_servicezone WHERE fixture)
+                          OR EXISTS(SELECT FROM public.core_searchcoverage WHERE fixture)"""
+                        )
+                        subjects, fixtures = cur.fetchone()
+                        print(
+                            f"Contrôle MINPROF - migration 0022, matières actives {subjects}, données de test {fixtures}"
+                        )
+                        if fixtures:
+                            raise SetupError("Données de test détectées.")
                 return
             if count:
-                raise ValueError("Schéma public déjà utilisé.")
+                raise SetupError("Schéma public déjà utilisé.")
             cur.execute("CREATE EXTENSION IF NOT EXISTS postgis")
             cur.execute("CREATE EXTENSION IF NOT EXISTS btree_gist")
 
@@ -85,6 +119,8 @@ if __name__ == "__main__":
         sys.exit("Secret NEON_DIRECT_URL absent.")
     try:
         prepare(target(os.environ.pop("NEON_DIRECT_URL")), sys.argv[1] == "init")
+    except SetupError as error:
+        sys.exit(f"Diagnostic Neon - {error}")
     except Exception as error:
         # Les messages du pilote peuvent contenir une partie de la connexion.
         sys.exit(
