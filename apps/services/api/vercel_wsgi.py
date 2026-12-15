@@ -3,6 +3,7 @@
 import ctypes
 import os
 import platform
+import certifi
 from pathlib import Path
 
 try:
@@ -26,6 +27,7 @@ os.environ["GDAL_DATA"] = str(wheel / "gdal_data")
 native = wheel.parent / "fiona.libs"
 GDAL_LIBRARY_PATH = str(next(native.glob("libgdal-*.so*")))
 GEOS_LIBRARY_PATH = str(next(native.glob("libgeos_c-*.so*")))
+os.environ.setdefault("SSL_CERT_FILE", certifi.where())
 configured = os.getenv("MINPROF_ENV") == "production"
 if configured:
     from core.settings import *
@@ -56,13 +58,16 @@ if Point(0, 0).empty or SpatialReference(4326).srid != 4326 or not catalog()[0]:
 
 @require_safe
 def health(request):
-    return JsonResponse(
-        {
-            "service": "MINPROF",
-            "runtime": "django",
-            "status": "configured" if configured else "configuration_required",
-        }
-    )
+    payload = {
+        "service": "MINPROF",
+        "runtime": "django",
+        "status": "configured" if configured else "configuration_required",
+    }
+    if not configured:
+        from core.neon_health import status
+
+        payload["database"] = status()
+    return JsonResponse(payload)
 
 
 def unavailable(request):

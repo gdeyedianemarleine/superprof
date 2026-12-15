@@ -40,3 +40,29 @@ else:
 
     assert resolve("/api/v1/auth/verify")
     assert client.get("/api/health", HTTP_HOST="unknown.example.org").status_code == 400
+
+if not configured:
+    from unittest.mock import patch
+    from core import neon_health
+    import psycopg
+
+    assert client.get("/api/health").json()["database"] == "configuration_required"
+    with patch.dict(
+        os.environ,
+        {
+            "DATABASE_URL": "postgresql://owner:"
+            + secrets.token_hex(16)
+            + "@ep-ci-pooler.eu.neon.tech/neondb",
+            "MINPROF_DB_SCHEMA": "minprof",
+        },
+    ), patch.object(psycopg, "connect") as connect:
+        conn = connect.return_value.__enter__.return_value
+        cur = conn.cursor.return_value.__enter__.return_value
+        cur.fetchone.return_value = (True,)
+        assert neon_health.check() == "ready"
+        assert conn.read_only is True
+        assert connect.call_args.kwargs["host"] == "ep-ci.eu.neon.tech"
+        cur.fetchone.return_value = (False,)
+        assert neon_health.check() == "incomplete"
+        connect.side_effect = psycopg.OperationalError("private")
+        assert neon_health.check() == "unavailable"
