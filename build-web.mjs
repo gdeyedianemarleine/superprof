@@ -1,6 +1,8 @@
-import { cpSync, mkdirSync, lstatSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { cpSync, mkdirSync, lstatSync, writeFileSync, mkdtempSync, existsSync, rmSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export function config(env) {
   const api = env.MINPROF_API_URL;
@@ -53,7 +55,40 @@ export function prepare(env, web, out) {
   writeFileSync(join(out, 'config.json'), JSON.stringify(routes, null, 2));
 }
 
+const version = '3.35.7';
+const revision = 'adc901062556672b4138e18a4dc62a4be8f4b3c2';
+
+function build() {
+  const root = dirname(fileURLToPath(import.meta.url));
+  const app = join(root, 'apps', 'flutter');
+  if (!existsSync(join(app, 'pubspec.lock'))) {
+    throw Error('apps/flutter/pubspec.lock introuvable. Régler Root Directory sur la racine du dépôt.');
+  }
+  // Vérifier la destination avant de télécharger le SDK ou de publier des fichiers.
+  config(process.env);
+  const temp = mkdtempSync(join(tmpdir(), 'minprof-web-'));
+  try {
+    const sdk = process.env.FLUTTER_ROOT || join(temp, 'flutter');
+    if (!process.env.FLUTTER_ROOT) {
+      execFileSync('git', ['clone', '--depth', '1', '--branch', version,
+        'https://github.com/flutter/flutter.git', sdk], { stdio: 'inherit' });
+    }
+    const head = execFileSync('git', ['-C', sdk, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+    if (head !== revision) throw Error('Révision Flutter incompatible. Utiliser Flutter ' + version);
+    const run = (...args) => execFileSync(join(sdk, 'bin', 'flutter'), args, {
+      cwd: app, stdio: 'inherit',
+      env: { ...process.env, FLUTTER_SUPPRESS_ANALYTICS: 'true' },
+    });
+    run('pub', 'get', '--enforce-lockfile');
+    run('build', 'web', '--release', '--no-pub', '--no-web-resources-cdn',
+      '--no-wasm-dry-run', '--pwa-strategy=none');
+    prepare(process.env, join(app, 'build', 'web'), join(root, '.vercel', 'output'));
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
+  }
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   if (process.argv[2] === '--check') config(process.env);
-  else prepare(process.env, 'apps/flutter/build/web', '.vercel/output');
+  else build();
 }

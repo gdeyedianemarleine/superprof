@@ -1,9 +1,11 @@
 import test from 'node:test';
+import { execFileSync } from 'node:child_process';
+import { copyFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { config, prepare } from './vercel-output.mjs';
+import { config, prepare } from '../build-web.mjs';
 
 const env = { MINPROF_API_URL: 'https://api.example.org', MINPROF_VALIDATED_HOST: 'api.example.org' };
 test('origine contrôlée au moment du build', () => {
@@ -41,5 +43,20 @@ test('export Web dans un dossier isolé', () => {
   } finally {
     rmSync(web, {recursive:true});
     rmSync(out, {recursive:true});
+  }
+});
+
+test('entrée Vercel exécutable depuis un export sans infra', () => {
+  const root = mkdtempSync(join(tmpdir(), 'minprof-root-'));
+  try {
+    const options = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url)));
+    assert.equal(options.buildCommand, 'node build-web.mjs');
+    copyFileSync(new URL('../build-web.mjs', import.meta.url), join(root, 'build-web.mjs'));
+    const app = join(root, 'apps', 'flutter');
+    mkdirSync(app, { recursive: true });
+    copyFileSync(new URL('../apps/flutter/pubspec.lock', import.meta.url), join(app, 'pubspec.lock'));
+    execFileSync(process.execPath, ['build-web.mjs', '--check'], { cwd: root, env });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });

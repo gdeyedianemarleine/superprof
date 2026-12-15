@@ -2,5 +2,5 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "node --version",
-  "buildCommand": "bash infra/vercel-build.sh"
+  "buildCommand": "node build-web.mjs"
 }

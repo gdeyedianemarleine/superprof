@@ -1,5 +1,11 @@
 # Hébergement Web de MINPROF
 
+## Corriger une erreur de commande introuvable
+
+Dans les paramètres **Build and Deployment** du projet, sélectionner le dépôt complet et laisser **Root Directory** à sa valeur par défaut, la racine. Choisir **Other**. Désactiver les surcharges de **Build Command**, **Install Command** et **Output Directory**. La configuration versionnée appelle `node build-web.mjs` et génère `.vercel/output`. Si une commande personnalisée est indispensable, indiquer `node build-web.mjs`.
+
+Vérifier les variables de l’environnement ciblé avant de lancer le dernier commit de main. Le journal doit afficher la nouvelle commande. Un redéploiement de l’ancien commit peut reprendre l’ancienne configuration. La compilation vérifie les deux variables avant de télécharger Flutter. Seul un environnement disposant déjà du SDK exact doit définir FLUTTER_ROOT.
+
 ## État
 
 Le dépôt prépare une application Flutter Web pour [Vercel Build Output API v3](https://vercel.com/docs/build-output-api). Il reste à associer un compte Vercel et une origine Django de production. Aucun site n’a été publié pendant cette recette.
@@ -13,7 +19,7 @@ Le serveur Django complet reste à héberger séparément. Il utilise les biblio
 Depuis la racine du dépôt avec Node 22 ou 24 et Flutter 3.35.7, vérifier le script puis construire le site.
 
 ```sh
-bash -n infra/vercel-build.sh
+node --check build-web.mjs
 (
   cd apps/flutter
   flutter pub get --enforce-lockfile
@@ -22,7 +28,7 @@ bash -n infra/vercel-build.sh
 node infra/vercel-test.mjs
 ```
 
-Les trois tests locaux vérifient les origines rejetées, les routes et en-têtes générés, puis l’export du site compilé dans un dossier temporaire. Le domaine example.org est utilisé uniquement dans la simulation locale. Aucune requête n’y est envoyée. Le schéma public [vercel.json](https://openapi.vercel.sh/vercel.json) a permis de vérifier la structure de la configuration et des routes. La compilation distante et les réponses du CDN restent à éprouver.
+Les tests locaux vérifient les origines rejetées, les routes et en-têtes générés, puis l’export du site compilé dans un dossier temporaire. Le domaine example.org est utilisé uniquement dans la simulation locale. Aucune requête n’y est envoyée. Le schéma public [vercel.json](https://openapi.vercel.sh/vercel.json) a permis de vérifier la structure de la configuration et des routes. La compilation distante et les réponses du CDN restent à éprouver.
 
 ## Avant une mise en ligne
 
