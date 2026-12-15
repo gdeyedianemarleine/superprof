@@ -1,0 +1,55 @@
+import hashlib, hmac, json, os, re, time
+from http.client import HTTPSConnection
+from django.http import Http404, JsonResponse
+from .jeko import _uuid, JekoError
+
+
+def check(request):
+    if (request.method != "GET" or time.time() >= 1797350379
+            or os.getenv("VERCEL_ENV") != "production"
+            or request.META.get("HTTP_HOST") != "superprof-apps.vercel.app"
+            or not hmac.compare_digest(hashlib.sha256(request.headers.get(
+                "X-Minprof-Probe", "").encode()).hexdigest(), "e0d87a7de5dbd3f478866e51e70f0e797acb473b76b4ee7e3536bb0906911055")):
+        raise Http404
+    return JsonResponse({"state": inspect_store()}, headers={"Cache-Control": "no-store"})
+
+
+def inspect_store():
+    if os.getenv("JEKO_ENABLED") != "0":
+        return "check_enabled"
+    headers = {"Accept": "application/json"}
+    for key in ("API_KEY", "API_KEY_ID"):
+        value = os.getenv("JEKO_" + key, "")
+        if not re.fullmatch(r"[!-~]{1,2048}", value):
+            return "check_" + key
+        headers["X-" + key.replace("_", "-")] = value
+    try:
+        store = _uuid(os.getenv("JEKO_STORE_ID"))
+    except JekoError:
+        return "check_store_id"
+    conn = HTTPSConnection("api.jeko.africa", timeout=10)
+    try:
+        conn.request("GET", "/partner_api/stores", headers=headers)
+        response = conn.getresponse()
+        raw = response.read(1048577)
+        if len(raw) > 1048576:
+            return "size"
+        if response.status != 200:
+            if response.status == 403:
+                for code in ("business_not_enabled_for_api_access", "partner_api_ip_not_whitelisted"):
+                    if code.encode() in raw:
+                        return code
+            return "http_" + str(response.status)
+        data = json.loads(raw)
+        if isinstance(data, dict):
+            data = data.get("stores", data.get("data", data.get("items")))
+        if not isinstance(data, list):
+            return "unexpected_format"
+        for item in data:
+            if isinstance(item, dict) and item.get("id") == store:
+                return "matched"
+        return "absent_from_response"
+    except Exception:
+        return "unavailable"
+    finally:
+        conn.close()
