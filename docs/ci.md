@@ -2,7 +2,7 @@
 
 Le workflow [Flutter](../.github/workflows/flutter.yml) démarre sur les demandes d’intégration et les envois vers `main` qui modifient le client, le fichier de données éducatives testé, le workflow ou l’un des scripts associés. Une exécution manuelle est possible depuis **Actions → Flutter → Run workflow** lorsque le fichier est présent sur la branche par défaut. Une nouvelle exécution sur la même référence annule celle en cours.
 
-Le job `check` examine les permissions natives, résout les dépendances avec `pubspec.lock`, puis lance l’analyse Dart et les tests unitaires et de widgets. Après leur réussite, la compilation Web démarre. Les compilations Android et iOS démarrent en parallèle si MINPROF_API_URL est définie. Un échec sur une cible laisse les autres continuer. Chaque sortie validée est téléchargeable pendant sept jours depuis la page de l’exécution, sous le nom `minprof-<cible>-<commit>-<tentative>`.
+Le job `check` examine les permissions natives, résout les dépendances avec `pubspec.lock`, puis lance l’analyse Dart et les tests unitaires et de widgets. Après leur réussite, la compilation Web démarre. Les compilations Android et iOS sont demandées en parallèle, sous réserve de disponibilité des machines. Un échec sur une cible laisse les autres continuer. Chaque sortie validée est téléchargeable pendant sept jours depuis la page de l’exécution, sous le nom `minprof-<cible>-<commit>-<tentative>`.
 
 | Cible | Configuration | Contenu et vérifications |
 | --- | --- | --- |
@@ -10,7 +10,11 @@ Le job `check` examine les permissions natives, résout les dépendances avec `p
 | Android | Ubuntu 24.04, JDK 17, API 36, Build Tools 35.0.0, NDK 27.0.12077973 | `app-debug.apk` signé par la clé de développement temporaire. Le script vérifie la signature et les permissions fusionnées et affiche le SHA-256. |
 | iOS | macOS 15, Xcode 16.4, CocoaPods | `Runner-unsigned.zip` contient `Runner.app` pour appareil iOS. Le job vérifie le binaire et l’intégrité de l’archive. Une signature et un profil de provisionnement sont requis avant installation. |
 
-Configurer [MINPROF_API_URL dans les variables du dépôt](https://github.com/gdeyedianemarleine/superprof/settings/variables/actions). Choisir une origine HTTPS publique sans chemin ni barre finale. Ne pas y placer de jeton. Si la variable est absente, le workflow omet les cibles mobiles. Les domaines réservés et les adresses numériques sont refusés. La validation de syntaxe ne vérifie pas que le domaine appartient à l’opérateur ni que son API fonctionne.
+Configurer [MINPROF_API_URL dans les variables du dépôt](https://github.com/gdeyedianemarleine/superprof/settings/variables/actions). Choisir une origine HTTPS publique sans chemin ni barre finale. Ne pas y placer de jeton. Si la variable est absente, les builds de test utilisent https://superprof-apps.vercel.app. La distribution signée exige une origine explicite. Les domaines réservés et les adresses numériques sont refusés. La validation de syntaxe ne vérifie pas que le domaine appartient à l’opérateur ni que son API fonctionne.
+
+## Distribution signée
+
+Le [workflow de distribution](../.github/workflows/mobile-release.yml) s’exécute à la demande et prépare les fichiers AAB et IPA. Suivre le [guide des certificats et de l’environnement](distribution-mobile.md). Les builds de test continuent de fonctionner sans ces secrets.
 
 ## Reproduire les contrôles
 

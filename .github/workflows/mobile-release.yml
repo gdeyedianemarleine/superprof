@@ -1,0 +1,144 @@
+name: Distribution mobile signée
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Plateforme de distribution
+        type: choice
+        options: [android, ios, both]
+        required: true
+      build_number:
+        description: Numéro de compilation inédit et croissant
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-release-${{ github.repository }}
+  cancel-in-progress: false
+
+env:
+  FLUTTER_VERSION: '3.35.7'
+  FLUTTER_REVISION: adc901062556672b4138e18a4dc62a4be8f4b3c2
+  FLUTTER_SUPPRESS_ANALYTICS: 'true'
+  BUILD_NUMBER: ${{ inputs.build_number }}
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Vérifier la version et les manifestes
+        run: |
+          [[ "$BUILD_NUMBER" =~ ^[1-9][0-9]{0,9}$ && "$BUILD_NUMBER" -le 2100000000 ]]
+          bash infra/android-debug.sh --check
+      - name: Vérifier les scripts sans utiliser de clé de distribution
+        run: |
+          export PATH="$JAVA_HOME_17_X64/bin:$PATH"
+          bash tests/sign_android.sh
+          python3 -m unittest discover -s infra -p 'test_ios_signing.py'
+      - run: bash infra/flutter-sdk.sh
+      - working-directory: apps/flutter
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter analyze --no-pub
+          flutter test --no-pub --reporter expanded
+
+  android:
+    if: inputs.platform == 'android' || inputs.platform == 'both'
+    needs: verify
+    runs-on: ubuntu-24.04
+    environment: mobile-release
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: bash infra/flutter-sdk.sh
+      - name: Compiler le bundle sans clé de débogage
+        env:
+          MOBILE_API: ${{ vars.MINPROF_API_URL }}
+        run: |
+          bash infra/android-debug.sh --check "$MOBILE_API"
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            'platforms;android-36' 'build-tools;35.0.0' 'ndk;27.0.12077973' </dev/null
+          cd apps/flutter
+          flutter pub get --enforce-lockfile
+          flutter build appbundle --release --no-pub --build-number="$BUILD_NUMBER" --dart-define="API=$MOBILE_API"
+          git diff --exit-code HEAD -- pubspec.lock
+      - name: Signer avec la clé d’importation et contrôler le certificat
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          bash infra/sign-android.sh apps/flutter/build/app/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/MINPROF.aab"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: minprof-aab-${{ inputs.build_number }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/MINPROF.aab
+          if-no-files-found: error
+          retention-days: 3
+
+  ios:
+    if: inputs.platform == 'ios' || inputs.platform == 'both'
+    needs: verify
+    runs-on: macos-15
+    timeout-minutes: 45
+    environment: mobile-release
+    env:
+      COCOAPODS_DISABLE_STATS: 'true'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Choisir un SDK iOS de distribution
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import os, re
+          available = {}
+          for path in Path('/Applications').glob('Xcode_26*.app'):
+              if re.fullmatch(r'Xcode_26(?:\.\d+){0,2}', path.stem):
+                  available[tuple(map(int, path.stem[6:].split('.')))] = path
+          if not available:
+              raise SystemExit('Xcode 26 requis sur le runner de distribution.')
+          with open(os.environ['GITHUB_ENV'], 'a') as stream:
+              print(f"DEVELOPER_DIR={available[max(available)]}/Contents/Developer", file=stream)
+          PY
+      - run: bash infra/flutter-sdk.sh
+      - name: Compiler le client pour iPhone
+        env:
+          MOBILE_API: ${{ vars.MINPROF_API_URL }}
+        run: |
+          bash infra/android-debug.sh --check "$MOBILE_API"
+          xcodebuild -version
+          cd apps/flutter
+          flutter pub get --enforce-lockfile
+          flutter build ios --release --no-codesign --no-pub --build-number="$BUILD_NUMBER" --dart-define="API=$MOBILE_API"
+          git diff --exit-code HEAD -- pubspec.lock
+      - name: Vérifier le profil et exporter une IPA sans téléversement
+        env:
+          IOS_CERT_BASE64: ${{ secrets.IOS_CERT_BASE64 }}
+          IOS_CERT_PASSWORD: ${{ secrets.IOS_CERT_PASSWORD }}
+          IOS_PROFILE_BASE64: ${{ secrets.IOS_PROFILE_BASE64 }}
+          IOS_TEAM_ID: ${{ vars.IOS_TEAM_ID }}
+          IOS_BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID }}
+        run: bash infra/sign-ios.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: minprof-ipa-${{ inputs.build_number }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: apps/flutter/build/ios/ipa/Runner.ipa
+          if-no-files-found: error
+          retention-days: 3

@@ -80,7 +80,7 @@ Le serveur ASGI écoute uniquement sur le port 3000 de l’interface locale de l
 
 Pour héberger le client Web et Django ensemble, suivre le [guide Vercel](vercel.md). Les étapes Docker ci-dessus décrivent une installation autonome.
 
-Dans les variables du dépôt GitHub, renseigner MINPROF_API_URL puis relancer le workflow Flutter. Sans domaine configuré, seul le Web est construit. Les sorties mobiles de cette chaîne sont un APK de développement et une application iOS non signée. Préparer séparément les versions de distribution signées, les identifiants définitifs et les déclarations des boutiques.
+Dans les variables du dépôt GitHub, renseigner MINPROF_API_URL puis relancer le workflow Flutter. Sans variable spécifique, le workflow de test utilise le domaine superprof-apps.vercel.app. Les sorties mobiles de cette chaîne sont un APK de développement et une application iOS non signée. Pour les versions signées, préparer les identifiants définitifs et les déclarations des boutiques, puis suivre le [guide de distribution mobile](distribution-mobile.md).
 
 ## 5. Autoriser l’ouverture après vérification
 

@@ -1,6 +1,10 @@
 # MINPROF sur Android · compilation de développement
 
-**Aucun APK n’a été produit sur cette machine Linux.** La tentative a été effectuée sur une copie temporaire du client, avec Flutter 3.35.7 et Dart 3.9.2. Le projet d’origine et le fichier de verrouillage ont été préservés.
+**Un APK de test a été compilé sur [GitHub Actions](https://github.com/gdeyedianemarleine/superprof/actions/runs/49662889738).** Pour préparer le bundle de distribution, suivre le [guide de signature](distribution-mobile.md).
+
+## Historique du diagnostic local
+
+Aucun APK n’a été produit sur cette machine Linux. La tentative a été effectuée sur une copie temporaire du client, avec Flutter 3.35.7 et Dart 3.9.2. Le projet d’origine et le fichier de verrouillage ont été préservés.
 
 | Contrôle exécuté | Résultat observé |
 |---|---|
@@ -31,7 +35,7 @@ bash infra/android-debug.sh https://minprof.example
 
 Sur macOS, le SDK se trouve souvent sous `$HOME/Library/Android/sdk`. Sur Windows, utiliser les contrôles de l’outil Android Studio et les commandes Flutter natives PowerShell avec le SDK local. Le script Bash emploie les noms d’exécutables Unix.
 
-L’APK attendu est `apps/flutter/build/app/outputs/flutter-apk/app-debug.apk`. En cas de compilation réussie, le [script](../infra/android-debug.sh) vérifie la signature avec apksigner, affiche les permissions extraites par aapt et calcule une empreinte SHA-256. Ces trois opérations post-compilation restent non exécutées. Un APK de débogage contient une configuration de test et ne doit pas être distribué aux familles.
+L’APK attendu est `apps/flutter/build/app/outputs/flutter-apk/app-debug.apk`. En cas de compilation réussie, le [script](../infra/android-debug.sh) vérifie la signature avec apksigner, affiche les permissions extraites par aapt et calcule une empreinte SHA-256. Ces trois opérations sont exécutées dans le workflow de test GitHub Actions. Un APK de débogage contient une configuration de test et ne doit pas être distribué aux familles.
 
 ## Contrôles des sources natives
 
