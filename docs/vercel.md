@@ -1,45 +1,35 @@
-# Hébergement Web de MINPROF
+# Flutter Web et Django sur Vercel
 
-## Corriger une erreur de commande introuvable
+Le projet [superprof-apps](https://vercel.com/gdeyedianemarleine-2016s-projects/superprof-apps) sert le [client Flutter](https://superprof-apps.vercel.app/) et l’[API Django](https://superprof-apps.vercel.app/api/health) sur le même domaine. Un seul projet suffit. Ne dupliquez pas les secrets sur un deuxième projet.
 
-Dans les paramètres **Build and Deployment** du projet, conserver **Root Directory** sur `apps` ou sur la racine du dépôt. Les deux répertoires ont leur propre point d’entrée et produisent leur propre sortie. Le dossier `apps` fonctionne même si les fichiers extérieurs sont exclus. Choisir **Other**. Désactiver les surcharges de **Build Command**, **Install Command** et **Output Directory**. La configuration versionnée appelle `node build-web.mjs` et génère `.vercel/output`. Si une commande personnalisée est indispensable, indiquer `node build-web.mjs`.
+## Construire
 
-Vérifier les variables de l’environnement ciblé avant de lancer le dernier commit de main. Le journal doit afficher la nouvelle commande. Un redéploiement de l’ancien commit peut reprendre l’ancienne configuration. La compilation vérifie les deux variables avant de télécharger Flutter. Seul un environnement disposant déjà du SDK exact doit définir FLUTTER_ROOT.
+Sélectionner la branche main, le répertoire apps et le profil Other. La racine du dépôt est également prise en charge. Désactiver les surcharges des commandes d’installation, de compilation et du dossier de sortie. La configuration Git appelle `node build-web.mjs`, dépose uniquement le client dans public et confie api/index.py au runtime Python 3.12. Le paquet Fiona fournit GDAL et GEOS. Le fichier minprof-web.tgz contient les deux versions du client vérifiées par empreinte des sources. Un changement du client déclenche une compilation Flutter si l’export est périmé.
 
-Si les deux variables sont absentes, le site compile un accueil de préouverture sans formulaire ni envoi de données. Les requêtes API sont fermées. Une configuration partielle ou invalide bloque la compilation. Pour activer les connexions, renseigner les deux variables dans Vercel et redéployer.
+Retirer MINPROF_API_URL et MINPROF_VALIDATED_HOST de Vercel. Pour les applications mobiles, MINPROF_API_URL reste une variable GitHub Actions. Ne jamais y placer de secret.
 
-Le fichier `apps/minprof-web.tgz` contient les ressources Flutter et les deux versions du programme principal. La commande vérifie l’empreinte des sources, des dépendances et de la révision Flutter avant réutilisation. En cas de changement, le SDK est utilisé pour reconstruire le client. Le fichier de configuration du relais est toujours créé sur Vercel, sans inclure les valeurs de déploiement dans l’archive.
+## Ouvrir les inscriptions
 
-## État
-
-Le dépôt prépare une application Flutter Web pour [Vercel Build Output API v3](https://vercel.com/docs/build-output-api). Il reste à associer un compte Vercel et une origine Django de production. Aucun site n’a été publié pendant cette recette.
-
-Le frontal reçoit les requêtes sur son propre domaine. Les requêtes HTTP sous `/api/v1/` sont transmises à Django via HTTPS. La configuration exclut l’accès direct à la connexion de démonstration, demande aux caches de ne pas conserver les réponses de l’API et réserve la géolocalisation au site lui-même. La même protection doit être appliquée sur Django, notamment en cas d’accès direct depuis un téléphone.
-
-Le serveur Django complet reste à héberger séparément. Il utilise les bibliothèques natives GeoDjango, PostgreSQL avec PostGIS, Redis, un processus ASGI persistant et des tâches Celery. Le [profil de production](production.md) refuse de démarrer avec des accès incomplets. Vercel ne sert pas le canal WebSocket `/events` de ce projet. Le navigateur doit alors actualiser les données par HTTP, avec un délai possible. Pour un flux continu, utiliser un frontal disposant d’un proxy WebSocket et d’un serveur ASGI permanent.
-
-## Recette locale
-
-Depuis la racine du dépôt avec Node 22 ou 24 et Flutter 3.35.7, vérifier le script puis construire le site.
+1. Dans les [variables Vercel](https://vercel.com/gdeyedianemarleine-2016s-projects/superprof-apps/settings/environment-variables), cibler **Production** uniquement. Laisser les prévisualisations sans accès aux services de production. Sans configuration, Flutter présente l’accueil fermé, Django répond configuration_required et les opérations métier renvoient 503.
+2. Préparer les services du [guide de production](production.md) et reprendre les noms du [modèle](../.env.production.example). Renseigner MINPROF_ENV=production, MINPROF_TRUST_PROXY=true, MINPROF_ALLOWED_HOSTS=superprof-apps.vercel.app, DJANGO_SECRET aléatoire de 50 caractères minimum, MINPROF_CITY=abidjan. Stocker les secrets comme variables sensibles. Ne pas changer le secret après chiffrement sans plan de migration.
+3. Créer une base [PostgreSQL avec PostGIS](https://console.neon.tech/) et les extensions postgis et btree_gist. Renseigner DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD, DB_SSLMODE=verify-full et DB_SSLROOTCERT=system avec une chaîne de certification publique. Prévoir une connexion directe pour les migrations. Renseigner REDIS_URL pour un [Redis](https://redis.io/docs/latest/operate/oss_and_stack/install/) TLS dédié avec accès natif aux bases 0 et 1. Les mots de passe de ces deux services doivent compter au moins 16 caractères.
+4. Configurer [SMS Gateway](https://docs.sms-gate.app/getting-started/private-server/) avec SMS_MODE=gateway, SMS_GATEWAY_URL en HTTPS finissant par /messages, SMS_GATEWAY_USER et SMS_GATEWAY_PASSWORD. Le téléphone et les SMS peuvent entraîner des frais. SMTP et Jèko restent facultatifs.
+5. Sur un hôte privé avec Docker et les mêmes secrets dans .env.production, exécuter les commandes suivantes à la racine du dépôt après sauvegarde. Conserver un seul planificateur Celery par environnement.
 
 ```sh
-node --check build-web.mjs
-(
-  cd apps/flutter
-  flutter pub get --enforce-lockfile
-  flutter build web --release --no-pub --no-web-resources-cdn --no-wasm-dry-run --pwa-strategy=none
-)
-node infra/vercel-test.mjs
+docker compose -f compose.production.yaml build jobs
+docker compose -f compose.production.yaml run --rm --no-deps jobs python manage.py check --deploy
+docker compose -f compose.production.yaml run --rm --no-deps jobs python manage.py migrate
+docker compose -f compose.production.yaml run --rm --no-deps jobs python manage.py check_launch --database-only
+docker compose -f compose.production.yaml run --rm --no-deps jobs python manage.py import_subjects
+docker compose -f compose.production.yaml run --rm --no-deps jobs python manage.py check_integrations
+docker compose -f compose.production.yaml up -d jobs clamav
+docker compose -f compose.production.yaml exec jobs python manage.py provision_staff admin
+docker compose -f compose.production.yaml exec jobs python manage.py check_launch
 ```
 
-Les tests locaux vérifient les origines rejetées, les routes et en-têtes générés, puis l’export du site compilé dans un dossier temporaire. Le domaine example.org est utilisé uniquement dans la simulation locale. Aucune requête n’y est envoyée. Le schéma public [vercel.json](https://openapi.vercel.sh/vercel.json) a permis de vérifier la structure de la configuration et des routes. La compilation distante et les réponses du CDN restent à éprouver.
+6. Redéployer, vérifier /api/health et les intégrations depuis Vercel. Le statut configured confirme le chargement de Django et du catalogue géographique. Il ne vérifie ni les migrations ni les prestataires. Valider les parcours sur une recette isolée, puis définir MINPROF_OPEN=true et redéployer pour activer le client.
 
-## Avant une mise en ligne
+## Contraintes
 
-1. Préparer une instance Django de recette isolée. Valider les secrets, les droits, les prestataires, les migrations, les sauvegardes et les procédures de suppression avant toute ouverture. Supprimer les connexions fictives et l’affichage des codes de démonstration sur toute origine publique. Ne jamais publier l’environnement local.
-2. Définir des domaines autorisés explicites. Vérifier que Django reconnaît HTTPS uniquement derrière un proxy approuvé qui remplace les en-têtes transférés. Contrôler les cookies Secure, HttpOnly et SameSite, l’absence de cache sur les routes authentifiées et la suppression des coordonnées et jetons dans les journaux du proxy.
-3. Dans Vercel, importer le dépôt depuis sa racine avec le profil Other et la protection des déploiements activée. Conserver les commandes de vercel.json et laisser le répertoire de sortie sans surcharge. Utiliser deux origines distinctes pour les environnements Preview et Production.
-4. Dans chaque environnement, définir `MINPROF_API_URL` avec l’origine HTTPS de Django sans chemin ni barre finale. Définir `MINPROF_VALIDATED_HOST` avec le nom d’hôte correspondant, sans protocole. Cette seconde valeur vérifie la cohérence de configuration sans authentifier le propriétaire du domaine. Vérifier son contrôle et son certificat avant utilisation. Aucun secret Django, Jèko ou SMS n’est requis pour compiler le frontal.
-5. Ouvrir un déploiement Preview protégé. Contrôler les requêtes GET avec paramètres, POST, cookies, refus de la démo, repli HTTP des alertes et deux comptes indépendants. Tester l’autorisation puis le refus du GPS sous Safari et Chrome. Vérifier la séparation des sessions sur la même route et l’absence de cache partagé. Publier après validation de ces contrôles.
-
-Pour les applications mobiles, la variable GitHub Actions `MINPROF_API_URL` doit viser le serveur HTTPS accessible aux clients mobiles. Les versions de test Android et iOS du workflow actuel ne constituent pas des publications sur Google Play ou l’App Store.
+Les processus Celery et ClamAV restent sur un hôte permanent. Le nom Docker clamav ne fonctionne pas depuis Vercel. Prévoir un accès réseau privé via MINPROF_CLAMAV_HOST et MINPROF_CLAMAV_PORT, sans exposer le port antivirus sur Internet. À défaut, les envois nécessitant l’analyse restent bloqués. Respecter la limite de taille des [fonctions Vercel](https://vercel.com/docs/functions/limitations). Les notifications utilisent le repli HTTP de 15 secondes en l’absence de WebSocket. Ne pas lancer les migrations à chaque démarrage d’une fonction.

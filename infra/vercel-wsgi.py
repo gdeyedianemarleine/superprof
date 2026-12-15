@@ -19,10 +19,14 @@ if configured:
         SMS_GATEWAY_URL="https://sms.example.org/messages",
         SMS_GATEWAY_USER="test",
         SMS_GATEWAY_PASSWORD=secrets.token_urlsafe(),
+        MINPROF_OPEN="true",
         MINPROF_TRUST_PROXY="true",
     )
 
 app = runpy.run_path("api/index.py")["app"]
+from django.core.handlers.wsgi import WSGIHandler
+
+assert isinstance(app, WSGIHandler)
 client = Client(HTTP_HOST="minprof.example.org", HTTP_X_FORWARDED_PROTO="https")
 assert client.get("/api/health").json()["status"] == (
     "configured" if configured else "configuration_required"

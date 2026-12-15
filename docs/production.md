@@ -1,6 +1,6 @@
 # MINPROF V15 · Mise en production
 
-**État actuel** — Le code et le client Web sont compilables. Aucun domaine public, prestataire SMS ou compte marchand n’a été activé lors des contrôles. La création d’un compte client demande une preuve SMS réelle. Sur une installation sans offres, la recherche reste vide.
+Le [guide Vercel](vercel.md) décrit le déploiement Web et API. La création d’un compte client demande une preuve SMS réelle. Sur une installation sans offres, la recherche reste vide.
 
 ## 1. Comptes et accès à préparer
 
@@ -78,7 +78,7 @@ Attendre la première exécution Celery et l’initialisation des signatures ant
 
 Le serveur ASGI écoute uniquement sur le port 3000 de l’interface locale de l’hôte Docker. Installer Caddy sur cet hôte, configurer MINPROF_API_HOST dans l’environnement du **service Caddy**, puis intégrer [la règle de proxy](../infra/Caddyfile) à sa configuration. Restreindre l’accès au serveur en amont de Caddy. La confiance dans X-Forwarded-Proto suppose un proxy qui remplace cet en-tête. Garder PostgreSQL, Redis et ClamAV privés. Tester la redirection HTTP vers HTTPS et le certificat. Ne demander le préchargement HSTS que si tous les sous-domaines sont prêts.
 
-Dans Vercel, importer le dépôt, profil Other et racine du dépôt. Définir MINPROF_API_URL avec l’origine HTTPS de Django sans chemin ni barre finale et MINPROF_VALIDATED_HOST avec le même nom DNS sans protocole. Garder les secrets du serveur hors de Vercel et de Flutter. Protéger la prévisualisation. Le [relais Vercel](vercel.md) transmet le trafic HTTP. Les notifications Web utilisent le repli HTTP de 15 secondes si le WebSocket n’est pas disponible. PostgreSQL/PostGIS, Redis, ASGI et Celery nécessitent une infrastructure distincte.
+Pour héberger le client Web et Django ensemble, suivre le [guide Vercel](vercel.md). Les étapes Docker ci-dessus décrivent une installation autonome.
 
 Dans les variables du dépôt GitHub, renseigner MINPROF_API_URL puis relancer le workflow Flutter. Sans domaine configuré, seul le Web est construit. Les sorties mobiles de cette chaîne sont un APK de développement et une application iOS non signée. Préparer séparément les versions de distribution signées, les identifiants définitifs et les déclarations des boutiques.
 

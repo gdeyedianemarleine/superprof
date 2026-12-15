@@ -3,6 +3,16 @@
 import os
 from pathlib import Path
 
+import ctypes
+
+try:
+    ctypes.CDLL("libexpat.so.1")
+except OSError:
+    ctypes.CDLL(
+        str(Path(__file__).with_name("native") / "libexpat.so.1"),
+        mode=ctypes.RTLD_GLOBAL,
+    )
+
 import fiona  # Charge les dépendances natives de GDAL dans l'ordre du wheel.
 from django.core.wsgi import get_wsgi_application
 from django.http import JsonResponse
@@ -62,6 +72,7 @@ urlpatterns = [path("api/health", health)]
 if configured:
     from core.urls import urlpatterns as api_patterns
 
-    urlpatterns.extend(api_patterns)
-else:
+    if os.getenv("MINPROF_OPEN") == "true":
+        urlpatterns.extend(api_patterns)
+if not configured or os.getenv("MINPROF_OPEN") != "true":
     urlpatterns.append(re_path(r"^api/v1/(?!auth/demo/?$)", unavailable))
