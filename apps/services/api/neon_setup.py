@@ -121,6 +121,42 @@ if __name__ == "__main__":
         prepare(target(os.environ.pop("NEON_DIRECT_URL")), sys.argv[1] == "init")
     except SetupError as error:
         sys.exit(f"Diagnostic Neon - {error}")
+    except psycopg.OperationalError as error:
+        message = str(error).lower()
+        causes = (
+            "password authentication failed",
+            "authentication failed",
+            "password is incorrect",
+            "channel binding",
+            "certificate verify failed",
+            "root certificate",
+            "private key",
+            "does not match host",
+            "not allowed",
+            "ip address",
+            "not permitted",
+            "could not translate",
+            "name or service not known",
+            "failed to resolve",
+            "timeout",
+            "timed out",
+            "connection refused",
+            "endpoint is disabled",
+            "endpoint not found",
+            "does not exist",
+            "quota",
+            "could not open",
+            "permission denied",
+            "home directory",
+            "not supported",
+            "ssl error",
+            "insecure",
+            "closed the connection",
+            "network is unreachable",
+            "fatal",
+        )
+        cause = next((v for v in causes if v in message), "connexion indisponible")
+        sys.exit(f"Diagnostic Neon - {cause}")
     except Exception as error:
         # Les messages du pilote peuvent contenir une partie de la connexion.
         sys.exit(

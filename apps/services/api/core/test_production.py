@@ -92,7 +92,9 @@ assert client.post("/api/v1/auth/demo", secure=True).status_code == 404
         self.assertEqual(db["PASSWORD"], secret + "@")
         self.assertTrue(db["DISABLE_SERVER_SIDE_CURSORS"])
         self.assertEqual(db["OPTIONS"]["sslmode"], "verify-full")
-        self.assertEqual(db["OPTIONS"]["sslrootcert"], "system")
+        self.assertEqual(
+            db["OPTIONS"]["sslrootcert"], os.environ.get("SSL_CERT_FILE") or "system"
+        )
         _, direct, _ = configure(env | {"DATABASE_URL": url.replace("-pooler", "")})
         self.assertFalse(direct["DISABLE_SERVER_SIDE_CURSORS"])
         for bad in (

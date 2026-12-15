@@ -1,5 +1,6 @@
 """Configuration de déploiement validée avant toute ouverture de connexion."""
 
+import os
 import re
 from ipaddress import ip_address
 from urllib.parse import parse_qsl, unquote, urlsplit
@@ -86,7 +87,7 @@ def neon_database(value):
         DISABLE_SERVER_SIDE_CURSORS=host.split(".")[0].endswith("-pooler"),
         OPTIONS=dict(
             sslmode="verify-full",
-            sslrootcert="system",
+            sslrootcert=os.environ.get("SSL_CERT_FILE") or "system",
             channel_binding="require",
             connect_timeout=7,
         ),
