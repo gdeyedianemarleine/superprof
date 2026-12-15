@@ -185,23 +185,33 @@ class _LocationPickerState extends State<_LocationPicker> {
                       s == null || s.trim().isEmpty ? 'Nommez ce lieu.' : null,
                   onChanged: (s) => label = s,
                 ),
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final item in widget.areas)
-                    ChoiceChip(
-                      label: Text(item),
-                      selected: area == item,
-                      onSelected: (_) {
-                        if (area != item)
-                          setState(() {
-                            area = item;
-                            clearPoint();
-                          });
-                      },
-                    ),
-                ],
-              ),
+              if (widget.areas.length > 6)
+                AreaSelector(
+                  areas: widget.areas,
+                  initial: area,
+                  onSelected: (v) => setState(() {
+                    area = v;
+                    clearPoint();
+                  }),
+                )
+              else
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final item in widget.areas)
+                      ChoiceChip(
+                        label: Text(item),
+                        selected: area == item,
+                        onSelected: (_) {
+                          if (area != item)
+                            setState(() {
+                              area = item;
+                              clearPoint();
+                            });
+                        },
+                      ),
+                  ],
+                ),
               space,
               bold('Précision du lieu'),
               gap,
@@ -372,4 +382,82 @@ class _LocationPickerState extends State<_LocationPicker> {
       ),
     );
   }
+}
+
+/// ListView.builder keeps a national catalogue from creating a chip per area.
+class AreaSelector extends StatefulWidget {
+  const AreaSelector({
+    super.key,
+    required this.areas,
+    required this.initial,
+    required this.onSelected,
+  });
+  final List<String> areas;
+  final String initial;
+  final ValueChanged<String> onSelected;
+  @override
+  State<AreaSelector> createState() => _AreaSelectorState();
+}
+
+class _AreaSelectorState extends State<AreaSelector> {
+  late String current = widget.initial;
+  Future<void> choose() async {
+    var options = widget.areas;
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, update) => Dialog(
+          insetPadding: const EdgeInsets.all(16),
+          child: Container(
+            constraints: const BoxConstraints(maxWidth: 480, maxHeight: 480),
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              children: [
+                TextField(
+                  autofocus: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Rechercher un secteur',
+                    prefixIcon: Icon(Icons.search),
+                  ),
+                  onChanged: (text) => update(() {
+                    final query = text.trim().toLowerCase();
+                    options = widget.areas
+                        .where((a) => a.toLowerCase().contains(query))
+                        .toList();
+                  }),
+                ),
+                if (options.isEmpty)
+                  const Text('Aucun secteur ouvert sous ce nom.'),
+                Expanded(
+                  child: ListView.builder(
+                    itemCount: options.length,
+                    itemBuilder: (_, i) => ListTile(
+                      title: Text(options[i]),
+                      selected: current == options[i],
+                      onTap: () => Navigator.pop(ctx, options[i]),
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Annuler'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (mounted && choice != null && choice != current) {
+      setState(() => current = choice);
+      widget.onSelected(choice);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => OutlinedButton.icon(
+    onPressed: choose,
+    icon: const Icon(Icons.place_outlined),
+    label: Text('Secteur · $current'),
+  );
 }

@@ -7,6 +7,7 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from .lessons import *
 from . import (
+    locations,
     pedagogy,
     privacy,
     recovery,
@@ -34,6 +35,7 @@ from . import (
 )
 
 routes = {
+    **locations.ROUTES,
     **email_verification.ROUTES,
     **checkout.ROUTES,
     **privacy.ROUTES,
@@ -147,6 +149,8 @@ def dispatch(r, p, id, s, d):
     def only(role):
         require(s.role == role, "Rôle interdit.", 403)
 
+    if p in locations.ROUTES:
+        return locations.handle(r, p, s, d)
     if p in email_verification.ROUTES:
         return email_verification.handle(r, p, id, s, d)
     if p in checkout.ROUTES:
@@ -199,7 +203,7 @@ def dispatch(r, p, id, s, d):
         return dict(
             session_id=str(s.pk),
             city=settings.CITY.name,
-            areas=list(settings.CITY.centers),
+            areas=list(operations.zones.centers(a.fixture)),
             jeko_methods=list(checkout.jeko.METHODS) if checkout.allowed(s) else [],
             public_places=(
                 public_places.options()
@@ -230,8 +234,8 @@ def dispatch(r, p, id, s, d):
     if p == "alerts":
         return list(
             Event.objects.filter(recipient=a)
-            .order_by("-created")
-            .values("action", "created", "resource")[:50]
+            .order_by("-created", "-pk")
+            .values("id", "action", "created", "resource")[:50]
         )
     if p == "consents":
         if get:
@@ -273,7 +277,7 @@ def dispatch(r, p, id, s, d):
         limit("home" + str(a.pk), 10, 3600)
         confirmed = d.get("confirmed") is True
         area = clean(d["area"])
-        center = settings.CITY.centers
+        center = operations.zones.centers(a.fixture)
         require(area in center)
         landmark = d.get("landmark")
         instructions = d.get("instructions", "")
@@ -606,6 +610,10 @@ def dispatch(r, p, id, s, d):
 def process(r, p, id):
     d = r.data
     require(isinstance(d, dict))
+    mobile = r.headers.get("X-Mobile") == "1"
+    web_only = "Espace du personnel disponible sur le Web uniquement."
+    if mobile and p in ("auth/demo", "auth/verify", "auth/role"):
+        require(d.get("role") in ("parent", "teacher"), web_only, 403)
     if p in ["auth/demo", "auth/challenges", "auth/verify"]:
         return authenticate(r, p, d)
     token = r.headers.get("Authorization", "").removeprefix("Bearer ") or r.COOKIES.get(
@@ -618,6 +626,8 @@ def process(r, p, id):
     )
     require(not (s and settings.EXTERNAL and s.owner.fixture), "Reconnectez-vous.", 401)
     require(s and s.role in s.owner.roles, "Reconnectez-vous.", 401)
+    if mobile and p != "auth/logout":
+        require(s.role in ("parent", "teacher"), web_only, 403)
     if s.role in ("admin", "support", "verifier") and not s.owner.fixture:
         require(
             s.sms_verified

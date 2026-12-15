@@ -6,6 +6,9 @@ from django.conf import settings
 from django.core.cache import cache
 from django.utils import timezone
 from django.db.models import Q
+from django.db import transaction
+from channels.layers import get_channel_layer
+from asgiref.sync import async_to_sync
 from django.contrib.gis.geos import Point
 from .models import *
 
@@ -77,10 +80,20 @@ def point(d):
     return Point(x, y, srid=4326)
 
 
+def notify_inbox(recipient_id):
+    # Only a hint. HTTP always rechecks identity before revealing any data.
+    async_to_sync(get_channel_layer().group_send)(
+        f"inbox.{recipient_id}", {"type": "inbox.changed"}
+    )
+
+
 def audit(actor, action, obj, recipient=None):
-    Event.objects.create(
+    event = Event.objects.create(
         actor=actor, recipient=recipient, action=action, resource=obj.pk
     )
+
+    if event.recipient_id:
+        transaction.on_commit(lambda: notify_inbox(event.recipient_id), robust=True)
 
 
 def banned(a, b):

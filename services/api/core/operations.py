@@ -6,9 +6,12 @@ from django.db.models import Q
 from django.utils import timezone
 
 from .common import audit, one, require
+from . import zones
 from .models import Account, Event, Subject
 
 ROUTES = {
+    "admin/zones": "GET POST",
+    "admin/zones/<uuid:id>": "POST",
     "admin/subjects": "GET",
     "admin/subjects/<uuid:id>": "POST",
     "admin/audit": "GET",
@@ -18,6 +21,7 @@ ROLES = {"admin": "Administration", "verifier": "Vérification", "support": "Ass
 # Ne jamais transmettre Event.action tel quel. Le journal contient aussi des
 # références internes, des commandes de réservation et des notifications.
 OPERATIONS = {
+    **{x: x for x in ("Secteur actif", "Secteur suspendu", "Secteur créé")},
     "Compte suspendu": "Compte suspendu",
     "Compte réactivé": "Compte réactivé",
     "Sessions révoquées": "Sessions révoquées",
@@ -107,6 +111,8 @@ def journal(params, fixture):
 
 def handle(r, route, identifier, s, data):
     require(s.role == "admin", "Rôle interdit.", 403)
+    if route.startswith("admin/zones"):
+        return zones.handle(r, identifier, s.owner, data)
     if route == "admin/audit":
         return journal(r.query_params, s.owner.fixture)
     if r.method == "GET":

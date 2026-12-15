@@ -241,6 +241,23 @@ extension Discovery on AppState {
     padding: 4,
     radius: 16,
   );
+  Widget locateNational({bool parent = true}) => TextButton.icon(
+    onPressed: () async {
+      final area = await sheet<String>(
+        'Se repérer en Côte d’Ivoire',
+        (_) => NationalLocator(
+          api: api,
+          city: city,
+          areas: serviceAreas,
+          allowAddress: parent,
+        ),
+      );
+      if (mounted && parent && area != null)
+        await run(() => newAddress(preferred: area));
+    },
+    icon: const Icon(Icons.my_location_outlined),
+    label: Text(tr('Me situer', 'Locate me')),
+  );
   Widget explorer(bool desktop) {
     final watchList = IconButton(
       onPressed: showWaitlist,
@@ -256,6 +273,7 @@ extension Discovery on AppState {
       return page('Catalogue indisponible', [
         txt('Aucune matière ouverte pour le moment.'),
         button('Actualiser', () => run(load)),
+        locateNational(),
         favorites,
         watchList,
       ]);
@@ -271,6 +289,7 @@ extension Discovery on AppState {
               : tr('Ajouter un lieu', 'Add a location'),
           () => run(child == null ? newChild : newAddress),
         ),
+        locateNational(),
         favorites,
         watchList,
       ]);
@@ -328,6 +347,7 @@ extension Discovery on AppState {
                   ),
               ],
               gap,
+              locateNational(),
               filterBtn,
               gap,
             ],
@@ -405,6 +425,7 @@ extension Discovery on AppState {
                 alignment: WrapAlignment.spaceBetween,
                 children: [
                   filterBtn,
+                  locateNational(),
                   ListenableBuilder(
                     listenable: feed,
                     builder: (_, _) => TextButton.icon(

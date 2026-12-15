@@ -8,6 +8,7 @@ import 'refund_requests.dart';
 part 'dashboard.dart';
 part 'coverage.dart';
 part 'access.dart';
+part 'service_zones.dart';
 
 class OperationsPanel extends StatefulWidget {
   const OperationsPanel({super.key, required this.api, this.onExpired});
@@ -21,6 +22,7 @@ enum _Section {
   overview('Synthèse'),
   finance('Finances'),
   coverage('Couverture'),
+  zones('Secteurs'),
   users('Utilisateurs'),
   subjects('Catalogue'),
   journal('Journal'),
@@ -135,6 +137,7 @@ class _OperationsPanelState extends State<OperationsPanel> {
         _Section.overview || _Section.finance => financeUrl,
         _Section.users => accountsUrl,
         _Section.coverage => coverageUrl,
+        _Section.zones => 'admin/zones',
         _Section.journal => auditUrl,
         _Section.subjects => 'admin/subjects',
         _Section.education => 'admin/education',
@@ -435,6 +438,13 @@ class _OperationsPanelState extends State<OperationsPanel> {
                 ...finance(snapshot!),
             ] else if (education != null)
               EducationView(snapshot: education!)
+            else if (section == _Section.zones)
+              ZoneManager(
+                api: widget.api,
+                rows: rows,
+                onRefresh: () => refresh(),
+                onExpired: widget.onExpired,
+              )
             else if (rows.isEmpty)
               txt(
                 journal

@@ -317,3 +317,19 @@ from .material_models import Material
 from .waitlist_models import WaitEntry
 from .settlement_models import Refund, Settlement
 from .package_models import LessonPackage, PackageUse
+
+
+class ServiceZone(Entity):
+    fixture = m.BooleanField()
+    place = m.BigIntegerField()
+    label = m.CharField(max_length=100)
+    locality = m.CharField(max_length=100)
+    key = m.TextField()
+    lat = m.FloatField()
+    lon = m.FloatField()
+    active = m.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(fields=["fixture", "key"], name="service_zone_key")
+        ]

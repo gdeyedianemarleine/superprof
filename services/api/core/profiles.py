@@ -10,7 +10,9 @@ from .public_text import clean_public, display_public, has_contact
 ROUTES = {"searches/<uuid:id>/profile": "GET", "me/offers/preview": "POST"}
 from django.conf import settings
 
-AREAS = tuple(settings.CITY.centers)
+from .models import ServiceZone
+from django.db.models import Q
+
 BADGES = (
     dict(
         label="Identité vérifiée",
@@ -59,7 +61,13 @@ def validated_offer(owner, data, *, write):
         "Vérifiez les champs de l’offre.",
     )
     area = clean(data["area"])
-    require(area in AREAS, "Secteur indisponible dans cette ville.")
+    require(
+        area in settings.CITY.centers
+        or ServiceZone.objects.filter(
+            fixture=owner.fixture, active=True, label=area
+        ).exists(),
+        "Secteur indisponible dans cette ville.",
+    )
     grade = clean_public(data["grade"], 20)
     durations = data["durations"]
     version = data.get("version", 1)
@@ -154,7 +162,14 @@ def public_catalog(parent, tutor_ids):
             tutor__roles__contains=["teacher"],
             active=True,
             subject__active=True,
-            area__in=AREAS,
+        )
+        .filter(
+            Q(area__in=list(settings.CITY.centers))
+            | Q(
+                area__in=ServiceZone.objects.filter(
+                    fixture=parent.fixture, active=True
+                ).values("label")
+            )
         )
         .exclude(tutor=parent)
         .exclude(tutor_id__in=Block.objects.filter(owner=parent).values("target_id"))

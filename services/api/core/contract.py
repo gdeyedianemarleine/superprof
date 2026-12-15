@@ -1,7 +1,6 @@
 """Contrat OpenAPI des devis et du cycle de vie des séances."""
 
 from .pedagogy import LEVELS
-from .profiles import AREAS
 
 TEXT = {"type": "string"}
 UUID = dict(TEXT, format="uuid")
@@ -138,7 +137,7 @@ NUMBER = {"type": "integer", "minimum": 0}
 OFFER = dict(
     subject=TEXT,
     grade=TEXT,
-    area=dict(TEXT, enum=list(AREAS)),
+    area=dict(TEXT, maxLength=100),
     hourly=VERSION,
     travel=NUMBER,
     durations=many({"type": "integer", "enum": [60, 90, 120]}),
@@ -355,7 +354,24 @@ def schemas():
         k: {"type": "integer", "minimum": 0}
         for k in ("hourly", "course", "travel", "total", "fee", "discount")
     }
+    coords = dict(
+        lat={"type": "number", "minimum": -90, "maximum": 90},
+        lon={"type": "number", "minimum": -180, "maximum": 180},
+    )
+    public = dict(name=TEXT, id={"type": "integer"}, kind=TEXT, region=TEXT, **coords)
     return {
+        "GeoLocation": obj(public),
+        "LocalPosition": dict(
+            obj(dict(consent=dict(BOOL, enum=[True]), **coords)),
+            additionalProperties=False,
+        ),
+        "NearestLocation": obj(
+            dict(
+                nearby_city=TEXT,
+                distance_m={"type": "integer", "minimum": 0, "maximum": 15000},
+                **public
+            )
+        ),
         "ReviewReason": obj(dict(reason=REVIEW_TEXT, version=VERSION)),
         "ReviewDecision": obj(dict(decision=REVIEW_TEXT, hide=BOOL, version=VERSION)),
         "SearchFilters": obj(
@@ -570,6 +586,18 @@ def schemas():
         "PhoneTarget": obj(dict(phone=TEXT)),
         "PhoneProof": obj(dict(id=UUID, oldCode=CODE, newCode=CODE)),
         "Subject": obj(dict(id=UUID, title=TEXT, active=BOOL, version=VERSION)),
+        "Zone": obj(
+            dict(
+                id=UUID,
+                label=TEXT,
+                place={"type": "integer"},
+                active=BOOL,
+                version=VERSION,
+            )
+        ),
+        "ZoneCreation": obj(
+            dict(place={"type": "integer"}, district=TEXT, sector=TEXT)
+        ),
         "SubjectChange": obj(dict(active=BOOL, version=VERSION)),
         "PrivacyCase": obj(
             dict(
@@ -690,6 +718,16 @@ SMS_RESPONSE = {
     "oneOf": [obj(dict(localCode=CODE)), obj(dict(delivery=dict(TEXT, enum=["sms"])))]
 }
 OPERATIONS = {
+    ("locations", "get"): (
+        "Chercher un nom par préfixe dans GeoNames Côte d’Ivoire",
+        None,
+        obj(dict(items=many(ref("GeoLocation")))),
+    ),
+    ("locations/reverse", "post"): (
+        "Trouver le repère public le plus proche avec consentement ponctuel",
+        "LocalPosition",
+        ref("NearestLocation"),
+    ),
     ("payments/{id}/receipt", "get"): (
         "Justificatif du parent après confirmation serveur Jèko",
         None,
@@ -1237,6 +1275,17 @@ OPERATIONS = {
             )
         ),
     ),
+    ("admin/zones", "get"): ("Secteurs de desserte ajoutés", None, many(ref("Zone"))),
+    ("admin/zones", "post"): (
+        "Ouvrir un secteur du catalogue national",
+        "ZoneCreation",
+        ref("Zone"),
+    ),
+    ("admin/zones/{id}", "post"): (
+        "Suspendre ou réactiver un secteur",
+        "SubjectChange",
+        ref("Zone"),
+    ),
     ("admin/subjects", "get"): (
         "Consulter le catalogue administratif",
         None,
@@ -1360,6 +1409,15 @@ def enrich(schema: dict) -> dict:
                     "schema": dict(TEXT, enum=["1"]),
                 }
             )
+            if route == "locations":
+                op["parameters"].append(
+                    {
+                        "in": "query",
+                        "name": "q",
+                        "required": True,
+                        "schema": dict(TEXT, minLength=2, maxLength=80),
+                    }
+                )
             if route in ("searches/{id}/slots", "searches/{id}/profile"):
                 op["parameters"].append(
                     {"in": "query", "name": "offer", "required": True, "schema": UUID}

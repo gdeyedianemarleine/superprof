@@ -1,10 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'features/guide.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:geolocator/geolocator.dart';
 import 'network.dart';
+import 'features/account/inbox.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'features/account/operations.dart';
 import 'features/account/refund_requests.dart';
@@ -16,6 +19,7 @@ import 'features/account/offer_preview.dart';
 import 'ui.dart';
 import 'features/account/location_picker.dart';
 import 'features/discovery/feed.dart';
+import 'features/discovery/national.dart';
 import 'features/discovery/map.dart';
 import 'features/account/privacy_export.dart';
 part 'features/discovery/shortlist.dart';
@@ -61,6 +65,7 @@ class Shell extends ConsumerStatefulWidget {
 class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
   late final api = ref.read(transport);
   late final feed = Feed(api);
+  late final inbox = Inbox(api);
   Data? me, child, home;
   List children = [], homes = [], bookings = [], admin = [], offers = [];
   String subject = 'Physique-chimie', language = '', problem = '';
@@ -90,6 +95,7 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     scroll.dispose();
     refresh?.cancel();
+    inbox.dispose();
     feed.dispose();
     stopGps();
     super.dispose();
@@ -98,8 +104,10 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed && gps != null) stopGps();
-    if (state == AppLifecycleState.resumed && me != null && !busy)
+    if (state == AppLifecycleState.resumed && me != null && !busy) {
       unawaited(verifySession());
+      if (api.sessionId.isNotEmpty) unawaited(inbox.sync());
+    }
   }
 
   Future<void> verifySession() async {
@@ -160,6 +168,7 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
 
   Future<void> reset() async {
     generation++;
+    inbox.stop();
     refresh?.cancel();
     feed.stop();
     final stopping = stopGps();
@@ -209,6 +218,11 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
     final id = generation;
     final profile = await api.call('me');
     if (id != generation) return;
+    if (!kIsWeb && !['parent', 'teacher'].contains(profile['role'])) {
+      await reset();
+      api.clearIdentity();
+      throw 'Espace du personnel disponible sur le Web uniquement.';
+    }
     me = profile;
     if (parent) {
       final subjects = me!['subjects'] as List;
@@ -255,6 +269,8 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
       }
     });
     if (!staff) bookings = await api.call('bookings');
+    if (!mounted || id != generation) return;
+    inbox.start(api.sessionId);
     change(() {});
   }
 
@@ -337,19 +353,26 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
         children: [
           if (note != null) ...[txt(note, 15, muted), space],
           for (final k in fields.keys) ...[
-            TextFormField(
-              initialValue: data[k],
-              obscureText: k == 'code',
-              enableSuggestions: k != 'code',
-              autocorrect: k != 'code',
-              keyboardType: k == 'code'
-                  ? TextInputType.number
-                  : k == 'phone'
-                  ? TextInputType.phone
-                  : null,
-              decoration: InputDecoration(labelText: fields[k]),
-              onChanged: (s) => data[k] = s,
-            ),
+            if (k == 'area')
+              AreaSelector(
+                areas: serviceAreas,
+                initial: data[k],
+                onSelected: (v) => data[k] = v,
+              )
+            else
+              TextFormField(
+                initialValue: data[k],
+                obscureText: k == 'code',
+                enableSuggestions: k != 'code',
+                autocorrect: k != 'code',
+                keyboardType: k == 'code'
+                    ? TextInputType.number
+                    : k == 'phone'
+                    ? TextInputType.phone
+                    : null,
+                decoration: InputDecoration(labelText: fields[k]),
+                onChanged: (s) => data[k] = s,
+              ),
             space,
           ],
           button(action, () => Navigator.pop(ctx, data)),
@@ -420,8 +443,16 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
           padding: EdgeInsets.symmetric(horizontal: desktop ? 40 : 16),
           child: Row(
             children: [
-              brand,
-              const Spacer(),
+              if (desktop)
+                brand
+              else
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: FittedBox(fit: BoxFit.scaleDown, child: brand),
+                  ),
+                ),
+              if (desktop) const Spacer(),
               if (desktop)
                 for (final i in staff ? [0] : [0, 1, 2, 4])
                   InkWell(
@@ -454,9 +485,46 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
                   ),
               if (desktop) const Spacer(),
               IconButton(
-                onPressed: () => run(alerts),
-                tooltip: 'Notifications',
-                icon: const Icon(Icons.notifications_none_rounded, size: 25),
+                tooltip: tr('Guide animé', 'Guided tour'),
+                icon: const Icon(
+                  Icons.play_circle_outline_rounded,
+                  color: green,
+                ),
+                onPressed: busy
+                    ? null
+                    : () async {
+                        final session = generation;
+                        final dest = await sheet<int>(
+                          tr('Guide animé', 'Guided tour'),
+                          (_) => GuidedTour(role: role, english: english),
+                        );
+                        if (mounted && dest != null && session == generation)
+                          await run(() => visit(dest));
+                      },
+              ),
+              ListenableBuilder(
+                listenable: inbox,
+                builder: (_, _) {
+                  final unread = inbox.unread;
+                  return Semantics(
+                    liveRegion: true,
+                    label: unread == 0
+                        ? null
+                        : tr('$unread non lues', '$unread unread'),
+                    child: IconButton(
+                      onPressed: () => run(alerts),
+                      tooltip: 'Notifications',
+                      icon: Badge.count(
+                        count: unread,
+                        isLabelVisible: unread > 0,
+                        child: const Icon(
+                          Icons.notifications_none_rounded,
+                          size: 25,
+                        ),
+                      ),
+                    ),
+                  );
+                },
               ),
               if (desktop)
                 const SizedBox(height: 28, child: VerticalDivider(width: 36)),
@@ -545,24 +613,25 @@ class AppState extends ConsumerState<Shell> with WidgetsBindingObserver {
                     secondary: true,
                   ),
                   gap,
-                  TextButton(
-                    onPressed: () => run(() async {
-                      final label = await choose('Accès du personnel', [
-                        'Administration',
-                        'Assistance',
-                        'Vérification',
-                      ]);
-                      if (label != null)
-                        await signIn(
-                          {
-                            'Administration': 'admin',
-                            'Assistance': 'support',
-                            'Vérification': 'verifier',
-                          }[label]!,
-                        );
-                    }),
-                    child: Text(tr('Espace du personnel', 'Staff access')),
-                  ),
+                  if (kIsWeb)
+                    TextButton(
+                      onPressed: () => run(() async {
+                        final label = await choose('Accès du personnel', [
+                          'Administration',
+                          'Assistance',
+                          'Vérification',
+                        ]);
+                        if (label != null)
+                          await signIn(
+                            {
+                              'Administration': 'admin',
+                              'Assistance': 'support',
+                              'Vérification': 'verifier',
+                            }[label]!,
+                          );
+                      }),
+                      child: Text(tr('Espace du personnel', 'Staff access')),
+                    ),
                   button(
                     tr('Démo locale', 'Local demo'),
                     switcher,

@@ -16,10 +16,16 @@ from django.urls import path
 from django.db import transaction
 from .geo import Failure, Search, digest, limit, now, one, snapshot
 from .monitoring import stream_failure
+from .models import Session
+from .common import require
+from . import sms
+from django.conf import settings
 
 
 class Stream(AsyncJsonWebsocketConsumer):
     task = None
+    inbox = None
+    session = None
     auth_timeout = 10
     max_lifetime = 480
 
@@ -42,7 +48,13 @@ class Stream(AsyncJsonWebsocketConsumer):
             if not token or not isinstance(token, str) or len(token) > 256:
                 raise ValueError()
             self.token = digest(token)
-            self.search = UUID(content["id"])
+            target = content["id"]
+            if not isinstance(target, str):
+                raise ValueError()
+            if target.startswith("alerts:"):
+                self.session = UUID(target[7:])
+            else:
+                self.search = UUID(target)
         except (KeyError, TypeError, ValueError, AttributeError):
             await self.close(code=4403)
             return
@@ -67,9 +79,53 @@ class Stream(AsyncJsonWebsocketConsumer):
             # Only explicit HTTP activity renews the private search.
             return snapshot(s, renew=False), 15 if s.filters.get("start") else 3
 
+    @database_sync_to_async
+    def authorize_inbox(self, initial):
+        session = one(
+            Session.objects.select_related("owner"),
+            pk=self.session,
+            digest=self.token,
+            expires__gt=now(),
+            owner__active=True,
+        )
+        owner = session.owner
+        require(
+            session.role in owner.roles and not (settings.EXTERNAL and owner.fixture)
+        )
+        if session.role in ("admin", "support", "verifier") and not owner.fixture:
+            require(
+                session.sms_verified
+                and sms.gateway_configured()
+                and set(owner.roles) <= {"admin", "support", "verifier"}
+            )
+        if initial:
+            limit("inbox-streams" + str(owner.pk), 30, 60)
+        return f"inbox.{owner.pk}"
+
+    async def inbox_changed(self, event):
+        if self.inbox is None:
+            return
+        try:
+            if await self.authorize_inbox(False) == self.inbox:
+                await self.send_json({"refresh": True})
+        except Failure:
+            await self.close(code=4403)
+
+    async def watch_inbox(self):
+        self.inbox = await self.authorize_inbox(True)
+        await self.channel_layer.group_add(self.inbox, self.channel_name)
+        # Resync after subscription to cover disconnects and dropped signals.
+        await self.send_json({"refresh": True})
+        while True:
+            await asyncio.sleep(25)
+            await self.authorize_inbox(False)
+            await self.send_json({"heartbeat": True})
+
     async def stream(self):
         try:
             async with asyncio.timeout(self.max_lifetime):
+                if self.session:
+                    return await self.watch_inbox()
                 initial = True
                 while True:
                     result, delay = await self.refresh(initial)
@@ -90,13 +146,19 @@ class Stream(AsyncJsonWebsocketConsumer):
                 job.cancel()
                 with suppress(asyncio.CancelledError):
                     await job
+        if self.inbox:
+            await self.channel_layer.group_discard(self.inbox, self.channel_name)
 
 
-application = ProtocolTypeRouter(
-    {
-        "http": http,
-        "websocket": AllowedHostsOriginValidator(
-            CookieMiddleware(URLRouter([path("events", Stream.as_asgi())]))
-        ),
-    }
-)
+routes = URLRouter([path("events", Stream.as_asgi())])
+browser = AllowedHostsOriginValidator(CookieMiddleware(routes))
+
+
+async def websocket(scope, receive, send):
+    # Native Flutter sockets omit Origin. Never accept ambient cookies there.
+    if any(name.lower() in (b"origin", b"cookie") for name, _ in scope["headers"]):
+        return await browser(scope, receive, send)
+    await routes(dict(scope, cookies={}), receive, send)
+
+
+application = ProtocolTypeRouter({"http": http, "websocket": websocket})

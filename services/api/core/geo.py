@@ -66,6 +66,9 @@ def available(tutor, start, end, immediate):
 
 
 def candidates(a, h, f, start, t, skip=None, *, page_size=None, offer_id=None):
+    from django.db.models import Exists
+    from .models import ServiceZone
+
     live = not f.get("start")
     duration = f["duration"]
     require(
@@ -95,6 +98,14 @@ def candidates(a, h, f, start, t, skip=None, *, page_size=None, offer_id=None):
     # du catalogue. Seul recheck fournit l'identifiant de la séance à exclure.
     if skip is None:
         offers = offers.filter(subject__active=True)
+        if h.area not in settings.CITY.centers:
+            offers = offers.filter(
+                Exists(
+                    ServiceZone.objects.filter(
+                        fixture=a.fixture, active=True, label=h.area
+                    )
+                )
+            )
     if offer_id is not None:
         offers = offers.filter(pk=offer_id)
     # PostgreSQL integer division implements the same half-up rule as cost().

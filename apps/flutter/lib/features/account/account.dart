@@ -23,7 +23,8 @@ extension AccountView on AppState {
     ];
     final v = await choose('Démo locale · Changer de compte', [
       if (me != null) tr('Mon compte', 'My account'),
-      ...options,
+      for (final (index, label) in options.indexed)
+        if (kIsWeb || !const {2, 3, 7}.contains(index)) label,
       if (me != null) tr('Se déconnecter', 'Sign out'),
     ]);
     if (v == null) return;
@@ -83,18 +84,48 @@ extension AccountView on AppState {
   }
 
   Future<void> alerts() async {
-    final events = await api.call('alerts');
+    final current = generation;
+    await inbox.sync();
+    if (!mounted || generation != current) return;
     await sheet(
       'Notifications',
-      (ctx) => Column(
-        children: [
-          if (events.isEmpty) txt('Aucune notification.'),
-          for (final e in events)
-            ListTile(
-              title: txt(actionName(e['action'])),
-              subtitle: Text(dateStr(e['created'])),
+      (ctx) => ListenableBuilder(
+        listenable: inbox,
+        builder: (_, _) => Column(
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: txt(
+                    inbox.failed
+                        ? 'Actualisation impossible'
+                        : inbox.offline
+                        ? 'Actualisation toutes les 15 s'
+                        : 'En direct',
+                  ),
+                ),
+                IconButton(
+                  onPressed: inbox.sync,
+                  tooltip: 'Actualiser',
+                  icon: const Icon(Icons.refresh),
+                ),
+              ],
             ),
-        ],
+            if (inbox.unread > 0)
+              TextButton.icon(
+                onPressed: inbox.markRead,
+                icon: const Icon(Icons.done_all),
+                label: Text(tr('Tout marquer comme lu', 'Mark all as read')),
+              ),
+            if (inbox.rows.isEmpty && !inbox.failed)
+              txt('Aucune notification.'),
+            for (final e in inbox.rows)
+              ListTile(
+                title: txt(actionName(e['action'])),
+                subtitle: Text(dateStr(e['created'])),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -111,11 +142,14 @@ extension AccountView on AppState {
     }
   }
 
-  Future<void> newAddress() async {
+  Future<void> newAddress({String? preferred}) async {
     final data = await pickHome(
       context,
       places: me?['public_places'] ?? const [],
-      areas: serviceAreas,
+      areas: [
+        if (preferred != null) preferred,
+        ...serviceAreas.where((a) => a != preferred),
+      ],
     );
     if (data == null) return;
     final added = await api.call('addresses', data);
@@ -183,7 +217,7 @@ extension AccountView on AppState {
         action: 'Prévisualiser',
         note:
             warning ??
-            'Secteurs du pilote · ${serviceAreas.join(', ')}. Vérifiez les prix avant de confirmer.',
+            'Choisissez le secteur où vous donnez cours. Vérifiez les prix avant de confirmer.',
       );
       if (d == null || !mounted) return;
       initial = d;
@@ -497,6 +531,7 @@ extension AccountView on AppState {
         ],
       ),
     ),
+    locateNational(parent: false),
     button('Mes demandes (${bookings.length})', () => run(() => visit(1))),
     button(
       'Dossier, offres et agenda',

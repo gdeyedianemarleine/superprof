@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
- <key>NSLocationWhenInUseUsageDescription</key><string>Afficher votre disponibilité pendant une recherche volontaire.</string>
+ <key>NSLocationWhenInUseUsageDescription</key><string>Repérer une localité proche, confirmer le lieu du cours ou signaler votre disponibilité, uniquement à votre demande.</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>

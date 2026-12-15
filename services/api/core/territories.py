@@ -1,6 +1,8 @@
 """Une instance du pilote par ville, avec catalogue, comptes et dossiers séparés."""
 
+import re
 from dataclasses import dataclass
+from .gazetteer import catalog
 
 
 @dataclass(frozen=True)
@@ -28,8 +30,19 @@ PILOTS = {
 
 
 def select(code, database):
-    if code not in PILOTS:
-        raise RuntimeError("Ville pilote inconnue.")
-    if (code == "bouake") != database.startswith("minprof_bouake_"):
-        raise RuntimeError("Bouaké exige une base distincte préfixée minprof_bouake_.")
-    return PILOTS[code]
+    # Ne jamais partager une base avec une ville dont le nom serait homonyme.
+    reserved = database.startswith(("minprof_bouake_", "minprof_ci"))
+    if code == "abidjan" and not reserved:
+        return PILOTS[code]
+    if code == "bouake" and database.startswith("minprof_bouake_"):
+        return PILOTS[code]
+    if re.fullmatch(r"ci[o]?[1-9][0-9]{0,17}", code):
+        if re.fullmatch(f"minprof_{code}_[a-z0-9_]+", database):
+            identifier = -int(code[3:]) if code.startswith("cio") else int(code[2:])
+            place = catalog()[0].get(identifier)
+            if place:
+                name = place["name"]
+                return Territory(
+                    name, {name: (place["lon"], place["lat"])}, {name: name}
+                )
+    raise RuntimeError("Ville inconnue ou base dédiée incorrecte pour cette ville.")

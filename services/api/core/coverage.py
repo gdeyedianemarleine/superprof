@@ -8,20 +8,25 @@ from django.utils import timezone
 
 from .common import digest, now, require
 from .coverage_models import SearchCoverage
-from .models import Subject
+from .models import Subject, ServiceZone
 
 ROUTES = {"admin/coverage": "GET"}
 THRESHOLD = 5
 # Le secteur de recherche Angré appartient à la commune de Cocody.
 from django.conf import settings
 
-COMMUNES = settings.CITY.communes
+from .zones import communes
 
 
 @transaction.atomic
 def record(search, matched):
     actor = search.session.owner
-    area = COMMUNES.get(search.home.area)
+    area = (
+        settings.CITY.communes.get(search.home.area)
+        or ServiceZone.objects.filter(fixture=actor.fixture, label=search.home.area)
+        .values_list("locality", flat=True)
+        .first()
+    )
     if (
         not area
         or search.session.role != "parent"
@@ -98,7 +103,7 @@ def handle(r, p, id, s, d):
     )
     start, end = period(params)
     fixture = s.owner.fixture
-    areas = sorted(set(COMMUNES.values()))
+    areas = sorted(set(communes(fixture).values()))
     subjects = list(Subject.objects.order_by("title").values_list("title", flat=True))
     # Seuil appliqué avant tout filtre et sur des groupes journaliers fixes.
     # Les totaux sont exclusivement la somme des lignes publiables.
